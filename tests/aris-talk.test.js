@@ -274,6 +274,9 @@ test('sentence chunking keeps decimals and abbreviations, flushes the tail, and 
   assert.deepEqual(doctor.sentences, ['Dr. Smith said yes.']);
   assert.equal(doctor.rest, 'Then we moved');
 
+  const closing = segmentSpeech('The closing is Dec. 2nd. Bring the file.', true);
+  assert.deepEqual(closing.sentences, ['The closing is Dec. 2nd.', 'Bring the file.']);
+
   const deal = segmentSpeech('Price is firm. <<<DEAL_DATA {"tab":"flip"} DEAL_DATA>>> Ask about repairs.', true);
   assert.deepEqual(deal.sentences, ['Price is firm.', 'Ask about repairs.']);
   assert.equal(deal.sentences.join(' ').includes('DEAL_DATA'), false);

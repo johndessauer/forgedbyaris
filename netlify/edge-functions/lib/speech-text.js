@@ -36,6 +36,12 @@
 // is "November 27th", "50/50" is "fifty-fifty", "1/2 of" is "half of",
 // "buy/hold" is "buy or hold". A slash between two amounts stays
 // "divided by". A multiplier such as "× 0.70" is "times 70 percent".
+// A month abbreviation followed by a day or a year is the full month
+// ("Dec. 2nd" is "December 2nd", "Dec 2026" is "December 2026"). The
+// ordinal suffix stays a suffix. eleven_flash_v2_5, with normalization
+// left off, already reads "2nd" as "second", so spelling the word would
+// convert it a second time. "deck", "Decatur", and a bare "Mar" are not
+// dates. May is already the name.
 
 export const SPEECH_CHAR_LIMIT = 5000;
 
@@ -1355,6 +1361,53 @@ function speakDate(month, day, year) {
   return `${spoken}, ${y}`;
 }
 
+// Spoken only. "Dec" is read "Deck" by eleven_flash_v2_5, so an
+// abbreviation expands when a day or a year follows it. May is already
+// a full name and is not listed. A name or a sentence-ending "Mar."
+// has no day or year after it, so it stays put. The ordinal suffix is
+// the same form slash dates already send ("2nd", "27th"). This voice
+// pronounces that suffix, so it is not also spelled as "second".
+const SPOKEN_MONTH_ABBR = {
+  jan: 'January',
+  feb: 'February',
+  mar: 'March',
+  apr: 'April',
+  jun: 'June',
+  jul: 'July',
+  aug: 'August',
+  sep: 'September',
+  sept: 'September',
+  oct: 'October',
+  nov: 'November',
+  dec: 'December',
+};
+
+function expandSpokenMonthDates(text) {
+  const month = 'Sept|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec';
+  const day = String.raw`(0?[1-9]|[12]\d|3[01])`;
+  const suffix = String.raw`(?:st|nd|rd|th)`;
+  const year = String.raw`((?:19|20)\d{2})`;
+  const withDay = new RegExp(
+    String.raw`\b(${month})\.?\s+${day}${suffix}?(?:(?:,\s*|\s+)${year})?(?![\p{L}\d])`,
+    'giu'
+  );
+  let out = text.replace(withDay, (match, mon, d, y) => {
+    const name = SPOKEN_MONTH_ABBR[String(mon).toLowerCase()];
+    if (!name) return match;
+    const spokenDay = ordinalDay(d);
+    return y ? `${name} ${spokenDay}, ${y}` : `${name} ${spokenDay}`;
+  });
+  const yearOnly = new RegExp(
+    String.raw`\b(${month})\.?(?:,\s*|\s+)${year}(?![\p{L}\d])`,
+    'giu'
+  );
+  out = out.replace(yearOnly, (match, mon, y) => {
+    const name = SPOKEN_MONTH_ABBR[String(mon).toLowerCase()];
+    return name ? `${name} ${y}` : match;
+  });
+  return out;
+}
+
 // Dates, everyday fractions, and splits. Bed/bath shorthand is already
 // rewritten, including 1/3 or 3/4 inside a property sentence. A slash
 // between two dollar amounts is still "divided by" later.
@@ -1402,12 +1455,14 @@ export function normalizeSpeechText(raw) {
   const starred = speakMathStars(masked);
   const timed = normalizeClockTimes(starred);
   const normalized = expandStateAbbreviations(
-    expandAbbreviations(
-      pronounceLoanTerms(
-        pronounceRateShorthands(
-          normalizeCurrency(
-            normalizeSpokenSlashes(
-              normalizeNumericRanges(normalizeBedBath(normalizeApproximations(timed)))
+    expandSpokenMonthDates(
+      expandAbbreviations(
+        pronounceLoanTerms(
+          pronounceRateShorthands(
+            normalizeCurrency(
+              normalizeSpokenSlashes(
+                normalizeNumericRanges(normalizeBedBath(normalizeApproximations(timed)))
+              )
             )
           )
         )
