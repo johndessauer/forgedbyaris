@@ -163,8 +163,6 @@ The echo check uses the sentence that is playing and the one before it. A transc
 
 Playback drops to about 15% within about 50ms when the gate arms (about 80ms of speech), including any sentence that starts while the duck is on. It returns to full volume if the clip is rejected, and it stops fully when the interruption is confirmed. Console lines are prefixed `ARIS talk playback:` (`barge-arm`, `barge-candidate`, `barge-duck`, `barge-in confirmed`, `barge-rejected`, `barge-restore`, `barge-manual`).
 
-On a desktop or laptop the microphone is opened with echo cancellation, noise suppression, and automatic gain. The speech check reads that processed track. A frame counts as the member only when it looks like a near voice: most of the energy is between 300 and 3400 Hz, it is not a pure tone or a flat hiss, and it has one pitch. Steady music, a song beat, a cough, and people talking across the room do not. The first 1–2 seconds of a session measure the room. That noise floor then moves slowly, and only while ARIS and the member are both quiet. Speech and barge-in have to sit a margin above it, and a barge-in still has to last the same 250 ms. A quiet room keeps the old 0.035 floor. iPhone and iPad are unchanged. Filter the console for `ARIS talk` and look for `ARIS talk noise: floor=0.018 voice=yes` (or `voice=no`).
-
 Space stops ARIS immediately when focus is not in a text field. The Interrupt control does the same while ARIS is speaking. Both work in natural and turn-taking Talk Mode. They skip the microphone and the echo check, stop playback, and listen for the member. The console line is `ARIS talk playback: barge-manual`.
 
 Optional tuning, no deploy: in the console set `localStorage.arisBargeFloor` and `localStorage.arisBargeHoldMs` to positive numbers, then reload the coach. Those overrides still win over the defaults above.
@@ -174,9 +172,6 @@ MacBook Chrome, on https://forgedbyaris.com (Memberstack login does not work on 
 1. Speakers: talk over ARIS 5 times. Pass means ARIS ducks within about half a second and stops within about 1.5 seconds. Filter the console for `ARIS talk` and confirm `barge-arm`, `barge-duck`, and `barge-in` lines.
 2. Headphones: the same 5 interruptions.
 3. Speakers again: click the page so the cursor is not in the text box, then press Space, and click Interrupt. Each one should stop ARIS at once and return to Listening, with a `barge-manual` line. Repeat once in turn-taking (an account that is not Mogul and not on `TALK_MODE_UNLIMITED`).
-4. Quiet room, on speakers and again on headphones. Ask a normal question. While you are quiet the console shows `ARIS talk noise:` with `voice=no`. While you talk it shows `voice=yes`, and ARIS still ducks and stops for you.
-5. Play music in the room, on speakers and again on headphones. ARIS should keep talking through the music (`voice=no`). Then talk over the music, close to the laptop. ARIS should duck and stop for your voice.
-6. Turn on a TV, or have people talking nearby. Same two setups, speakers and headphones. ARIS should not stop for them. Talking close to the laptop should still interrupt. A cough or a single drum hit should not.
 
 ### Cap, Mogul, and the extra-minutes pack
 
