@@ -383,10 +383,10 @@ test('the noise floor is the room, and speech has to clear a margin above it', (
   assert.equal(quiet.speechThreshold(), 0.045);
   assert.ok(Math.abs(quiet.bargeThreshold(0.035) - 0.035) < 0.001);
 
-  const noisy = calibrate(0.05, 1600);
-  assert.ok(Math.abs(noisy.floor() - 0.05) < 0.002, 'noisy floor ' + noisy.floor());
-  assert.ok(Math.abs(noisy.speechThreshold() - 0.125) < 0.005, 'speech line ' + noisy.speechThreshold());
-  assert.ok(noisy.bargeThreshold(0.042) > 0.13, 'barge line ' + noisy.bargeThreshold(0.042));
+  const noisy = calibrate(0.05, 2000);
+  assert.ok(noisy.floor() <= 0.02, 'speech-level room became the floor ' + noisy.floor());
+  assert.equal(noisy.speechThreshold(), 0.045);
+  assert.ok(Math.abs(noisy.bargeThreshold(0.035) - 0.035) < 0.001, 'barge line ' + noisy.bargeThreshold(0.035));
 
   const talked = talk.createNoiseFloor();
   for (i = 0; i < 40; i += 1) talked.push(0.2, 50, true, true);
@@ -405,46 +405,24 @@ test('the noise floor is the room, and speech has to clear a margin above it', (
   assert.ok(room.floor() < 0.013, 'floor did not settle, saw ' + room.floor());
 });
 
-test('quiet and noisy rooms: near voice counts, music and chatter do not', () => {
-  const scenes = [
-    ['near voice', scaleToRms(voice(132), 0.16), true],
-    ['soft voice', scaleToRms(voice(190), 0.06), true],
-    ['voice over music', mix([scaleToRms(voice(150), 0.2), scaleToRms(music(), 0.05)]), true],
-    ['voice over chatter', mix([scaleToRms(voice(128), 0.18), scaleToRms(chatter(), 0.04)]), true],
-    ['music', scaleToRms(music(), 0.1), false],
-    ['chatter', scaleToRms(chatter(), 0.06), false],
-    ['distant talkers', scaleToRms(twoTalkers(), 0.08), false],
-    ['tv', mix([scaleToRms(twoTalkers(), 0.04), scaleToRms(music(), 0.03)]), false],
-    ['cough', scaleToRms(cough(), 0.14), false],
-    ['beat', scaleToRms(beat(), 0.18), false],
-  ];
-
-  function accept(roomFloor, samples) {
-    const described = describe(samples);
-    let sum = 0;
-    let i;
-    for (i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
-    const rms = Math.sqrt(sum / samples.length);
-    const line = roomFloor.speechThreshold();
-    return described.voice && rms >= line;
-  }
-
+test('a noisy calibration cannot lift listening above the old threshold', () => {
   const quiet = calibrate(0.008, 1600);
-  const noisy = calibrate(0.05, 1600);
-  assert.ok(noisy.speechThreshold() > quiet.speechThreshold());
+  const noisy = calibrate(0.05, 2000);
+  assert.equal(quiet.speechThreshold(), 0.045);
+  assert.equal(noisy.speechThreshold(), 0.045);
+  assert.ok(noisy.floor() <= 0.02, 'floor ' + noisy.floor());
+  assert.ok(Math.abs(noisy.bargeThreshold(0.035) - 0.035) < 0.001);
 
-  let s;
-  for (s = 0; s < scenes.length; s += 1) {
-    const name = scenes[s][0];
-    const samples = scenes[s][1];
-    const near = scenes[s][2];
-    assert.equal(accept(quiet, samples), near, 'quiet ' + name);
-    if (name === 'soft voice') {
-      assert.equal(accept(noisy, samples), false, 'soft voice should lose to a noisy room');
-    } else {
-      assert.equal(accept(noisy, samples), near, 'noisy ' + name);
+  function started(rms) {
+    const vad = talk.createVad();
+    let i;
+    for (i = 0; i < 6; i += 1) {
+      if (vad.push(rms, 40, 'listening', { voice: false, threshold: 0.2 }) === 'speech_start') return true;
     }
+    return false;
   }
+  assert.equal(started(0.06), true);
+  assert.equal(started(0.02), false);
 });
 
 test('desktop barge-in needs a near voice that outlasts the hold', () => {
@@ -466,16 +444,12 @@ test('desktop barge-in needs a near voice that outlasts the hold', () => {
   assert.ok(held.armed != null && held.armed <= 120, 'arm ' + held.armed);
   assert.ok(held.confirmed != null && held.confirmed <= 500, 'confirm ' + held.confirmed);
 
-  const room = calibrate(0.05, 1600);
+  const room = calibrate(0.05, 2000);
   const ceiling = room.bargeThreshold(0.035);
-  const chatterish = talk.createBargeWatch({ platform: 'desktop', baseline: 0.02 });
-  chatterish.noteSentence(0);
-  const under = play(chatterish, fillVoice(0.08, 30, true, ceiling));
-  assert.equal(under.confirmed, null, 'voice under the room line confirmed');
-
+  assert.ok(Math.abs(ceiling - 0.035) < 0.001, 'room line rose to ' + ceiling);
   const over = talk.createBargeWatch({ platform: 'desktop', baseline: 0.02 });
   over.noteSentence(0);
-  const louder = play(over, fillVoice(0.2, 20, true, ceiling));
+  const louder = play(over, fillVoice(0.08, 20, true, ceiling));
   assert.ok(louder.confirmed != null && louder.confirmed <= 500, 'near voice missed, ceiling ' + ceiling);
 
   const ios = talk.createBargeWatch({ platform: 'ios', baseline: 0.04 });
@@ -527,26 +501,42 @@ test('a consonant between vowels still counts, and one blip does not finish the 
   assert.equal(confirmed, false);
 });
 
-test('listening ignores loud music, and a near voice in a noisy room still starts', () => {
-  const musicVad = talk.createVad({ speechFrames: 4, silenceMs: 200, minUtteranceMs: 50 });
+function breathySpeech() {
+  return scaleToRms(mix([scaleToRms(voice(140), 0.08), scaleToRms(noise(9), 0.04)]), 0.08);
+}
+
+test('normal speech not detected', () => {
+  // Noise suppression leaves a hiss on a real near voice. The pitch check
+  // calls that "not voice". #147 then stored it as the room and refused
+  // the turn. Listening has to start anyway.
+  const said = breathySpeech();
+  const described = describe(said);
+  assert.equal(described.voice, false, 'processed near speech ' + detail(described));
+
+  const poisoned = talk.createNoiseFloor();
   let i;
+  for (i = 0; i < 40; i += 1) poisoned.push(0.08, 50, true, false);
+  assert.ok(poisoned.floor() <= 0.02, 'missed speech became the floor ' + poisoned.floor());
+  assert.equal(poisoned.speechThreshold(), 0.045);
+
+  const vad = talk.createVad();
+  let started = false;
+  let event = '';
   for (i = 0; i < 8; i += 1) {
-    assert.equal(musicVad.push(0.2, 40, 'listening', { voice: false, threshold: 0.045 }), 'silence');
+    event = vad.push(0.09, 40, 'listening', { voice: false, threshold: 0.2 });
+    if (event === 'speech_start') started = true;
   }
+  assert.equal(started, true, 'normal speech not detected, last event ' + event);
 
-  const noisy = talk.createVad({ speechFrames: 4, silenceMs: 200, minUtteranceMs: 50 });
+  const speaking = talk.createVad({ bargeFrames: 4 });
   for (i = 0; i < 6; i += 1) {
-    assert.equal(noisy.push(0.08, 40, 'listening', { voice: true, threshold: 0.125 }), 'silence');
+    assert.equal(speaking.push(0.2, 40, 'speaking', { voice: false }), 'silence');
   }
-  assert.equal(noisy.push(0.2, 40, 'listening', { voice: true, threshold: 0.125 }), 'noise');
-  assert.equal(noisy.push(0.2, 40, 'listening', { voice: true, threshold: 0.125 }), 'noise');
-  assert.equal(noisy.push(0.2, 40, 'listening', { voice: true, threshold: 0.125 }), 'noise');
-  assert.equal(noisy.push(0.2, 40, 'listening', { voice: true, threshold: 0.125 }), 'speech_start');
 
-  const plain = talk.createVad({ speechRms: 0.05, speechFrames: 3, silenceMs: 200, minUtteranceMs: 50 });
-  assert.equal(plain.push(0.2, 40, 'listening'), 'noise');
-  assert.equal(plain.push(0.2, 40, 'listening'), 'noise');
-  assert.equal(plain.push(0.2, 40, 'listening'), 'speech_start');
+  const session = fs.readFileSync(path.join(__dirname, '..', 'assets/js/aris-talk-session.js'), 'utf8');
+  assert.equal(/vad\.push\(rms, dt, 'listening',/.test(session), false);
+  assert.match(session, /ARIS talk noise: fallback/);
+  assert.match(session, /finally \{[\s\S]*requestAnimationFrame\(frame\)/);
 });
 
 test('the desktop session reads the processed track and logs the noise floor', () => {
