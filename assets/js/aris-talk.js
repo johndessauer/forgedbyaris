@@ -857,6 +857,8 @@
   // What the mic loop should do for one voice-activity event.
   // While ARIS is speaking, the first loud frames only arm the recorder.
   // Playback stops once that loudness holds long enough to be the member.
+  // On a desktop, those frames also have to look like a near voice. Music,
+  // a cough, and people talking across the room do not count.
   // Echo is only the playing sentence (plus the one before it) coming back
   // through the speakers. A short command is the member, even when those
   // words also appear in the reply.
@@ -901,6 +903,9 @@
   // a step more than 6x the current floor is left alone. A syllable
   // dip still does not clear the 250ms / 400ms hold. Scheduling the next
   // sentence must not clear a hold already in progress.
+  // Desktop barge-in also ignores a frame marked voice:false, and an
+  // optional ceiling can raise the limit when the room is louder than
+  // the fixed floor. iOS ignores both and keeps this gate unchanged.
   var BARGE_HOLD_MS = 500;
   var BARGE_GRACE_MS = 300;
   var BARGE_RATIO = 2.5;
@@ -1097,15 +1102,20 @@
         var dt = Math.max(0, Number(sample && sample.dt) || 0);
         var t = Number(sample && sample.now) || 0;
         var ceiling = limit();
+        if (!strict && sample && sample.ceiling != null) {
+          var raised = Number(sample.ceiling);
+          if (Number.isFinite(raised)) ceiling = Math.max(ceiling, raised);
+        }
         if (hasSentence && loudMs <= 0 && t - sentenceAt < graceMs) {
           if (strict) baseline = baseline * 0.7 + rms * 0.3;
-          else if (rms <= Math.max(baseline * BARGE_GRACE_LOCK, floor)) {
+          else if ((!sample || sample.voice !== false) && rms <= Math.max(baseline * BARGE_GRACE_LOCK, floor)) {
             baseline = blend(baseline, rms, BARGE_GRACE_ALPHA_DESKTOP);
           }
           clearLoud();
           return 'grace';
         }
         var loud = rms >= ceiling;
+        if (!strict && sample && sample.voice === false) loud = false;
         if (strict) {
           if (!loud) {
             baseline = baseline * 0.8 + rms * 0.2;
@@ -1280,6 +1290,339 @@
     return Math.sqrt(sum / samples.length);
   }
 
+  // The browser is asked for a processed mic: echo cancellation, noise
+  // suppression, and automatic gain. The analyser and the VAD read that
+  // same track. If a browser reports one of them off, the page asks again.
+  function talkMicConstraints() {
+    return {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+  }
+
+  function micProcessingPatch(settings) {
+    var patch = {};
+    var keys = ['echoCancellation', 'noiseSuppression', 'autoGainControl'];
+    var i;
+    for (i = 0; i < keys.length; i += 1) {
+      if (settings && settings[keys[i]] === false) patch[keys[i]] = true;
+    }
+    return patch;
+  }
+
+  // Near voice, not loudness. Speech keeps most of its energy between
+  // 300 and 3400 Hz, with a single pitch and a spectrum that is neither
+  // a pure tone nor a flat hiss. Bass-heavy music fails the band ratio.
+  // A chord or a whistle is too tonal. Overlapping chatter is too flat
+  // and has no single pitch. A cough is noise, not a pitch.
+  var VOICE_LOW_HZ = 300;
+  var VOICE_HIGH_HZ = 3400;
+  var VOICE_BASS_HIGH_HZ = 250;
+  var VOICE_RATIO_MIN = 0.5;
+  var VOICE_FLAT_MIN = 0.04;
+  var VOICE_FLAT_MAX = 0.34;
+  var VOICE_HARM_MIN = 0.52;
+  var VOICE_ZCR_MIN = 400;
+  var VOICE_ZCR_MAX = 3600;
+  var VOICE_BASS_MAX = 0.4;
+  var VOICE_HANG_MS = 160;
+  var NOISE_CALIBRATE_MS = 1500;
+  var NOISE_CALIBRATE_MAX_MS = 2000;
+  var NOISE_MIN_SAMPLES = 8;
+  var NOISE_TRACK_MS = 8000;
+  var NOISE_SPEECH_MARGIN = 2.5;
+  var NOISE_BARGE_MARGIN = 2.8;
+  var NOISE_MIN_FLOOR = 0.004;
+  var NOISE_SPEECH_RMS = 0.045;
+
+  function percentile(values, p) {
+    if (!values.length) return 0;
+    var copy = values.slice().sort(function (a, b) { return a - b; });
+    var idx = (copy.length - 1) * p;
+    var lo = Math.floor(idx);
+    var hi = Math.min(copy.length - 1, lo + 1);
+    var w = idx - lo;
+    return copy[lo] * (1 - w) + copy[hi] * w;
+  }
+
+  function powerFromAnalyserBytes(bytes, minDb, maxDb) {
+    var min = minDb == null ? -100 : minDb;
+    var max = maxDb == null ? -30 : maxDb;
+    var span = max - min || 1;
+    var out = new Array(bytes.length);
+    var i;
+    for (i = 0; i < bytes.length; i += 1) {
+      var db = min + (Number(bytes[i]) / 255) * span;
+      var p = Math.pow(10, db / 10);
+      out[i] = p > 0 && Number.isFinite(p) ? p : 0;
+    }
+    return out;
+  }
+
+  function powerFromDb(values) {
+    var out = new Array(values.length);
+    var i;
+    for (i = 0; i < values.length; i += 1) {
+      var db = Number(values[i]);
+      if (!Number.isFinite(db)) {
+        out[i] = 0;
+        continue;
+      }
+      var p = Math.pow(10, db / 10);
+      out[i] = p > 0 && Number.isFinite(p) ? p : 0;
+    }
+    return out;
+  }
+
+  function spectrumPower(spectrum, minDb, maxDb) {
+    if (!spectrum || !spectrum.length) return [];
+    if (typeof Uint8Array !== 'undefined' && spectrum instanceof Uint8Array) {
+      return powerFromAnalyserBytes(spectrum, minDb, maxDb);
+    }
+    if (typeof Float32Array !== 'undefined' && spectrum instanceof Float32Array) {
+      return powerFromDb(spectrum);
+    }
+    var out = new Array(spectrum.length);
+    var i;
+    for (i = 0; i < spectrum.length; i += 1) {
+      var p = Number(spectrum[i]) || 0;
+      out[i] = p > 0 ? p : 0;
+    }
+    return out;
+  }
+
+  function timeFloats(timeDomain) {
+    if (!timeDomain || !timeDomain.length) return [];
+    var bytes = typeof Uint8Array !== 'undefined' && timeDomain instanceof Uint8Array;
+    var out = new Array(timeDomain.length);
+    var i;
+    for (i = 0; i < timeDomain.length; i += 1) {
+      var v = Number(timeDomain[i]) || 0;
+      out[i] = bytes ? (v - 128) / 128 : v;
+    }
+    return out;
+  }
+
+  function bandSum(power, sampleRate, fftSize, lowHz, highHz) {
+    var bins = power.length;
+    var size = fftSize > 0 ? fftSize : bins * 2;
+    var binHz = sampleRate / size;
+    var i0 = Math.max(0, Math.round(lowHz / binHz));
+    var i1 = Math.min(bins, Math.round(highHz / binHz));
+    if (i1 < i0) i1 = i0;
+    var sum = 0;
+    var i;
+    for (i = i0; i < i1; i += 1) sum += power[i];
+    return { sum: sum, i0: i0, i1: i1 };
+  }
+
+  function speechFlatness(power, i0, i1) {
+    var n = i1 - i0;
+    if (n <= 0) return 1;
+    var arith = 0;
+    var logSum = 0;
+    var i;
+    for (i = i0; i < i1; i += 1) {
+      var p = power[i] > 0 ? power[i] : 0;
+      arith += p;
+      logSum += Math.log(p + 1e-12);
+    }
+    var mean = arith / n;
+    if (!(mean > 0)) return 1;
+    return Math.exp(logSum / n) / mean;
+  }
+
+  function zeroCrossingHz(samples, sampleRate) {
+    var n = samples.length;
+    if (n < 2 || !(sampleRate > 0)) return 0;
+    var sum = 0;
+    var i;
+    for (i = 0; i < n; i += 1) sum += samples[i] * samples[i];
+    var rms = Math.sqrt(sum / n);
+    var hyst = Math.max(1e-4, rms * 0.2);
+    var sign = 0;
+    var crossings = 0;
+    for (i = 0; i < n; i += 1) {
+      var v = samples[i];
+      if (v > hyst) {
+        if (sign < 0) crossings += 1;
+        sign = 1;
+      } else if (v < -hyst) {
+        if (sign > 0) crossings += 1;
+        sign = -1;
+      }
+    }
+    return crossings / (n / sampleRate);
+  }
+
+  function harmonicity(samples, sampleRate) {
+    if (!samples || samples.length < 16 || !(sampleRate > 0)) return 0;
+    var step = sampleRate > 24000 ? 3 : 1;
+    var n = Math.floor(samples.length / step);
+    if (n < 16) return 0;
+    var x = new Array(n);
+    var mean = 0;
+    var i;
+    for (i = 0; i < n; i += 1) {
+      x[i] = samples[i * step];
+      mean += x[i];
+    }
+    mean /= n;
+    for (i = 0; i < n; i += 1) x[i] -= mean;
+    var rate = sampleRate / step;
+    var minLag = Math.max(1, Math.round(rate / 340));
+    var maxLag = Math.min(n - 2, Math.round(rate / 80));
+    var energy = 0;
+    for (i = 0; i < n; i += 1) energy += x[i] * x[i];
+    if (!(energy > 1e-8)) return 0;
+    var best = 0;
+    var lag;
+    for (lag = minLag; lag <= maxLag; lag += 1) {
+      var dot = 0;
+      var limit = n - lag;
+      for (i = 0; i < limit; i += 1) dot += x[i] * x[i + lag];
+      var corr = dot / energy;
+      if (corr > best) best = corr;
+    }
+    return best > 0 ? best : 0;
+  }
+
+  function describeVoice(input) {
+    var spec = input || {};
+    var sampleRate = spec.sampleRate > 0 ? spec.sampleRate : 48000;
+    var floats = timeFloats(spec.timeDomain);
+    var fftSize = spec.fftSize > 0 ? spec.fftSize : (floats.length || 2048);
+    var power = spectrumPower(spec.spectrum, spec.minDecibels, spec.maxDecibels);
+    var empty = {
+      speechRatio: 0,
+      flatness: 1,
+      harmonicity: 0,
+      zcrHz: 0,
+      bassRatio: 0,
+      voice: false,
+    };
+    if (!floats.length || !power.length) return empty;
+    var full = 0;
+    var i;
+    for (i = 1; i < power.length; i += 1) full += power[i];
+    var speech = bandSum(power, sampleRate, fftSize, VOICE_LOW_HZ, VOICE_HIGH_HZ);
+    var bass = bandSum(power, sampleRate, fftSize, 20, VOICE_BASS_HIGH_HZ);
+    var ratio = full > 0 ? speech.sum / full : 0;
+    var bassRatio = full > 0 ? bass.sum / full : 0;
+    var flat = speechFlatness(power, Math.max(speech.i0, 1), speech.i1);
+    var zcr = zeroCrossingHz(floats, sampleRate);
+    var harm = harmonicity(floats, sampleRate);
+    var voice = ratio >= VOICE_RATIO_MIN
+      && flat >= VOICE_FLAT_MIN
+      && flat <= VOICE_FLAT_MAX
+      && harm >= VOICE_HARM_MIN
+      && zcr >= VOICE_ZCR_MIN
+      && zcr <= VOICE_ZCR_MAX
+      && bassRatio <= VOICE_BASS_MAX;
+    return {
+      speechRatio: ratio,
+      flatness: flat,
+      harmonicity: harm,
+      zcrHz: zcr,
+      bassRatio: bassRatio,
+      voice: voice,
+    };
+  }
+
+  // A consonant between vowels is not a new noise. The hang is shorter
+  // than the desktop barge hold, so one cough or one beat still falls short.
+  function createVoiceGate(options) {
+    var hangMs = options && options.hangMs != null ? options.hangMs : VOICE_HANG_MS;
+    var left = 0;
+    return {
+      push: function (described, dt) {
+        var raw = !!(described && described.voice);
+        var step = Math.max(0, Number(dt) || 0);
+        if (raw) {
+          left = hangMs;
+          return true;
+        }
+        if (left > step) {
+          left -= step;
+          return true;
+        }
+        left = 0;
+        return false;
+      },
+      reset: function () { left = 0; },
+    };
+  }
+
+  // The first 1–2 seconds set the room. After that the floor creeps only
+  // while ARIS is quiet and the frame is not the member. Speech and
+  // barge-in use a margin above this floor, and never a line below the
+  // fixed one, so a quiet room stays where it was.
+  function createNoiseFloor(options) {
+    var opts = options || {};
+    var calibrateMs = opts.calibrateMs == null ? NOISE_CALIBRATE_MS : opts.calibrateMs;
+    var calibrateMaxMs = opts.calibrateMaxMs == null ? NOISE_CALIBRATE_MAX_MS : opts.calibrateMaxMs;
+    var minSamples = opts.minSamples == null ? NOISE_MIN_SAMPLES : opts.minSamples;
+    var trackMs = opts.trackMs == null ? NOISE_TRACK_MS : opts.trackMs;
+    var speechMargin = opts.speechMargin == null ? NOISE_SPEECH_MARGIN : opts.speechMargin;
+    var bargeMargin = opts.bargeMargin == null ? NOISE_BARGE_MARGIN : opts.bargeMargin;
+    var minFloor = opts.minFloor == null ? NOISE_MIN_FLOOR : opts.minFloor;
+    var speechRms = opts.speechRms == null ? NOISE_SPEECH_RMS : opts.speechRms;
+    var elapsed = 0;
+    var samples = [];
+    var floor = minFloor;
+    var ready = false;
+
+    function finish() {
+      ready = true;
+      floor = samples.length ? Math.max(minFloor, percentile(samples, 0.3)) : minFloor;
+    }
+
+    return {
+      push: function (rms, dt, ambient, voice) {
+        var level = Number(rms);
+        if (!Number.isFinite(level) || level < 0) level = 0;
+        var step = Math.max(0, Number(dt) || 0);
+        if (!ready) {
+          elapsed += step;
+          if (voice !== true && samples.length < 240) samples.push(level);
+          var longEnough = elapsed >= calibrateMs && samples.length >= minSamples;
+          var timedOut = elapsed >= calibrateMaxMs;
+          if (longEnough || timedOut) finish();
+          return { ready: ready, floor: floor };
+        }
+        if (ambient && voice !== true && trackMs > 0 && step > 0) {
+          var alpha = 1 - Math.exp(-step / trackMs);
+          floor = floor * (1 - alpha) + level * alpha;
+          if (floor < minFloor) floor = minFloor;
+        }
+        return { ready: true, floor: floor };
+      },
+      reset: function () {
+        elapsed = 0;
+        samples = [];
+        floor = minFloor;
+        ready = false;
+      },
+      ready: function () { return ready; },
+      floor: function () {
+        if (ready || !samples.length) return floor;
+        return Math.max(minFloor, percentile(samples, 0.3));
+      },
+      speechThreshold: function (fixed) {
+        var base = fixed == null ? speechRms : fixed;
+        if (!ready) return base;
+        return Math.max(base, floor * speechMargin);
+      },
+      bargeThreshold: function (fixedLimit) {
+        var base = Number(fixedLimit);
+        if (!Number.isFinite(base)) base = 0;
+        if (!ready) return base;
+        return Math.max(base, floor * bargeMargin);
+      },
+    };
+  }
+
   function createVad(options) {
     var opts = options || {};
     var speechRms = opts.speechRms == null ? 0.045 : opts.speechRms;
@@ -1296,11 +1639,18 @@
     var speechMs = 0;
 
     return {
-      push: function (rms, dt, mode) {
+      // extra.voice === false drops a loud frame that is not a near voice.
+      // extra.threshold replaces the fixed line with the room's noise floor.
+      // Omit both and this is the same loudness check as before. iOS omits them.
+      push: function (rms, dt, mode, extra) {
+        var info = extra || {};
         var threshold = mode === 'speaking' ? bargeRms : speechRms;
+        if (info.threshold != null && Number.isFinite(Number(info.threshold))) {
+          threshold = Number(info.threshold);
+        }
         var need = mode === 'speaking' ? bargeFrames : speechFrames;
         var dtMs = Math.max(0, Number(dt) || 0);
-        if (rms >= threshold) {
+        if (rms >= threshold && info.voice !== false) {
           run += 1;
           silence = 0;
           if (!inSpeech && run >= need) {
@@ -1599,6 +1949,11 @@
     isEchoOf: isEchoOf,
     rmsFromTimeDomain: rmsFromTimeDomain,
     rmsFromFloat: rmsFromFloat,
+    talkMicConstraints: talkMicConstraints,
+    micProcessingPatch: micProcessingPatch,
+    describeVoice: describeVoice,
+    createVoiceGate: createVoiceGate,
+    createNoiseFloor: createNoiseFloor,
     createPreRoll: createPreRoll,
     concatPcm: concatPcm,
     encodeWav: encodeWav,
