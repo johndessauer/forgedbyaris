@@ -929,6 +929,86 @@ test('images, emoji, rules, and table chrome are not spoken', async () => {
   assert.equal(normalizeSpeechText('## December plan'), 'December plan');
 });
 
+test('month abbreviations are spoken in full only beside a date', async () => {
+  const { normalizeSpeechText, prepareSpeechText } = await loadSpeech();
+  // eleven_flash_v2_5 already reads an ordinal suffix ("2nd" is "second").
+  // The spoken copy keeps the suffix. A bare day gets that same suffix so
+  // "Dec 2" is read as "December second", not "December two".
+  const cases = [
+    ['Dec 2', 'December 2nd'],
+    ['Dec. 2nd', 'December 2nd'],
+    ['Dec 2, 2026', 'December 2nd, 2026'],
+    ['on Dec 2nd', 'on December 2nd'],
+    ['on Dec 2nd, we close', 'on December 2nd, we close'],
+    ['DEC. 2ND', 'December 2nd'],
+    ['dec 2nd', 'December 2nd'],
+    ['Dec. 2nd.', 'December 2nd.'],
+    ['Closed Dec. 2nd, 2026.', 'Closed December 2nd, 2026.'],
+    ['Dec 02', 'December 2nd'],
+    ['Dec 2 2026', 'December 2nd, 2026'],
+    ['Jan 1', 'January 1st'],
+    ['Jan. 1st', 'January 1st'],
+    ['Feb 3', 'February 3rd'],
+    ['Feb. 3, 2026', 'February 3rd, 2026'],
+    ['Mar 15', 'March 15th'],
+    ['Mar. 4', 'March 4th'],
+    ['MAR 4', 'March 4th'],
+    ['Apr 4', 'April 4th'],
+    ['Jun 11', 'June 11th'],
+    ['Jul 12', 'July 12th'],
+    ['Aug 13', 'August 13th'],
+    ['Aug 22', 'August 22nd'],
+    ['Aug 23', 'August 23rd'],
+    ['Sep 21', 'September 21st'],
+    ['Sept 22', 'September 22nd'],
+    ['Sept. 9', 'September 9th'],
+    ['Oct 23', 'October 23rd'],
+    ['Nov 31', 'November 31st'],
+    ['Dec 2026', 'December 2026'],
+    ['Dec. 2026', 'December 2026'],
+    ['in Dec 2026', 'in December 2026'],
+    ['Jan 1998', 'January 1998'],
+    ['on Dec 2nd the ARV is $100', 'on December 2nd the after-repair value is one hundred dollars'],
+    ['Dallas, TX on Dec 2', 'Dallas, Texas on December 2nd'],
+    ['Mar 3 in Portland, OR', 'March 3rd in Portland, Oregon'],
+    // Already spoken, or May, which is not an abbreviation.
+    ['December 2nd', 'December 2nd'],
+    ['December second', 'December second'],
+    ['May 2', 'May 2'],
+    ['May 2nd', 'May 2nd'],
+    ['May 2026', 'May 2026'],
+    // Not a date. Ordinary words, names, and a bare Mar stay as written.
+    ['deck', 'deck'],
+    ['the deck', 'the deck'],
+    ['the deck 2', 'the deck 2'],
+    ['Decatur', 'Decatur'],
+    ['Dec 2ndary', 'Dec 2ndary'],
+    ['Dec 32', 'Dec 32'],
+    ['Mar', 'Mar'],
+    ['Mar said hello', 'Mar said hello'],
+    ['Leave a note for Mar.', 'Leave a note for Mar.'],
+    ['See you in Dec.', 'See you in Dec.'],
+    ['margin', 'margin'],
+    ['March', 'March'],
+    ['September', 'September'],
+    ['Octopus', 'Octopus'],
+    ['decimal', 'decimal'],
+    ['decision', 'decision'],
+    ['Novelist', 'Novelist'],
+    ['2 Dec', '2 Dec'],
+    ['the 2nd of Dec', 'the 2nd of Dec'],
+    // Slash dates already use the ordinal suffix. Do not spell it out.
+    ['11/27', 'November 27th'],
+    ['10/2', 'October 2nd'],
+    ['closed on 11/12/2026', 'closed on November 12th, 2026'],
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(normalizeSpeechText(input), expected, input);
+  }
+  assert.equal(prepareSpeechText('Meet on Dec. 2nd, 2026.'), 'Meet on December 2nd, 2026.');
+  assert.equal(prepareSpeechText('Meet on Dec. 2nd, 2026.').includes('second'), false);
+});
+
 test('voice request normalizes speech and still sends the pronunciation dictionary', async () => {
   const mod = await loadEdge('aris-voice.js');
   let sent = null;
@@ -993,6 +1073,43 @@ test('voice request carries neighboring sentences and still plays one clip witho
   assert.match(sent.previous_text, /6 to 7 PM Central Time/);
   assert.match(sent.next_text, /follow up in the morning/);
   assert.equal(sent.model_id, 'eleven_flash_v2_5');
+});
+
+test('voice request expands a month abbreviation and keeps the ordinal suffix', async () => {
+  const mod = await loadEdge('aris-voice.js');
+  let sent = null;
+  const realFetch = globalThis.fetch;
+  globalThis.Netlify = { env: { get: (key) => (key === 'ELEVENLABS_API_KEY' ? 'test-key' : undefined) } };
+  globalThis.fetch = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return new Response('audio', { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+  };
+  try {
+    const res = await mod.default(new Request('https://x/api/aris-voice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: 'The closing is Dec. 2nd.',
+        previousText: 'We looked at it on Nov 3, 2026.',
+        nextText: 'Decatur stays a city, and the deck does too.',
+      }),
+    }), {});
+    assert.equal(res.status, 200);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(sent.text, 'The closing is December 2nd.');
+  assert.equal(sent.text.includes('second'), false);
+  assert.equal(/\bDec\b/.test(sent.text), false);
+  assert.equal(sent.previous_text, 'We looked at it on November 3rd, 2026.');
+  assert.equal(sent.next_text, 'Decatur stays a city, and the deck does too.');
+  assert.equal(sent.model_id, 'eleven_flash_v2_5');
+  assert.equal(sent.apply_text_normalization, undefined);
+  assert.equal(sent.pronunciation_dictionary_locators[0].pronunciation_dictionary_id, 'xnEmPYZk1ReyZxXJB0I4');
+  const session = fs.readFileSync(path.join(ROOT, 'assets/js/aris-talk-session.js'), 'utf8');
+  assert.equal(session.includes('normalizeSpeechText'), false);
+  assert.equal(session.includes('prepareSpeechText'), false);
+  assert.match(session, /text:\s*text/);
 });
 
 test('deal-analyzer and coach prompts carry the currency rule for a new session and a resumed one', async () => {

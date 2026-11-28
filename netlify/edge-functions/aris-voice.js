@@ -98,7 +98,10 @@ export default async (request, context) => {
   // market is spoken as the state name ("Dallas, TX" → Texas). A numeric
   // range is spoken with "to" ("3–5%" → "three to five percent"). A bed/bath
   // count is spoken in words ("3/2" → "3 bedroom, 2 bathroom"). A date is
-  // "November 27th", and a word slash such as "buy/hold" is "buy or hold".
+  // "November 27th". A month abbreviation beside a day or year is the full
+  // month ("Dec. 2nd" → "December 2nd"); the ordinal suffix stays, because
+  // this voice already reads "2nd" as "second". A word slash such as
+  // "buy/hold" is "buy or hold".
   const speechText = prepareSpeechText(rawText, SPEECH_CHAR_LIMIT);
   // Talk Mode sends the neighboring sentences so prosody continues across
   // chunks. The speaker button omits them. Empty context is left off the
