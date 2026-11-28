@@ -5,6 +5,10 @@ const reg = require('../netlify/functions/_Lib/webinar-register');
 
 const ENV = { GHL_API_KEY: 'k', GHL_LOCATION_ID: '3dQD2B6ZsBjZVIrWF8WR', WEBINAR_JOIN_URL: 'https://meet.google.com/abc-defg-hij' };
 const good = { firstName: 'Joe', lastName: 'Investor', email: 'Joe@Example.com', phone: '(555) 555-1234', smsConsent: true, src: '023k', ref: 'eddie' };
+// Before the Nov 17 session ends, so the schedule default is still that date.
+const EARLY = new Date('2026-11-06T16:00:00Z');
+// After Nov 17 and the retired Nov 30 Monday, before the Dec 8 session ends.
+const DEC8_WINDOW = new Date('2026-12-02T18:00:00Z');
 
 // Fake https.request. Duplicate lookup (GET) returns lookupBody.
 // Upsert (POST /contacts/upsert) returns upsertStatus and a contact id.
@@ -36,7 +40,7 @@ function fakeRequest(capture, { lookupBody = { contact: null }, lookupStatus = 2
 }
 
 test('validate builds tags with dated webinar tag', () => {
-  const v = reg.validate(good, {});
+  const v = reg.validate(good, {}, EARLY);
   assert.equal(v.ok, true);
   assert.equal(v.contact.phone, '+15555551234');
   assert.equal(v.contact.email, 'joe@example.com');
@@ -67,7 +71,7 @@ test('registration adds rep-<slug> on the tag endpoint and leaves the upsert unt
 
 test('a failed tag add still returns the holding page and does not report success', async () => {
   const cap = {};
-  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: fakeRequest(cap, { tagStatus: 500 }) });
+  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: fakeRequest(cap, { tagStatus: 500 }), now: EARLY });
   const j = JSON.parse(res.body);
   assert.equal(res.statusCode, 200);
   assert.equal(j.ghl, false);
@@ -88,7 +92,7 @@ test('rejects FWN sources, missing src, bad phone', () => {
 
 test('handler upserts to FORGE location and returns the holding page even when Meet is configured', async () => {
   const cap = {};
-  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: fakeRequest(cap) });
+  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: fakeRequest(cap), now: EARLY });
   const j = JSON.parse(res.body);
   assert.equal(res.statusCode, 200);
   assert.equal(j.redirect, '/webinar/registered?date=2026-11-17');
@@ -104,7 +108,7 @@ test('handler upserts to FORGE location and returns the holding page even when M
 
 test('handler returns the holding page when the live session link is unset', async () => {
   const cap = {};
-  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: { ...ENV, WEBINAR_JOIN_URL: '' }, request: fakeRequest(cap) });
+  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: { ...ENV, WEBINAR_JOIN_URL: '' }, request: fakeRequest(cap), now: EARLY });
   assert.equal(JSON.parse(res.body).redirect, '/webinar/registered?date=2026-11-17');
 });
 
@@ -113,8 +117,8 @@ test('handler rejects other methods and bad input', async () => {
   assert.equal((await reg.registerHandler({ httpMethod: 'POST', body: '{}' }, { env: ENV })).statusCode, 400);
 });
 
-test('sessionInfo defaults to Tuesday, November 17, 2026 at 8:00 PM CT', () => {
-  assert.deepEqual(reg.sessionInfo({}), {
+test('sessionInfo defaults to Tuesday, November 17, 2026 at 8:00 PM CT before that session', () => {
+  assert.deepEqual(reg.sessionInfo({}, EARLY), {
     date: '2026-11-17', time: '8:00 PM CT', weekday: 'Tuesday',
     label: 'Tuesday, November 17, 2026 at 8:00 PM CT',
   });
@@ -128,8 +132,8 @@ test('sessionInfo computes the weekday from WEBINAR_NEXT_DATE and uses WEBINAR_N
 });
 
 test('invalid WEBINAR_NEXT_DATE falls back to the default', () => {
-  assert.equal(reg.sessionInfo({ WEBINAR_NEXT_DATE: '2026-02-30' }).date, '2026-11-17');
-  assert.equal(reg.sessionInfo({ WEBINAR_NEXT_DATE: 'next week' }).date, '2026-11-17');
+  assert.equal(reg.sessionInfo({ WEBINAR_NEXT_DATE: '2026-02-30' }, EARLY).date, '2026-11-17');
+  assert.equal(reg.sessionInfo({ WEBINAR_NEXT_DATE: 'next week' }, EARLY).date, '2026-11-17');
 });
 
 test('GET returns the session info for the pages', async () => {
@@ -144,11 +148,12 @@ test('registration pages show the approved next session instead of coming soon',
   const schedule = require('../assets/js/webinar-schedule');
   const label = schedule.sessionLabel(new Date('2026-11-06T16:00:00Z'));
   assert.equal(label, 'Tuesday, November 17, 2026 at 8:00 PM CT');
-  const placeholder = 'Monday, November 30, 2026 at 8:00 PM CT';
+  const placeholder = 'Tuesday, December 8, 2026 at 8:00 PM CT';
   for (const f of ['register.html', 'registered.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', 'webinar', f), 'utf8');
     assert.equal(html.includes('coming up soon'), false, f);
     assert.equal(html.includes('data-session-label>' + placeholder), true, f);
+    assert.equal(html.includes('November 30, 2026'), false, f);
     assert.equal(html.includes('November 17, 2026'), false, f);
     assert.match(html, /\/assets\/js\/webinar-schedule\.js/, f);
     assert.equal(/meet\.google/i.test(html), false, f);
@@ -157,10 +162,44 @@ test('registration pages show the approved next session instead of coming soon',
   assert.doesNotMatch(replay, /(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s?\b/);
 });
 
+test('Dec 8 is the tagged session after Nov 30 is retired', () => {
+  const info = reg.sessionInfo({}, DEC8_WINDOW);
+  assert.equal(info.date, '2026-12-08');
+  assert.equal(info.time, '8:00 PM CT');
+  assert.equal(info.label, 'Tuesday, December 8, 2026 at 8:00 PM CT');
+  const retired = reg.sessionInfo({ WEBINAR_NEXT_DATE: '2026-11-30' }, DEC8_WINDOW);
+  assert.equal(retired.date, '2026-12-08');
+  assert.equal(retired.label, 'Tuesday, December 8, 2026 at 8:00 PM CT');
+  const v = reg.validate(good, { WEBINAR_NEXT_DATE: '2026-11-30' }, DEC8_WINDOW);
+  assert.equal(v.ok, true);
+  assert.equal(v.contact.date, '2026-12-08');
+  assert.ok(v.contact.tags.includes('webinar-2026-12-08'));
+  assert.equal(v.contact.tags.includes('webinar-2026-11-30'), false);
+  assert.equal(reg.buildPayload(v.contact, 'loc').customFields, undefined);
+});
+
+test('src=joshua-tree is kept on the GHL source and src tag for the Dec 8 session', async () => {
+  const cap = {};
+  const res = await reg.registerHandler(
+    { httpMethod: 'POST', body: JSON.stringify({ ...good, src: 'joshua-tree' }) },
+    { env: { ...ENV, WEBINAR_NEXT_DATE: '2026-12-08' }, request: fakeRequest(cap), now: DEC8_WINDOW }
+  );
+  const j = JSON.parse(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(j.date, '2026-12-08');
+  assert.equal(j.redirect, '/webinar/registered?date=2026-12-08');
+  assert.equal(j.session, 'Tuesday, December 8, 2026 at 8:00 PM CT');
+  assert.equal(cap.upsert.source, 'forge-webinar:joshua-tree');
+  assert.equal(cap.upsert.customFields, undefined);
+  assert.ok(cap.tag.tags.includes('src-joshua-tree'));
+  assert.ok(cap.tag.tags.includes('webinar-2026-12-08'));
+  assert.equal(cap.tag.tags.includes('webinar-2026-11-30'), false);
+});
+
 test('existing FORGE member (paying-member tag) goes to holding page without tagging', async () => {
   const cap = {};
   const req = fakeRequest(cap, { lookupBody: { contact: { id: 'c1', tags: ['member', 'paying-member', 'FORGE 997'] } } });
-  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req });
+  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req, now: EARLY });
   const j = JSON.parse(res.body);
   assert.equal(res.statusCode, 200);
   assert.equal(j.member, true);
@@ -181,7 +220,7 @@ test('member tag match is case-insensitive and covers member / paying-member onl
 test('non-member contact is tagged and sent to the holding page', async () => {
   const cap = {};
   const req = fakeRequest(cap, { lookupBody: { contact: { id: 'c2', tags: ['waitlist'] } } });
-  const j = JSON.parse((await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req })).body);
+  const j = JSON.parse((await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req, now: EARLY })).body);
   assert.equal(j.redirect, '/webinar/registered?date=2026-11-17');
   assert.equal(j.ghl, true);
   assert.deepEqual(cap.calls.map((c) => c.method), ['GET', 'POST', 'POST']);
@@ -192,7 +231,7 @@ test('non-member contact is tagged and sent to the holding page', async () => {
 test('member lookup failure fails open, still registers, and stays on the holding page', async () => {
   const cap = {};
   const req = fakeRequest(cap, { lookupStatus: 500 });
-  const j = JSON.parse((await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req })).body);
+  const j = JSON.parse((await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req, now: EARLY })).body);
   assert.equal(j.redirect, '/webinar/registered?date=2026-11-17');
   assert.equal(cap.upsert.tags, undefined);
   assert.ok(cap.tag.tags.includes('forge-webinar-reg'));
@@ -213,6 +252,16 @@ const MEET = 'https://meet.google.com/ptf-kebj-kjr';
 const JENV = { ...ENV, WEBINAR_JOIN_URL: MEET, WEBINAR_NEXT_DATE: '2026-11-17' };
 const join = (q, opts) => reg.joinHandler({ httpMethod: 'GET', queryStringParameters: q }, opts);
 
+test('join for the Dec 8 session tags webinar-joined-2026-12-08 and 302s to the join URL', async () => {
+  const cap = {};
+  const res = await join({ e: 'AbC123xyz0987', s: '2026-12-08' }, { env: JENV, request: fakeRequest(cap), now: DEC8_WINDOW });
+  assert.equal(res.statusCode, 302);
+  assert.equal(res.headers.Location, MEET);
+  assert.equal(res.headers['X-Forge-Join-Tagged'], '1');
+  assert.equal(cap.calls[0].path, '/contacts/AbC123xyz0987/tags');
+  assert.deepEqual(cap.calls[0].body, { tags: ['webinar-joined-2026-12-08'] });
+});
+
 test('join with contact id tags webinar-joined-<s> and 302s to the join URL', async () => {
   const cap = {};
   const res = await join({ e: 'AbC123xyz0987', s: '2026-11-18' }, { env: JENV, request: fakeRequest(cap) });
@@ -228,7 +277,7 @@ test('join with contact id tags webinar-joined-<s> and 302s to the join URL', as
 test('join defaults the tag date to WEBINAR_NEXT_DATE when s is missing or invalid', async () => {
   for (const s of [undefined, 'tuesday', '2026-02-30']) {
     const cap = {};
-    await join({ e: 'AbC123xyz0987', s }, { env: JENV, request: fakeRequest(cap) });
+    await join({ e: 'AbC123xyz0987', s }, { env: JENV, request: fakeRequest(cap), now: EARLY });
     assert.deepEqual(cap.body, { tags: ['webinar-joined-2026-11-17'] });
   }
 });
@@ -274,7 +323,7 @@ test('join still redirects when tagging fails or the request throws', async () =
 });
 
 test('join falls back to the holding page when WEBINAR_JOIN_URL is unset', async () => {
-  const res = await join({ e: 'AbC123xyz0987' }, { env: { ...JENV, WEBINAR_JOIN_URL: '' }, request: fakeRequest({}) });
+  const res = await join({ e: 'AbC123xyz0987' }, { env: { ...JENV, WEBINAR_JOIN_URL: '' }, request: fakeRequest({}), now: EARLY });
   assert.equal(res.headers.Location, '/webinar/registered?date=2026-11-17');
 });
 
