@@ -35,12 +35,18 @@
     var stream = null;
     var analyser = null;
     var timeBuf = null;
+    var freqBuf = null;
+    var byteFreqBuf = null;
     var vad = root.ForgeTalk.createVad({ silenceMs: root.ForgeTalk.DEFAULT_SILENCE_MS });
     var hidePause = root.ForgeTalk.createHidePause();
     var researchSpoken = false;
     var utteranceLive = false;
     var priming = false;
     var bargeWatch = root.ForgeTalk.createBargeWatch(root.ForgeTalk.bargeWatchOptions(root));
+    var desktopGate = bargeWatch.platform === 'desktop';
+    var noiseFloor = root.ForgeTalk.createNoiseFloor();
+    var voiceGate = root.ForgeTalk.createVoiceGate();
+    var lastNoiseLog = 0;
     var bargeHold = false;
     var bargeToken = 0;
     var currentSpoken = '';
@@ -113,6 +119,7 @@
         if (phase === 'listening') {
           silentSince = now();
           if (bargeWatch.release) bargeWatch.release();
+          if (desktopGate && voiceGate.reset) voiceGate.reset();
         }
         if (phase === 'speaking') lastProgress = now();
       }
@@ -167,23 +174,70 @@
         return Promise.reject(new Error('mic'));
       }
       return navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: root.ForgeTalk.talkMicConstraints(),
       }).catch(function (err) {
         var wrapped = new Error('mic');
         wrapped.cause = err;
         throw wrapped;
       }).then(function (micStream) {
-        var AC = root.AudioContext || root.webkitAudioContext;
-        if (!AC) return { stream: micStream, analyser: null };
-        var ctx = unlockCtx || new AC();
-        unlockCtx = ctx;
-        return Promise.resolve(ctx.resume()).catch(function () {}).then(function () {
-          var source = ctx.createMediaStreamSource(micStream);
-          var node = ctx.createAnalyser();
-          node.fftSize = 2048;
-          source.connect(node);
-          return { stream: micStream, analyser: node };
+        return ensureMicProcessing(micStream).then(function () {
+          var AC = root.AudioContext || root.webkitAudioContext;
+          if (!AC) return { stream: micStream, analyser: null };
+          var ctx = unlockCtx || new AC();
+          unlockCtx = ctx;
+          return Promise.resolve(ctx.resume()).catch(function () {}).then(function () {
+            var source = ctx.createMediaStreamSource(analysisStream(micStream));
+            var node = ctx.createAnalyser();
+            node.fftSize = 2048;
+            source.connect(node);
+            return { stream: micStream, analyser: node };
+          });
         });
+      });
+    }
+
+    // The track getUserMedia returns is the processed one. The analyser
+    // and the recorder both read it, not a second unprocessed capture.
+    function analysisStream(micStream) {
+      var tracks = micStream && micStream.getAudioTracks ? micStream.getAudioTracks() : [];
+      var track = tracks && tracks[0];
+      if (!track || typeof root.MediaStream !== 'function') return micStream;
+      try { return new root.MediaStream([track]); }
+      catch (err) { return micStream; }
+    }
+
+    function logMic(settings) {
+      function flag(key) {
+        if (!settings || !Object.prototype.hasOwnProperty.call(settings, key)) return 'unset';
+        return settings[key] ? 'true' : 'false';
+      }
+      try {
+        console.info(
+          'ARIS talk mic: echoCancellation=' + flag('echoCancellation')
+          + ' noiseSuppression=' + flag('noiseSuppression')
+          + ' autoGainControl=' + flag('autoGainControl')
+        );
+      } catch (err) {}
+    }
+
+    function ensureMicProcessing(micStream) {
+      var tracks = micStream && micStream.getAudioTracks ? micStream.getAudioTracks() : [];
+      var track = tracks && tracks[0];
+      if (!track) return Promise.resolve(micStream);
+      var settings = {};
+      try { settings = track.getSettings ? (track.getSettings() || {}) : {}; } catch (err) {}
+      var patch = root.ForgeTalk.micProcessingPatch(settings);
+      // Re-applying a constraint the browser turned off stays on desktop.
+      // iPhone and iPad keep the original getUserMedia request only.
+      var needs = desktopGate && patch && (patch.echoCancellation || patch.noiseSuppression || patch.autoGainControl);
+      var apply = needs && track.applyConstraints
+        ? Promise.resolve(track.applyConstraints(patch)).catch(function () {})
+        : Promise.resolve();
+      return apply.then(function () {
+        var applied = settings;
+        try { applied = track.getSettings ? (track.getSettings() || settings) : settings; } catch (err2) {}
+        logMic(applied);
+        return micStream;
       });
     }
 
@@ -250,6 +304,10 @@
       stream = opened.stream;
       analyser = opened.analyser;
       timeBuf = analyser ? new Uint8Array(analyser.fftSize) : null;
+      freqBuf = analyser ? new Float32Array(analyser.frequencyBinCount || Math.floor(analyser.fftSize / 2)) : null;
+      byteFreqBuf = null;
+      if (noiseFloor.reset) noiseFloor.reset();
+      if (voiceGate.reset) voiceGate.reset();
       vad.reset();
       utteranceLive = false;
       priming = false;
@@ -281,10 +339,12 @@
           lastFrame = t;
           var rms = root.ForgeTalk.rmsFromTimeDomain(timeBuf);
           lastRms = rms;
-          if (machine.phase === 'speaking') handleSpeakerLevel(rms, dt, t);
+          var heard = desktopFrame(rms, dt);
+          if (machine.phase === 'speaking') handleSpeakerLevel(rms, dt, t, heard);
           else {
             if (bargeWatch.observeListening) bargeWatch.observeListening(rms);
-            handleVad(vad.push(rms, dt, 'listening'));
+            if (heard) handleVad(vad.push(rms, dt, 'listening', { voice: heard.voice, threshold: heard.threshold }));
+            else handleVad(vad.push(rms, dt, 'listening'));
           }
           if (machine.phase === 'speaking' && activeSources.length && t < speechDeadline + 1200) {
             var playing = audioContext();
@@ -295,6 +355,46 @@
         raf = requestAnimationFrame(frame);
       };
       raf = requestAnimationFrame(frame);
+    }
+
+    // Desktop only. iOS keeps the loudness path and its own thresholds.
+    function desktopFrame(rms, dt) {
+      if (!desktopGate || !freqBuf || !analyser) return null;
+      var spectrum = freqBuf;
+      if (analyser.getFloatFrequencyData) analyser.getFloatFrequencyData(freqBuf);
+      else if (analyser.getByteFrequencyData) {
+        if (!byteFreqBuf || byteFreqBuf.length !== freqBuf.length) byteFreqBuf = new Uint8Array(freqBuf.length);
+        analyser.getByteFrequencyData(byteFreqBuf);
+        spectrum = byteFreqBuf;
+      }
+      var ctx = audioContext();
+      var rate = ctx && ctx.sampleRate ? ctx.sampleRate : 48000;
+      var described = root.ForgeTalk.describeVoice({
+        timeDomain: timeBuf,
+        spectrum: spectrum,
+        sampleRate: rate,
+        fftSize: analyser.fftSize,
+        minDecibels: analyser.minDecibels,
+        maxDecibels: analyser.maxDecibels,
+      });
+      var voice = voiceGate.push(described, dt);
+      var ambient = machine.phase !== 'speaking' && !utteranceLive && !priming;
+      noiseFloor.push(rms, dt, ambient, voice);
+      logNoise(noiseFloor.floor(), voice);
+      return {
+        voice: voice,
+        threshold: noiseFloor.speechThreshold(),
+        ceiling: noiseFloor.bargeThreshold(bargeWatch.limit()),
+      };
+    }
+
+    function logNoise(level, voice) {
+      var t = now();
+      if (t - lastNoiseLog < 500) return;
+      lastNoiseLog = t;
+      try {
+        console.info('ARIS talk noise: floor=' + Number(level).toFixed(3) + ' voice=' + (voice ? 'yes' : 'no'));
+      } catch (err) {}
     }
 
     function handleVad(heard) {
@@ -342,12 +442,17 @@
       if (plan.finish) finishRecorder();
     }
 
-    function handleSpeakerLevel(rms, dt, t) {
+    function handleSpeakerLevel(rms, dt, t, hint) {
       // Turn-taking closes the mic and must not duck or stop the reply.
       if (turnStyle()) return;
       syncPlayingSentence(t);
       if (bargeHold || utteranceLive) return;
-      var gate = bargeWatch.push({ rms: rms, dt: dt, now: t });
+      var sample = { rms: rms, dt: dt, now: t };
+      if (hint && desktopGate) {
+        sample.voice = hint.voice;
+        if (hint.ceiling != null) sample.ceiling = hint.ceiling;
+      }
+      var gate = bargeWatch.push(sample);
       // Duck as soon as speech is being detected, not after the full hold.
       if (gate === 'arm' || gate === 'candidate') {
         logBargeArm(rms, t);
@@ -1182,6 +1287,8 @@
         stream = opened.stream;
         analyser = opened.analyser;
         timeBuf = analyser ? new Uint8Array(analyser.fftSize) : timeBuf;
+        freqBuf = analyser ? new Float32Array(analyser.frequencyBinCount || Math.floor(analyser.fftSize / 2)) : freqBuf;
+        byteFreqBuf = null;
         logState('mic-restart');
       }).catch(function () {
         micOpening = false;
