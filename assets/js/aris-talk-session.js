@@ -47,6 +47,7 @@
     var noiseFloor = root.ForgeTalk.createNoiseFloor();
     var voiceGate = root.ForgeTalk.createVoiceGate();
     var lastNoiseLog = 0;
+    var noiseFallbackLogged = false;
     var bargeHold = false;
     var bargeToken = 0;
     var currentSpoken = '';
@@ -314,78 +315,98 @@
       loopOn = true;
       lastFrame = 0;
       var frame = function () {
-        if (!loopOn || !machine) return;
-        audioContext();
-        var t = now();
-        var hidden = hidePause.tick(t, document.visibilityState);
-        if (hidden.pause) {
-          pauseSession();
-          return;
-        }
-        var ev = machine.tick(t);
-        if (ev.paused) {
-          showWarning = false;
-          pauseSession();
-          return;
-        }
-        if (ev.warning && machine.phase === 'listening') {
-          showWarning = true;
-          render();
-          playHeadsUp();
-        }
-        if (analyser && timeBuf && machine.capture) {
-          analyser.getByteTimeDomainData(timeBuf);
-          var dt = lastFrame ? t - lastFrame : 50;
-          lastFrame = t;
-          var rms = root.ForgeTalk.rmsFromTimeDomain(timeBuf);
-          lastRms = rms;
-          var heard = desktopFrame(rms, dt);
-          if (machine.phase === 'speaking') handleSpeakerLevel(rms, dt, t, heard);
-          else {
-            if (bargeWatch.observeListening) bargeWatch.observeListening(rms);
-            if (heard) handleVad(vad.push(rms, dt, 'listening', { voice: heard.voice, threshold: heard.threshold }));
-            else handleVad(vad.push(rms, dt, 'listening'));
+        try {
+          if (!loopOn || !machine) return;
+          audioContext();
+          var t = now();
+          var hidden = hidePause.tick(t, document.visibilityState);
+          if (hidden.pause) {
+            pauseSession();
+            return;
           }
-          if (machine.phase === 'speaking' && activeSources.length && t < speechDeadline + 1200) {
-            var playing = audioContext();
-            if (playing && playing.state === 'running') lastProgress = t;
+          var ev = machine.tick(t);
+          if (ev.paused) {
+            showWarning = false;
+            pauseSession();
+            return;
           }
+          if (ev.warning && machine.phase === 'listening') {
+            showWarning = true;
+            render();
+            playHeadsUp();
+          }
+          if (analyser && timeBuf && machine.capture) {
+            analyser.getByteTimeDomainData(timeBuf);
+            var dt = lastFrame ? t - lastFrame : 50;
+            lastFrame = t;
+            var rms = root.ForgeTalk.rmsFromTimeDomain(timeBuf);
+            lastRms = rms;
+            // The voice check only vetoes barge-in. A normal turn uses
+            // the old loudness line, even when the new analysis fails.
+            var heard = null;
+            try { heard = desktopFrame(rms, dt); }
+            catch (err) { heard = null; logNoiseFallback(); }
+            if (machine.phase === 'speaking') handleSpeakerLevel(rms, dt, t, heard);
+            else {
+              if (bargeWatch.observeListening) bargeWatch.observeListening(rms);
+              handleVad(vad.push(rms, dt, 'listening'));
+            }
+            if (machine.phase === 'speaking' && activeSources.length && t < speechDeadline + 1200) {
+              var playing = audioContext();
+              if (playing && playing.state === 'running') lastProgress = t;
+            }
+          }
+          watchdogTick();
+        } catch (err) {
+          logNoiseFallback();
+        } finally {
+          if (loopOn && machine) raf = requestAnimationFrame(frame);
         }
-        watchdogTick();
-        raf = requestAnimationFrame(frame);
       };
       raf = requestAnimationFrame(frame);
     }
 
     // Desktop only. iOS keeps the loudness path and its own thresholds.
+    // A throw here is a miss, not a dropped turn: the caller falls back
+    // to the loudness barge gate from before the voice check.
     function desktopFrame(rms, dt) {
       if (!desktopGate || !freqBuf || !analyser) return null;
-      var spectrum = freqBuf;
-      if (analyser.getFloatFrequencyData) analyser.getFloatFrequencyData(freqBuf);
-      else if (analyser.getByteFrequencyData) {
-        if (!byteFreqBuf || byteFreqBuf.length !== freqBuf.length) byteFreqBuf = new Uint8Array(freqBuf.length);
-        analyser.getByteFrequencyData(byteFreqBuf);
-        spectrum = byteFreqBuf;
+      try {
+        var spectrum = freqBuf;
+        if (analyser.getFloatFrequencyData) analyser.getFloatFrequencyData(freqBuf);
+        else if (analyser.getByteFrequencyData) {
+          if (!byteFreqBuf || byteFreqBuf.length !== freqBuf.length) byteFreqBuf = new Uint8Array(freqBuf.length);
+          analyser.getByteFrequencyData(byteFreqBuf);
+          spectrum = byteFreqBuf;
+        }
+        var ctx = audioContext();
+        var rate = ctx && ctx.sampleRate ? ctx.sampleRate : 48000;
+        var described = root.ForgeTalk.describeVoice({
+          timeDomain: timeBuf,
+          spectrum: spectrum,
+          sampleRate: rate,
+          fftSize: analyser.fftSize,
+          minDecibels: analyser.minDecibels,
+          maxDecibels: analyser.maxDecibels,
+        });
+        var voice = voiceGate.push(described, dt);
+        var ambient = machine.phase !== 'speaking' && !utteranceLive && !priming;
+        noiseFloor.push(rms, dt, ambient, voice);
+        logNoise(noiseFloor.floor(), voice);
+        return {
+          voice: voice,
+          ceiling: noiseFloor.bargeThreshold(bargeWatch.limit()),
+        };
+      } catch (err) {
+        logNoiseFallback();
+        return null;
       }
-      var ctx = audioContext();
-      var rate = ctx && ctx.sampleRate ? ctx.sampleRate : 48000;
-      var described = root.ForgeTalk.describeVoice({
-        timeDomain: timeBuf,
-        spectrum: spectrum,
-        sampleRate: rate,
-        fftSize: analyser.fftSize,
-        minDecibels: analyser.minDecibels,
-        maxDecibels: analyser.maxDecibels,
-      });
-      var voice = voiceGate.push(described, dt);
-      var ambient = machine.phase !== 'speaking' && !utteranceLive && !priming;
-      noiseFloor.push(rms, dt, ambient, voice);
-      logNoise(noiseFloor.floor(), voice);
-      return {
-        voice: voice,
-        threshold: noiseFloor.speechThreshold(),
-        ceiling: noiseFloor.bargeThreshold(bargeWatch.limit()),
-      };
+    }
+
+    function logNoiseFallback() {
+      if (noiseFallbackLogged) return;
+      noiseFallbackLogged = true;
+      try { console.info('ARIS talk noise: fallback'); } catch (err) {}
     }
 
     function logNoise(level, voice) {

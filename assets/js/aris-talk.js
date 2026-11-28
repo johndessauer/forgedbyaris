@@ -1331,8 +1331,11 @@
   var NOISE_CALIBRATE_MAX_MS = 2000;
   var NOISE_MIN_SAMPLES = 8;
   var NOISE_TRACK_MS = 8000;
-  var NOISE_SPEECH_MARGIN = 2.5;
-  var NOISE_BARGE_MARGIN = 2.8;
+  // A small margin, and a cap under the old listening line. Speech or a
+  // greeting in the first seconds must not become the room.
+  var NOISE_SPEECH_MARGIN = 1.5;
+  var NOISE_BARGE_MARGIN = 1.5;
+  var NOISE_FLOOR_CAP = 0.02;
   var NOISE_MIN_FLOOR = 0.004;
   var NOISE_SPEECH_RMS = 0.045;
 
@@ -1554,10 +1557,10 @@
     };
   }
 
-  // The first 1–2 seconds set the room. After that the floor creeps only
-  // while ARIS is quiet and the frame is not the member. Speech and
-  // barge-in use a margin above this floor, and never a line below the
-  // fixed one, so a quiet room stays where it was.
+  // The first 1–2 seconds set the room, from frames quieter than a
+  // voice. A missed voice check must not be stored as the room, and the
+  // floor cannot rise to speech level. The margin is small, so a quiet
+  // room stays on the old listening line and the old barge floor.
   function createNoiseFloor(options) {
     var opts = options || {};
     var calibrateMs = opts.calibrateMs == null ? NOISE_CALIBRATE_MS : opts.calibrateMs;
@@ -1566,6 +1569,7 @@
     var trackMs = opts.trackMs == null ? NOISE_TRACK_MS : opts.trackMs;
     var speechMargin = opts.speechMargin == null ? NOISE_SPEECH_MARGIN : opts.speechMargin;
     var bargeMargin = opts.bargeMargin == null ? NOISE_BARGE_MARGIN : opts.bargeMargin;
+    var floorCap = opts.floorCap == null ? NOISE_FLOOR_CAP : opts.floorCap;
     var minFloor = opts.minFloor == null ? NOISE_MIN_FLOOR : opts.minFloor;
     var speechRms = opts.speechRms == null ? NOISE_SPEECH_RMS : opts.speechRms;
     var elapsed = 0;
@@ -1576,6 +1580,7 @@
     function finish() {
       ready = true;
       floor = samples.length ? Math.max(minFloor, percentile(samples, 0.3)) : minFloor;
+      if (floor > floorCap) floor = floorCap;
     }
 
     return {
@@ -1585,16 +1590,17 @@
         var step = Math.max(0, Number(dt) || 0);
         if (!ready) {
           elapsed += step;
-          if (voice !== true && samples.length < 240) samples.push(level);
+          if (voice !== true && level <= floorCap && samples.length < 240) samples.push(level);
           var longEnough = elapsed >= calibrateMs && samples.length >= minSamples;
           var timedOut = elapsed >= calibrateMaxMs;
           if (longEnough || timedOut) finish();
           return { ready: ready, floor: floor };
         }
-        if (ambient && voice !== true && trackMs > 0 && step > 0) {
+        if (ambient && voice !== true && level <= floorCap && trackMs > 0 && step > 0) {
           var alpha = 1 - Math.exp(-step / trackMs);
           floor = floor * (1 - alpha) + level * alpha;
           if (floor < minFloor) floor = minFloor;
+          if (floor > floorCap) floor = floorCap;
         }
         return { ready: true, floor: floor };
       },
@@ -1639,18 +1645,20 @@
     var speechMs = 0;
 
     return {
-      // extra.voice === false drops a loud frame that is not a near voice.
-      // extra.threshold replaces the fixed line with the room's noise floor.
-      // Omit both and this is the same loudness check as before. iOS omits them.
+      // Listening is the old loudness check. voice:false and a raised
+      // threshold are a barge veto only, and only while ARIS is speaking.
+      // A miss on the pitch check must not drop the member's turn.
       push: function (rms, dt, mode, extra) {
         var info = extra || {};
-        var threshold = mode === 'speaking' ? bargeRms : speechRms;
-        if (info.threshold != null && Number.isFinite(Number(info.threshold))) {
+        var speaking = mode === 'speaking';
+        var threshold = speaking ? bargeRms : speechRms;
+        if (speaking && info.threshold != null && Number.isFinite(Number(info.threshold))) {
           threshold = Number(info.threshold);
         }
-        var need = mode === 'speaking' ? bargeFrames : speechFrames;
+        var need = speaking ? bargeFrames : speechFrames;
         var dtMs = Math.max(0, Number(dt) || 0);
-        if (rms >= threshold && info.voice !== false) {
+        var veto = speaking && info.voice === false;
+        if (rms >= threshold && !veto) {
           run += 1;
           silence = 0;
           if (!inSpeech && run >= need) {
