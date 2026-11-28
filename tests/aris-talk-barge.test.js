@@ -185,7 +185,7 @@ test('localStorage can retune the floor and the hold', () => {
 
 test('turn-taking does not duck or stop, and hands-free logs the barge path', () => {
   const session = fs.readFileSync(path.join(root, 'assets/js/aris-talk-session.js'), 'utf8');
-  assert.match(session, /function handleSpeakerLevel\(rms, dt, t, hint\) \{[\s\S]*?if \(turnStyle\(\)\) return;/);
+  assert.match(session, /function handleSpeakerLevel\(rms, dt, t\) \{[\s\S]*?if \(turnStyle\(\)\) return;/);
   assert.match(session, /function duckPlayback\(\) \{\s*if \(turnStyle\(\)\) return;/);
   assert.match(session, /function restorePlayback\(\) \{\s*if \(!ducked \|\| turnStyle\(\)\) return;/);
   assert.match(session, /function commitBarge\(\) \{\s*if \(turnStyle\(\)\) return;/);
