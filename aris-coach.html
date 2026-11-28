@@ -2187,7 +2187,10 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
         memberWhy: MEMBER_WHY,
         messages: messagesForModel(),
         conversationId: currentConversationId,
-        tools: CRM_TOOLS
+        tools: CRM_TOOLS,
+        // Talk Mode only. sendText, which aris-talk-session.js calls, sets
+        // talkSendFromMode. Typed chat and the click-to-speak mic do not.
+        ...(talkSendFromMode ? { voice: true } : {})
       }),
       signal: signal || undefined
     });

@@ -827,6 +827,8 @@ test('coach page gates Talk Mode and the dashboard Ask ARIS box does not get it'
   assert.match(coach, /\/assets\/js\/aris-talk\.js/);
   assert.match(coach, /\/assets\/js\/aris-talk-session\.js/);
   assert.match(coach, /ForgeTalkSession\.attach/);
+  assert.match(coach, /talkSendFromMode \? \{ voice: true \} : \{\}/);
+  assert.equal((coach.match(/talkSendFromMode = true/g) || []).length, 1);
   assert.equal(dash.includes('talk-btn'), false);
   assert.equal(dash.includes('ForgeTalk'), false);
   assert.equal(dash.includes('TALK_MODE'), false);
@@ -836,6 +838,12 @@ test('coach page gates Talk Mode and the dashboard Ask ARIS box does not get it'
   const session = fs.readFileSync(path.join(root, 'assets/js/aris-talk-session.js'), 'utf8');
   assert.equal(/createRequire\s*\(\s*import\.meta\.url\s*\)/.test(fn), false);
   assert.equal(/createRequire\s*\(\s*import\.meta\.url\s*\)/.test(session), false);
+  assert.equal(/createRequire\s*\(\s*import\.meta\.url\s*\)/.test(coach), false);
+  assert.match(session, /page\.sendText\(text\)/);
+  const stream = fs.readFileSync(path.join(root, 'netlify/edge-functions/aris-stream.js'), 'utf8');
+  assert.match(stream, /body\.promptKey === 'coach' && body\.voice === true/);
+  assert.match(stream, /SPOKEN REPLY — TALK MODE/);
+  assert.equal(/createRequire\s*\(\s*import\.meta\.url\s*\)/.test(stream), false);
   assert.match(session, /\/api\/aris-transcribe/);
   assert.match(session, /onResearch/);
   assert.equal(session.includes('createScriptProcessor'), false);

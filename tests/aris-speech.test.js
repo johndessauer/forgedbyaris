@@ -393,6 +393,29 @@ test('PITI is spoken in full, the same way DSCR and ARV are', async () => {
   );
 });
 
+test('TCPA, DNC, and CRM are spoken only as whole capital words', async () => {
+  const { normalizeSpeechText } = await loadSpeech();
+  const cases = [
+    ['Check TCPA, the DNC list, and the CRM.', 'Check T C P A, the do not call list, and the C R M.'],
+    ['TCPA.', 'T C P A.'],
+    ['DNC.', 'do not call.'],
+    ['Update the CRM before you call.', 'Update the C R M before you call.'],
+    ['the DNC in IN', 'the do not call in Indiana'],
+    ['CRM in TX', 'C R M in Texas'],
+    ['tcpa, dnc, and crm stay written.', 'tcpa, dnc, and crm stay written.'],
+    ['Tcpa, Dnc, and Crm stay written.', 'Tcpa, Dnc, and Crm stay written.'],
+    ['TCPAs, DNCR, and CRMS stay written.', 'TCPAs, DNCR, and CRMS stay written.'],
+    ['microcrm stays written.', 'microcrm stays written.'],
+    ['The dancer and the document are sacred.', 'The dancer and the document are sacred.'],
+    ['and call', 'and call'],
+    ['Dec 2 and the CRM', 'December 2nd and the C R M'],
+    ['piti and DSCR', 'principal, interest, taxes, and insurance and debt-service coverage ratio'],
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(normalizeSpeechText(input), expected, input);
+  }
+});
+
 test('a number glued to x is times, and a spaced or buried x is not', async () => {
   const { normalizeSpeechText } = await loadSpeech();
   const cases = [
@@ -1150,6 +1173,69 @@ test('deal-analyzer and coach prompts carry the currency rule for a new session 
     assert.match(systems.last, /explicitly used GBP/);
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+test('talk mode adds a spoken coach addendum and typed chat does not', async () => {
+  const mod = await loadEdge('aris-stream.js');
+  const realFetch = globalThis.fetch;
+  const realNetlify = globalThis.Netlify;
+  globalThis.__forgeTestMembership = async () => ({ ok: true, status: 200, memberId: 'mem_test', active: true, empire: true });
+  globalThis.Netlify = { env: { get: (key) => (key === 'ANTHROPIC_API_KEY' ? 'test-key' : undefined) } };
+  let system = '';
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('anthropic.com')) {
+      system = JSON.parse(init.body).system;
+      return new Response('data: {}\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    }
+    return new Response('', { status: 404 });
+  };
+  const messages = [{ role: 'user', content: 'How do I open a call?' }];
+  async function run(body) {
+    system = '';
+    const res = await mod.default(new Request('https://x/', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }), {});
+    assert.equal(res.status, 200, body.promptKey + ' ' + String(body.voice));
+    return system;
+  }
+  try {
+    const voice = await run({ promptKey: 'coach', voice: true, messages });
+    assert.match(voice, /SPOKEN REPLY — TALK MODE/);
+    assert.match(voice, /2-4 sentences/);
+    assert.match(voice, /20-30 seconds/);
+    assert.match(voice, /one-line summary/);
+    assert.match(voice, /first name/);
+    assert.match(voice, /street name/);
+    assert.match(voice, /their name/);
+    assert.match(voice, /the street/);
+    assert.match(voice, /use the script I just gave you/);
+    assert.match(voice, /Good question/);
+    assert.match(voice, /Great question/);
+    assert.match(voice, /No markdown, bullets, or headings/);
+    assert.match(voice, /Use \*\*bold\*\*/);
+    assert.equal(system.includes('createRequire'), false);
+
+    const typed = await run({ promptKey: 'coach', messages });
+    assert.equal(typed.includes('SPOKEN REPLY'), false);
+    assert.match(typed, /Use \*\*bold\*\*/);
+
+    const falseFlag = await run({ promptKey: 'coach', voice: false, messages });
+    assert.equal(falseFlag.includes('SPOKEN REPLY'), false);
+
+    const stringFlag = await run({ promptKey: 'coach', voice: 'true', messages });
+    assert.equal(stringFlag.includes('SPOKEN REPLY'), false);
+
+    const analyzer = await run({ promptKey: 'deal-analyzer', voice: true, messages });
+    assert.equal(analyzer.includes('SPOKEN REPLY'), false);
+
+    const sales = await run({ promptKey: 'sales', voice: true, messages });
+    assert.equal(sales.includes('SPOKEN REPLY'), false);
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.Netlify = realNetlify;
+    delete globalThis.__forgeTestMembership;
   }
 });
 

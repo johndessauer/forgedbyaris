@@ -110,6 +110,11 @@ const ABBREVIATIONS = [
   ['PITI', 'principal, interest, taxes, and insurance'],
   ['CoCR', 'cash-on-cash return'],
   ['CoC', 'cash-on-cash'],
+  // Capitals only. A lowercase or title-case "crm", "dnc", or "tcpa" stays
+  // written, and a longer token (CRMS, DNCR, TCPAs) is not these words.
+  ['TCPA', 'T C P A', true],
+  ['DNC', 'do not call', true],
+  ['CRM', 'C R M', true],
 ];
 
 const FOREIGN_DETECTORS = [
@@ -392,8 +397,11 @@ function normalizeApproximations(text) {
 
 function expandAbbreviations(text) {
   let out = text;
-  for (const [abbr, phrase] of ABBREVIATIONS) {
-    out = out.replace(new RegExp(String.raw`\b${abbr}\b`, 'gi'), phrase);
+  for (const [abbr, phrase, caseSensitive] of ABBREVIATIONS) {
+    // The third flag is whole-word and case-sensitive. The rest stay
+    // case-insensitive, which is how PITI, DSCR, and CoC already match.
+    const flags = caseSensitive ? 'g' : 'gi';
+    out = out.replace(new RegExp(String.raw`\b${abbr}\b`, flags), phrase);
   }
   out = out.replace(/\bcap rates\b/gi, 'capitalization rates');
   out = out.replace(/\bcap rate\b/gi, 'capitalization rate');

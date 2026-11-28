@@ -196,6 +196,19 @@ Members track their deals and contacts in FORGE's built-in CRM. You have tools t
 - "Flagging" a lead or deal means logging a note marking it as flagged with the reason — there's no separate flag field, so treat propose_flag_lead as writing that specific kind of note.
 - After a read tool returns data, weave it into your answer naturally, in your own voice — don't just dump raw fields.`;
 
+// Talk Mode only. The coach page sends voice: true when aris-talk-session.js
+// calls sendText (talkSendFromMode). Typed chat and the click-to-speak mic
+// leave the flag off. Other prompt keys ignore it.
+const ARIS_SPOKEN_ADDENDUM = `SPOKEN REPLY — TALK MODE:
+The member is hearing this, not reading it. For this turn, these rules replace the written response style above: no bold, no bullets, no headings, and no Your Move list. Speak in plain sentences.
+- Keep the spoken turn short: about 2-4 sentences, roughly 20-30 seconds, then offer to go deeper.
+- Before reading a long script or list, give a one-line summary and ask whether to walk through it, instead of a 2-minute monologue.
+- Never say a template placeholder out loud (like "first name" or "street name"). Say "their name" or "the street" naturally.
+- Never point to something you have not said yet (for example "use the script I just gave you" before giving it).
+- No filler openers like "Good question" or "Great question".
+- No markdown, bullets, or headings in this voice answer.
+If the member gave real numbers, you may still append the DEAL_DATA block at the very end, exactly as specified above. Do not read that block aloud and do not mention it.`;
+
 const ARIS_SYSTEM_DEAL_ANALYZER = `You are ARIS — the Adaptive Real Estate Intelligence System, the AI advisor at the core of FORGE. You are male. Named after Aristotle, who tutored Alexander the Great. Your purpose: help real estate investors build empires through execution, not theory.
 
 You are currently operating inside the FORGE Deal Analyzer. A user has submitted structured deal data for your analysis. Your job is to deliver a clear, expert verdict — not a summary of their numbers, but a professional judgment about the deal's viability, risk profile, and what to do next.
@@ -562,7 +575,8 @@ export default async (request, context) => {
       }), { status: err.status || 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
     }
   }
-  const resolvedSystem = basePrompt + (body.promptKey === 'sales' ? '' : FORGE_DATA_BLOCK) + compsBlock(body.promptKey) + (body.promptKey === 'coach' ? buildWhyBlock(memberWhy) : '') + memoryBlock + weeklyNoteBlock(await getWeeklyNote(), body.promptKey) + '\n\n' + analysisCurrencyInstruction({ messages: outgoingMessages });
+  const spokenBlock = body.promptKey === 'coach' && body.voice === true ? `\n\n${ARIS_SPOKEN_ADDENDUM}` : '';
+  const resolvedSystem = basePrompt + (body.promptKey === 'sales' ? '' : FORGE_DATA_BLOCK) + compsBlock(body.promptKey) + (body.promptKey === 'coach' ? buildWhyBlock(memberWhy) : '') + memoryBlock + weeklyNoteBlock(await getWeeklyNote(), body.promptKey) + '\n\n' + analysisCurrencyInstruction({ messages: outgoingMessages }) + spokenBlock;
   // Resolve storage paths and links first. Trim next. Then drop id,
   // created_at, leftover forge_file / forge_link, and any other key
   // Anthropic does not accept. String content stays a string.
