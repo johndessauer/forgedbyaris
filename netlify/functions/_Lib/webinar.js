@@ -42,6 +42,7 @@
 
 const { sanitize } = require('../../../assets/js/ref-capture');
 const { json, preflight } = require('./http');
+const { readRuntimeEnv } = require('./runtime-env');
 
 const MONTHLY_CENTS = 9700;
 const FWN_LEAD_SOURCES = new Set(['fwn-virtual', 'fwn-raleigh']);
@@ -299,13 +300,68 @@ function threePayPriceIds(env, mode) {
   return { monthly: monthly, last: last, first: first };
 }
 
+function priceIdOf(value) {
+  if (typeof value === 'string') return value;
+  return (value && value.id) || '';
+}
+
 function subscriptionItemPriceId(subscription) {
   const items = subscription && subscription.items && subscription.items.data;
   const item = items && items[0];
   if (!item) return '';
-  const price = item.price;
-  if (typeof price === 'string') return price;
-  return price && price.id || '';
+  return priceIdOf(item.price) || priceIdOf(item.plan);
+}
+
+function phasePriceId(phase) {
+  const item = phase && phase.items && phase.items[0];
+  if (!item) return '';
+  return priceIdOf(item.price) || priceIdOf(item.plan);
+}
+
+function scheduleIdOf(schedule) {
+  if (typeof schedule === 'string') return schedule;
+  if (schedule && typeof schedule.id === 'string') return schedule.id;
+  return '';
+}
+
+function subscriptionIdFromSession(session) {
+  const sub = session && session.subscription;
+  if (typeof sub === 'string') return sub;
+  return (sub && sub.id) || '';
+}
+
+function currentPhaseOf(schedule) {
+  const phases = schedule && Array.isArray(schedule.phases) ? schedule.phases : [];
+  const marker = schedule && schedule.current_phase;
+  if (marker && marker.start_date != null) {
+    for (let i = 0; i < phases.length; i++) {
+      if (phases[i] && phases[i].start_date === marker.start_date) return phases[i];
+    }
+  }
+  return phases[0] || null;
+}
+
+function phaseIsOpen(phase) {
+  if (!phase) return false;
+  if (phase.end_date != null && phase.end_date !== '') return false;
+  if (phase.iterations != null && phase.iterations !== '' && Number(phase.iterations) > 0) return false;
+  return true;
+}
+
+function expectedThreePayPrices(prices, mode) {
+  const third = mode === 'at_signup' ? prices.first : prices.last;
+  return [prices.first, prices.first, third, prices.monthly];
+}
+
+function scheduleMatchesThreePay(schedule, prices, mode) {
+  const phases = schedule && schedule.phases;
+  if (!Array.isArray(phases) || phases.length !== 4) return false;
+  const expected = expectedThreePayPrices(prices, mode);
+  for (let i = 0; i < expected.length; i++) {
+    if (phasePriceId(phases[i]) !== expected[i]) return false;
+  }
+  if (!phases[0].end_date) return false;
+  return phaseIsOpen(phases[3]);
 }
 
 function threePaySchedulePhases(input) {
@@ -323,15 +379,18 @@ function threePaySchedulePhases(input) {
     package: 'webinar-997-3pay',
   };
   const phases = prices.map(function (price, index) {
-    return {
+    const phase = {
       items: [{ price: price, quantity: 1 }],
-      iterations: 1,
       proration_behavior: 'none',
       metadata: Object.assign({}, shared, {
         installment_number: String(index + 1),
         installment_of: '3',
       }),
     };
+    // Phase 0 is the current from_subscription phase. It already has end_date,
+    // and API 2024-06-20 rejects iterations together with end_date.
+    if (index > 0) phase.iterations = 1;
+    return phase;
   });
   phases.push({
     items: [{ price: input.monthlyPriceId, quantity: 1 }],
@@ -341,21 +400,56 @@ function threePaySchedulePhases(input) {
   return phases;
 }
 
-function encodeSchedulePhases(phases, startDate) {
+function encodeSchedulePhases(phases, startDateOrBounds) {
+  const bounds = (startDateOrBounds && typeof startDateOrBounds === 'object')
+    ? startDateOrBounds
+    : { startDate: startDateOrBounds };
   const body = {};
   phases.forEach(function (phase, index) {
     const prefix = 'phases[' + index + ']';
-    if (index === 0) body[prefix + '[start_date]'] = String(startDate);
+    const startDate = index === 0
+      ? (phase.start_date != null && phase.start_date !== '' ? phase.start_date : bounds.startDate)
+      : phase.start_date;
+    const endDate = index === 0
+      ? (phase.end_date != null && phase.end_date !== '' ? phase.end_date : bounds.endDate)
+      : phase.end_date;
+    if (startDate != null && startDate !== '') body[prefix + '[start_date]'] = String(startDate);
+    if (endDate != null && endDate !== '') body[prefix + '[end_date]'] = String(endDate);
+    const quantity = phase.items[0].quantity == null ? 1 : phase.items[0].quantity;
     body[prefix + '[items][0][price]'] = phase.items[0].price;
-    body[prefix + '[items][0][quantity]'] = '1';
+    body[prefix + '[items][0][quantity]'] = String(quantity);
     body[prefix + '[proration_behavior]'] = 'none';
-    if (phase.iterations) body[prefix + '[iterations]'] = String(phase.iterations);
+    // iterations and end_date are mutually exclusive on API version 2024-06-20.
+    // The current phase must keep its end_date, so it never sends iterations.
+    if (index !== 0 && phase.iterations && (endDate == null || endDate === '')) {
+      body[prefix + '[iterations]'] = String(phase.iterations);
+    }
     Object.keys(phase.metadata || {}).forEach(function (key) {
       if (phase.metadata[key]) body[prefix + '[metadata][' + key + ']'] = String(phase.metadata[key]);
     });
   });
   body.end_behavior = 'release';
+  body.proration_behavior = 'none';
   return body;
+}
+
+function redactSecrets(value) {
+  return String(value == null ? '' : value)
+    .replace(/\b(sk|rk)_(live|test)_[A-Za-z0-9]+/g, '$1_$2_redacted')
+    .replace(/\bwhsec_[A-Za-z0-9]+/g, 'whsec_redacted')
+    .replace(/\bBearer\s+\S+/gi, 'Bearer redacted');
+}
+
+function stripeErrorDetail(err) {
+  const stripeError = err && err.stripe && err.stripe.error;
+  const type = (stripeError && stripeError.type) || (err && err.type) || '';
+  const message = (stripeError && stripeError.message) || (err && err.message) || (err ? String(err) : '');
+  const param = (stripeError && stripeError.param) || (err && err.param) || '';
+  return {
+    type: redactSecrets(type),
+    message: redactSecrets(message),
+    param: redactSecrets(param),
+  };
 }
 
 function buildMemberstackCheckout({
@@ -509,29 +603,67 @@ function formBody(fields) {
   }).join('&');
 }
 
+async function loadThreePaySchedule(stripe, secret, scheduleOrId) {
+  if (scheduleOrId && typeof scheduleOrId === 'object' && Array.isArray(scheduleOrId.phases)) return scheduleOrId;
+  const id = scheduleIdOf(scheduleOrId);
+  if (!id) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing an id');
+  return stripe(secret, 'GET', '/v1/subscription_schedules/' + encodeURIComponent(id));
+}
+
 async function applyThreePaySchedule(session, env, stripe) {
   const md = (session && session.metadata) || {};
   if (String(md.package || '') !== 'webinar-997-3pay') return { status: 'skipped', reason: 'package' };
   const mode = threePayMode(env);
   const prices = threePayPriceIds(env, mode);
   if (!prices) throw new WebinarError(503, PUBLIC_UNAVAILABLE, '3-pay Stripe prices are not configured');
-  const sub = session.subscription;
-  const subId = typeof sub === 'string' ? sub : (sub && sub.id) || '';
+  const subId = subscriptionIdFromSession(session);
   if (!subId) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay checkout has no subscription');
-  const subscription = await stripe(env.STRIPE_SECRET_KEY, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
+  const secret = readRuntimeEnv(env, 'STRIPE_SECRET_KEY');
+  if (!secret) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the Stripe secret');
+  const subscription = await stripe(secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
   const priceId = subscriptionItemPriceId(subscription);
   const memberstackPrice = configuredId(env, 'MEMBERSTACK_PRICE_WEBINAR_997_3PAY', PACKAGES['997-3pay'].defaultPriceId);
   const sessionPrice = String(md.price_id || md.ms_price_id || md.memberstack_price || '');
   if (priceId !== prices.first || (sessionPrice && sessionPrice !== memberstackPrice)) {
     return { status: 'skipped', reason: 'not_3pay_price' };
   }
-  if (subscription && subscription.schedule) return { status: 'skipped', reason: 'already_scheduled' };
-  const created = await stripe(env.STRIPE_SECRET_KEY, 'POST', '/v1/subscription_schedules', formBody({ from_subscription: subId }));
-  const current = created && created.phases && created.phases[0];
-  const currentPrice = current && current.items && current.items[0] && (current.items[0].price && current.items[0].price.id || current.items[0].price);
+
+  // from_subscription cannot be combined with phases, metadata, or end_behavior.
+  // A retry after a partial failure reuses the schedule already on the subscription.
+  let schedule;
+  const existingId = scheduleIdOf(subscription && subscription.schedule);
+  if (existingId) {
+    schedule = await loadThreePaySchedule(stripe, secret, subscription.schedule);
+  } else {
+    try {
+      schedule = await stripe(secret, 'POST', '/v1/subscription_schedules', formBody({ from_subscription: subId }));
+    } catch (err) {
+      let again;
+      try {
+        again = await stripe(secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
+      } catch (lookupErr) {
+        throw err;
+      }
+      if (!scheduleIdOf(again && again.schedule)) throw err;
+      schedule = await loadThreePaySchedule(stripe, secret, again.schedule);
+    }
+  }
+  if (scheduleMatchesThreePay(schedule, prices, mode)) {
+    return { status: 'scheduled', mode: mode, unchanged: true };
+  }
+
+  const scheduleId = scheduleIdOf(schedule);
+  if (!scheduleId) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing an id');
+  const current = currentPhaseOf(schedule);
+  const currentPrice = phasePriceId(current);
   const start = current && current.start_date;
-  if (currentPrice !== prices.first) return { status: 'skipped', reason: 'not_3pay_price' };
-  if (!start) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the current phase');
+  const end = (current && current.end_date) || (subscription && subscription.current_period_end) || '';
+  if (currentPrice !== prices.first) {
+    throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule phase price does not match the subscription');
+  }
+  if (start == null || start === '' || end == null || end === '') {
+    throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the current phase start_date or end_date');
+  }
   const phases = threePaySchedulePhases({
     mode: mode,
     currentPriceId: currentPrice,
@@ -542,7 +674,10 @@ async function applyThreePaySchedule(session, env, stripe) {
     rep: md.rep,
     ref: md.ref || md.rep,
   });
-  await stripe(env.STRIPE_SECRET_KEY, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(created.id), formBody(encodeSchedulePhases(phases, start)));
+  await stripe(secret, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(scheduleId), formBody(encodeSchedulePhases(phases, {
+    startDate: start,
+    endDate: end,
+  })));
   return { status: 'scheduled', mode: mode };
 }
 
@@ -554,6 +689,7 @@ module.exports = {
   threePayOffer,
   threePaySchedulePhases,
   encodeSchedulePhases,
+  stripeErrorDetail,
   applyThreePaySchedule,
   EVENT_TAG_SOURCES,
   eventTagsForMember,
