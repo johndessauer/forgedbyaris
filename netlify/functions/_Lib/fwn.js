@@ -600,11 +600,13 @@ async function webhookHandler(event, deps) {
   let schedule = '';
   const packageName = paid.session.metadata && paid.session.metadata.package;
   if (packageName === 'webinar-997-3pay') {
+    const webinarLib = require('./webinar');
     try {
-      const applied = await require('./webinar').applyThreePaySchedule(paid.session, env, options.stripeRequest || stripeRequest);
+      const applied = await webinarLib.applyThreePaySchedule(paid.session, env, options.stripeRequest || stripeRequest);
       schedule = applied.status;
     } catch (err) {
-      console.error('3-pay schedule failed:', err.message || err);
+      const detail = webinarLib.stripeErrorDetail(err);
+      console.error('3-pay schedule failed: type=' + detail.type + ' message=' + detail.message + ' param=' + detail.param);
       return json(500, { received: true, charged: false, schedule: 'failed' });
     }
   }
