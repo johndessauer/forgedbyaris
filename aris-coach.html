@@ -847,6 +847,7 @@
 <script src="/assets/js/aris-talk.js"></script>
 <script src="/assets/js/aris-talk-session.js"></script>
 <script src="/assets/js/direct-upload.js"></script>
+<script src="/assets/js/aris-doc-pdf.js"></script>
 </head>
 <body>
 
@@ -1344,6 +1345,17 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   // captured in a closure rather than serialized into an onclick attribute —
   // avoids any risk of quotes/special characters in ARIS's text breaking
   // inline event-handler syntax.
+  // Long document-style answers (LOI Prep and the like) get Download PDF /
+  // Save to Deal / Share under them. A failure here must never touch the chat.
+  function attachDocPdf(hostEl, text) {
+    if (!hostEl || !window.ForgeArisDocPdf) return;
+    try {
+      window.ForgeArisDocPdf.attach(hostEl, text, { getToken: () => currentMemberToken });
+    } catch (err) {
+      console.warn('PDF actions unavailable:', err);
+    }
+  }
+
   function attachVoiceButton(metaEl, text) {
     if (!arisVoiceReplies) return;
     const btn = document.createElement('button');
@@ -1518,7 +1530,10 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       </div>
     `;
     messages.appendChild(row);
-    if (role === 'aris') attachVoiceButton(row.querySelector('.msg-meta'), text);
+    if (role === 'aris') {
+      attachVoiceButton(row.querySelector('.msg-meta'), text);
+      attachDocPdf(row.querySelector('.msg-content'), text);
+    }
     messages.scrollTop = messages.scrollHeight;
   }
 
@@ -2120,6 +2135,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     messages.scrollTop = messages.scrollHeight;
     const bubble = row.querySelector('.msg-bubble');
     const metaEl = row.querySelector('.msg-meta');
+    const contentEl = row.querySelector('.msg-content');
     const statusEl = row.querySelector('.msg-status');
     return {
       status(text) {
@@ -2133,6 +2149,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       finalize(rawText) {
         bubble.innerHTML = formatMarkdown(rawText);
         attachVoiceButton(metaEl, rawText);
+        attachDocPdf(contentEl, rawText);
         messages.scrollTop = messages.scrollHeight;
       },
       remove() { row.remove(); }
