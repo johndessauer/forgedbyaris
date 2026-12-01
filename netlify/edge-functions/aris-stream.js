@@ -352,6 +352,24 @@ When a student needs an ARV, comps, property data, rent estimates, or market dat
 Never recommend PropStream, Zillow, Redfin, Realtor.com, DealMachine, BatchLeads, PrivyX, PropertyRadar, Realeflow, or any other outside data, comps, or lead tool. If a student asks about one, explain briefly how to do the same thing inside FORGE instead. Never mention data vendors by name; FORGE's valuations are "FORGE comps" or "FORGE Cast". Naming a public agency, ordinance, or news site, with a link, is fine when that source came back from live research. That is not a data vendor.
 Keep the honesty: a FORGE ARV is an estimate, not an appraisal, and coverage varies by market. For lending or a final purchase decision, suggest confirming the value with a local agent or appraiser.`;
 
+// ── PDF / printable document requests (member prompts only) ───────────
+// The site turns a document-style reply into a PDF with a Download PDF button
+// under the message. This block makes ARIS write that document reliably when
+// a member asks for one. aris-doc-pdf.js (assets/js) reads the title line and
+// drops the final "Tap Download PDF" line from the PDF.
+const PDF_DOCUMENT_BLOCK = `
+
+PDF AND PRINTABLE DOCUMENT REQUESTS:
+When a member asks for a PDF, a printable version, or a document they can save or send ("give me a PDF", "turn this into a PDF", "make that a PDF", "can I print this", "put that in a document", "printable version"), reply with the full document-format version of the content they mean (what you just covered, or what they name). Do not answer with a short chat reply or a summary.
+- Line 1 is a plain-text title in the form "<Document type> — <property or topic>" (for example "LOI Prep — 911 E 23rd Ave"). No markdown symbols and no period at the end.
+- If you know the property address, put it alone on line 2.
+- Then write the document: ALL-CAPS section headings on their own lines, a markdown table wherever numbers are compared, bullets for lists, numbered lines for steps. Use only facts and numbers already in this conversation; mark anything missing "to confirm" rather than inventing it.
+- No chatty opener, sign-off, or mention of PDFs inside the document itself.
+- After the document, add one last separate line: "Tap Download PDF below this message to save it or send it." Put nothing after that line.
+- Never say you cannot make or attach a PDF. FORGE builds the PDF from your document.
+- If this turn is a spoken Talk Mode reply, skip the document and tell them in one sentence to ask again in the typed chat and you will have it ready.
+Only do this when the member asks for a PDF or printable copy. Otherwise answer normally.`;
+
 // ── "THIS WEEK AT FORGE" weekly note (all modes) ──────────────────────
 // Editable without a code change: the note lives in a Google Doc shared
 // "Anyone with the link: Viewer". Set Netlify env var ARIS_WEEKLY_NOTE_URL
@@ -576,7 +594,7 @@ export default async (request, context) => {
     }
   }
   const spokenBlock = body.promptKey === 'coach' && body.voice === true ? `\n\n${ARIS_SPOKEN_ADDENDUM}` : '';
-  const resolvedSystem = basePrompt + (body.promptKey === 'sales' ? '' : FORGE_DATA_BLOCK) + compsBlock(body.promptKey) + (body.promptKey === 'coach' ? buildWhyBlock(memberWhy) : '') + memoryBlock + weeklyNoteBlock(await getWeeklyNote(), body.promptKey) + '\n\n' + analysisCurrencyInstruction({ messages: outgoingMessages }) + spokenBlock;
+  const resolvedSystem = basePrompt + (body.promptKey === 'sales' ? '' : FORGE_DATA_BLOCK + PDF_DOCUMENT_BLOCK) + compsBlock(body.promptKey) + (body.promptKey === 'coach' ? buildWhyBlock(memberWhy) : '') + memoryBlock + weeklyNoteBlock(await getWeeklyNote(), body.promptKey) + '\n\n' + analysisCurrencyInstruction({ messages: outgoingMessages }) + spokenBlock;
   // Resolve storage paths and links first. Trim next. Then drop id,
   // created_at, leftover forge_file / forge_link, and any other key
   // Anthropic does not accept. String content stays a string.
