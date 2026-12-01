@@ -81,9 +81,27 @@
     return t.split('|').map(function (c) { return c.trim(); });
   }
 
+  // ARIS ends a document reply with "Tap Download PDF below this message...".
+  // That line is for the chat, not for the PDF.
+  function stripHint(text) {
+    return String(text == null ? '' : text).replace(/(?:^|\n)[ \t>*_]*tap download pdf[^\n]*/gi, '').replace(/\s+$/, '');
+  }
+
+  // Did the member ask for a PDF / printable version? Used to show the
+  // Download PDF bar on ARIS's reply even if the reply is short.
+  var PDF_WORD = /\bpdfs?\b/i;
+  var PDF_VERB = /\b(give|make|turn|convert|create|send|get|export|save|put|want|need|can i|could you|can you|please|download|generate|share|email)\b/i;
+  var PRINT_ASK = /\bprintable\b|\bprinter[- ]friendly\b|\bprint[- ]?outs?\b|\bprint (?:this|that|it|these|out)\b|\bhard copy\b/i;
+  function wantsPdf(userText) {
+    var t = String(userText == null ? '' : userText);
+    if (!t || t.length > 600) return false;
+    if (PRINT_ASK.test(t)) return true;
+    return PDF_WORD.test(t) && PDF_VERB.test(t);
+  }
+
   function parseDocument(rawText, options) {
     options = options || {};
-    var text = String(rawText == null ? '' : rawText).replace(/\r\n?/g, '\n').replace(/\t/g, '  ');
+    var text = stripHint(rawText).replace(/\r\n?/g, '\n').replace(/\t/g, '  ');
     var lines = text.split('\n');
     var blocks = [];
     var para = [];
@@ -108,7 +126,7 @@
     var title = '';
     var address = '';
     while (i < lines.length && !lines[i].trim()) i += 1;
-    if (i < lines.length) {
+    if (i < lines.length && !options.noTitle) {
       var first = lines[i].trim();
       var md = first.match(/^#{1,2}\s+(.*)$/);
       var plain = !md && !/^[-*\u2022]\s|^\d+[.)]\s|^\||^#{3,}/.test(first) && first.length <= 100 && !/[.!?]$/.test(first) && !isCapsHeading(first);
@@ -181,7 +199,7 @@
 
   // A response is document-style when it is long and carries real structure.
   function isDocument(text) {
-    var s = String(text == null ? '' : text);
+    var s = stripHint(text);
     if (s.length < 700) return false;
     if (/^\s*(?:#\s*)?LOI Prep\b/i.test(s) && s.length >= 700) return true;
     if (s.length < 1200) return false;
@@ -196,6 +214,24 @@
     });
     if (tableRows >= 3 && s.length >= 1200) return true;
     return headings >= 2 && items >= 3;
+  }
+
+  // Title for exporting any single ARIS message. Document-style answers keep
+  // their own title line; ordinary chat replies become "ARIS — <first line>".
+  function exportTitle(text, requested) {
+    var body = stripHint(text);
+    var parsed = parseDocument(body);
+    var docLike = requested || isDocument(body) || (parsed.hasTitle && parsed.blocks.length >= 3);
+    if (docLike && parsed.hasTitle) return { title: parsed.title, noTitle: false };
+    var firstLine = '';
+    var lines = body.split('\n');
+    for (var k = 0; k < lines.length; k += 1) {
+      var cand = stripMd(lines[k].replace(/^\s*(?:#{1,4}\s+|[-*\u2022]\s+|\d+[.)]\s+|\|)/, '')).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+      if (cand && !/^[-:| ]+$/.test(cand)) { firstLine = cand; break; }
+    }
+    firstLine = clean(firstLine);
+    if (firstLine.length > 60) firstLine = firstLine.slice(0, 57).replace(/\s+\S*$/, '') + '\u2026';
+    return { title: 'ARIS \u2014 ' + (firstLine || 'Message'), noTitle: true };
   }
 
   function slugify(title) {
@@ -299,7 +335,7 @@
       setFill(C.gold); doc.rect(0, FIRST_BAND, PW, 3, 'F');
       drawLogo(52, ML, 13);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); setText(C.gold);
-      doc.text('ARIS DEAL DOCUMENT', PW - MR, 34, { align: 'right', charSpace: 1.2 });
+      doc.text('ARIS DOCUMENT', PW - MR, 34, { align: 'right', charSpace: 1.2 });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); setText([210, 217, 226]);
       doc.text('Prepared ' + dateText, PW - MR, 49, { align: 'right' });
       y = FIRST_BAND + 30;
@@ -644,6 +680,9 @@
       '.adp-btn[disabled]{opacity:.55;cursor:default;pointer-events:none}',
       '.adp-btn.adp-primary{background:#C89B3C;color:#0D1B2A}',
       '.adp-btn.adp-primary:hover{background:#d8ac4d}',
+      '.adp-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:6px;padding:0;border-radius:50%;background:transparent;border:none;color:#6B7280;cursor:pointer;vertical-align:-4px;transition:color .15s,background .15s}',
+      '.adp-icon:hover,.adp-icon:focus-visible{color:#C89B3C;background:rgba(200,155,60,.14);outline:none}',
+      '.adp-icon.adp-busy{color:#C89B3C;opacity:.6;cursor:progress}',
       '.adp-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#0f2035;color:#fff;border:1px solid rgba(200,155,60,.5);padding:11px 18px;border-radius:10px;font-size:13px;font-weight:500;line-height:1.4;font-family:inherit;z-index:100000;box-shadow:0 8px 28px rgba(0,0,0,.4);max-width:90vw}',
       '.adp-toast.adp-error{border-color:#ef4444}',
       '.adp-toast a{color:#C89B3C;margin-left:8px}',
@@ -865,7 +904,7 @@
   function attach(host, text, opts) {
     opts = opts || {};
     if (!host || host.querySelector(':scope > .adp-bar')) return null;
-    if (!opts.force && !isDocument(text)) return null;
+    if (!opts.force && !opts.requested && !isDocument(text)) return null;
     injectStyle();
     var bar = document.createElement('div');
     bar.className = 'adp-bar';
@@ -912,8 +951,39 @@
     return bar;
   }
 
+  // A small PDF icon in an ARIS message's meta row, on every message. It
+  // exports just that message through the same renderer. It never opens the
+  // deal picker; the gold bar (document-style answers) does that.
+  var ICON_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6"/><path d="m9.5 14.5 2.5 2.5 2.5-2.5"/></svg>';
+  function attachIcon(metaEl, text, opts) {
+    opts = opts || {};
+    if (!metaEl || metaEl.querySelector('.adp-icon')) return null;
+    if (!String(text == null ? '' : text).trim()) return null;
+    injectStyle();
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'adp-icon';
+    b.setAttribute('aria-label', 'Download this message as a PDF');
+    b.title = 'Download this message as a PDF';
+    b.innerHTML = ICON_SVG;
+    b.addEventListener('click', function () {
+      if (b.disabled) return;
+      b.disabled = true; b.classList.add('adp-busy');
+      var t = exportTitle(text, opts.requested);
+      generate(text, { title: t.title, noTitle: t.noTitle }).then(function (made) { downloadBlob(made.blob, made.filename); })
+        .catch(function (err) { toast(friendlyError(err), true); })
+        .then(function () { b.disabled = false; b.classList.remove('adp-busy'); });
+    });
+    metaEl.appendChild(b);
+    return b;
+  }
+
   return {
     FOOTER_TEXT: FOOTER_TEXT,
+    wantsPdf: wantsPdf,
+    stripHint: stripHint,
+    exportTitle: exportTitle,
+    attachIcon: attachIcon,
     clean: clean,
     parseDocument: parseDocument,
     isDocument: isDocument,

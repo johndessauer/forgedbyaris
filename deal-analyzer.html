@@ -2844,6 +2844,7 @@ async function sendToARIS(userText, showUserBubble = true) {
 
   if (showUserBubble) appendMsg('user', userText);
   conversationHistory.push({ role: 'user', content: userText });
+  lastUserText = String(userText || '');
 
   isLoading = true;
   document.getElementById('analyze-btn').disabled = true;
@@ -3011,16 +3012,22 @@ function appendMsg(role, text) {
     </div>
   `;
   messages.appendChild(row);
-  if (role === 'aris') attachDocPdf(row.querySelector('.msg-content'), text);
+  if (role === 'aris') attachDocPdf(row.querySelector('.msg-content'), text, row.querySelector('.msg-meta'));
+  else if (role === 'user') lastUserText = String(text || '');
   messages.scrollTop = messages.scrollHeight;
 }
 
 // Long document-style answers (LOI Prep and the like) get Download PDF /
 // Save to Deal / Share under them. A failure here must never touch the chat.
-function attachDocPdf(hostEl, text) {
-  if (!hostEl || !window.ForgeArisDocPdf) return;
+// Every ARIS message also gets a small PDF icon in its meta row. When the
+// member just asked for a PDF, the gold bar always shows on the reply.
+let lastUserText = '';
+function attachDocPdf(hostEl, text, metaEl) {
+  if (!window.ForgeArisDocPdf) return;
   try {
-    window.ForgeArisDocPdf.attach(hostEl, text, { getToken: () => memberToken });
+    const requested = window.ForgeArisDocPdf.wantsPdf(lastUserText);
+    if (hostEl) window.ForgeArisDocPdf.attach(hostEl, text, { getToken: () => memberToken, requested });
+    if (metaEl) window.ForgeArisDocPdf.attachIcon(metaEl, text, { requested });
   } catch (err) {
     console.warn('PDF actions unavailable:', err);
   }
@@ -3043,6 +3050,7 @@ function appendStreamingMsg() {
   messages.scrollTop = messages.scrollHeight;
   const bubble = row.querySelector('.msg-bubble');
   const contentEl = row.querySelector('.msg-content');
+  const metaEl = row.querySelector('.msg-meta');
   return {
     update(rawText) {
       bubble.innerHTML = escapeHtml(rawText).replace(/\n/g, '<br>') + '<span class="stream-cursor">▍</span>';
@@ -3050,7 +3058,7 @@ function appendStreamingMsg() {
     },
     finalize(rawText) {
       bubble.innerHTML = formatMarkdown(rawText);
-      attachDocPdf(contentEl, rawText);
+      attachDocPdf(contentEl, rawText, metaEl);
       messages.scrollTop = messages.scrollHeight;
     }
   };

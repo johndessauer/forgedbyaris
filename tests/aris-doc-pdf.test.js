@@ -168,7 +168,7 @@ test('the coach and Deal Analyzer chats load the module and attach it to ARIS re
     const html = read(page);
     assert.match(html, /<script src="\/assets\/js\/aris-doc-pdf\.js"><\/script>/, page);
     assert.match(html, /ForgeArisDocPdf\.attach\(/, page);
-    assert.match(html, /attachDocPdf\(contentEl, rawText\)/, page);
+    assert.match(html, /attachDocPdf\(contentEl, rawText, metaEl\)/, page);
   }
 });
 
