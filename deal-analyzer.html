@@ -1732,6 +1732,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 </div>
 
 <script src="/assets/js/direct-upload.js"></script>
+<script src="/assets/js/aris-doc-pdf.js"></script>
 <script src="/assets/js/creative-finance-calc.js"></script>
 <script src="/assets/js/creative-finance-panel.js"></script>
 <script src="/assets/js/skip-trace-shared.js"></script>
@@ -3010,7 +3011,19 @@ function appendMsg(role, text) {
     </div>
   `;
   messages.appendChild(row);
+  if (role === 'aris') attachDocPdf(row.querySelector('.msg-content'), text);
   messages.scrollTop = messages.scrollHeight;
+}
+
+// Long document-style answers (LOI Prep and the like) get Download PDF /
+// Save to Deal / Share under them. A failure here must never touch the chat.
+function attachDocPdf(hostEl, text) {
+  if (!hostEl || !window.ForgeArisDocPdf) return;
+  try {
+    window.ForgeArisDocPdf.attach(hostEl, text, { getToken: () => memberToken });
+  } catch (err) {
+    console.warn('PDF actions unavailable:', err);
+  }
 }
 
 // Creates an empty ARIS bubble up front and returns a handle to update it
@@ -3029,6 +3042,7 @@ function appendStreamingMsg() {
   messages.appendChild(row);
   messages.scrollTop = messages.scrollHeight;
   const bubble = row.querySelector('.msg-bubble');
+  const contentEl = row.querySelector('.msg-content');
   return {
     update(rawText) {
       bubble.innerHTML = escapeHtml(rawText).replace(/\n/g, '<br>') + '<span class="stream-cursor">▍</span>';
@@ -3036,6 +3050,7 @@ function appendStreamingMsg() {
     },
     finalize(rawText) {
       bubble.innerHTML = formatMarkdown(rawText);
+      attachDocPdf(contentEl, rawText);
       messages.scrollTop = messages.scrollHeight;
     }
   };
