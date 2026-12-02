@@ -14,14 +14,17 @@
 //   WEBINAR_NEXT_DATE              YYYY-MM-DD of the next live session (default: first date in assets/js/webinar-schedule.js)
 //   WEBINAR_NEXT_TIME              display time of the next session (default "8:00 PM CT")
 //
-// The public cadence (Tuesdays at 8:00 PM America/Chicago, Monday Nov 30
-// instead of Tuesday Dec 1) lives in assets/js/webinar-schedule.js. This
-// handler still pins one date for tagging and does not roll that pin
+// The public cadence (Tuesdays at 8:00 PM America/Chicago; next session
+// Tuesday, December 8, 2026) lives in assets/js/webinar-schedule.js. Monday,
+// November 30, 2026 is retired and is not tagged or shown. This handler pins
+// one date for tagging and rolls a missing, invalid, ended, or retired pin
 // forward. GET /api/webinar-register returns { date, time, weekday, label }
-// and the pages render the label, e.g. "Tuesday, November 17, 2026 at 8:00 PM CT".
+// and the pages render the label, e.g. "Tuesday, December 8, 2026 at 8:00 PM CT".
 //
 // Tags: forge-webinar-reg, webinar-<date>, src-<src>, plus sms-consent when
-// the box is checked. fwn-virtual / fwn-raleigh are rejected so FWN stays on /fwn/.
+// the box is checked. There is no session-date custom field. fwn-virtual /
+// fwn-raleigh are rejected so FWN stays on /fwn/. ?src= is kept as the
+// source forge-webinar:<src> and the tag src-<src> (for example src=joshua-tree).
 
 const https = require('https');
 const { json, preflight } = require('./http');
@@ -60,17 +63,18 @@ function isEmail(v) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || ''));
 }
 
-function webinarDate(env) {
+function webinarDate(env, now = new Date()) {
   const d = String(env.WEBINAR_NEXT_DATE || '').trim() || DEFAULT_DATE;
-  // Rolling: a missing, invalid or already-ended pin falls forward to the next
-  // approved session in assets/js/webinar-schedule.js, so a stale env date never
-  // tags registrants into a past or skipped session.
-  const next = schedule.featuredSession(new Date(), '');
+  // Rolling: a missing, invalid, already-ended, or retired pin falls forward
+  // to the next approved session in assets/js/webinar-schedule.js, so a stale
+  // env date never tags registrants into a past, skipped, or retired session.
+  const next = schedule.featuredSession(now, '');
   const fallback = next ? next.date : DEFAULT_DATE;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return fallback;
   const t = new Date(d + 'T12:00:00Z');
   if (isNaN(t) || t.toISOString().slice(0, 10) !== d) return fallback;
-  return schedule.featuredSession(new Date(), d).date === d || schedule.DATES.indexOf(d) === -1 ? d : fallback;
+  if (schedule.RETIRED.indexOf(d) !== -1) return fallback;
+  return schedule.featuredSession(now, d).date === d || schedule.DATES.indexOf(d) === -1 ? d : fallback;
 }
 
 function webinarTime(env) {
@@ -80,8 +84,8 @@ function webinarTime(env) {
 
 // Weekday and long date are computed from the YYYY-MM-DD in UTC, so the
 // calendar day never shifts with the server's timezone.
-function sessionInfo(env) {
-  const date = webinarDate(env);
+function sessionInfo(env, now = new Date()) {
+  const date = webinarDate(env, now);
   const time = webinarTime(env);
   const d = new Date(date + 'T12:00:00Z');
   const weekday = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
@@ -89,7 +93,7 @@ function sessionInfo(env) {
   return { date, time, weekday, label: `${weekday}, ${longDate} at ${time}` };
 }
 
-function validate(body, env) {
+function validate(body, env, now = new Date()) {
   const errors = [];
   const firstName = cleanName(body.firstName);
   const lastName = cleanName(body.lastName);
@@ -106,7 +110,7 @@ function validate(body, env) {
   if (!src) errors.push('src required');
   if (FWN_LEAD_SOURCES.has(src)) errors.push('FWN sources register on /fwn/');
 
-  const date = webinarDate(env);
+  const date = webinarDate(env, now);
   const tags = ['forge-webinar-reg', `webinar-${date}`];
   if (src) tags.push(`src-${src}`);
   if (ref) tags.push(`ref-${ref}`);
@@ -181,21 +185,22 @@ async function isExistingMember(email, env, request) {
 
 async function registerHandler(event, options = {}) {
   const env = options.env || process.env;
+  const now = options.now instanceof Date ? options.now : new Date();
   if (event.httpMethod === 'OPTIONS') return preflight();
-  if (event.httpMethod === 'GET') return json(200, sessionInfo(env));
+  if (event.httpMethod === 'GET') return json(200, sessionInfo(env, now));
   if (event.httpMethod !== 'POST') return json(405, { error: 'GET or POST only' });
 
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return json(400, { error: 'invalid JSON' }); }
   if (body.website) return json(200, { ok: true, redirect: '/webinar/thank-you' }); // honeypot
 
-  const v = validate(body, env);
+  const v = validate(body, env, now);
   if (!v.ok) return json(400, { error: v.errors.join('; ') });
 
   const holding = `/webinar/registered?date=${v.contact.date}`;
   if (await isExistingMember(v.contact.email, env, options.request)) {
     // Already a FORGE member: no webinar tags, straight to the holding page.
-    return json(200, { ok: true, member: true, ghl: false, date: v.contact.date, session: sessionInfo(env).label, redirect: holding });
+    return json(200, { ok: true, member: true, ghl: false, date: v.contact.date, session: sessionInfo(env, now).label, redirect: holding });
   }
 
   const outcome = await upsertThenAddTags(
@@ -211,19 +216,20 @@ async function registerHandler(event, options = {}) {
 
   // Registration never opens the live session. /webinar/join is the only
   // path that 302s to WEBINAR_JOIN_URL, and only from reminder links.
-  return json(200, { ok: true, ghl: ghlOk, date: v.contact.date, session: sessionInfo(env).label, redirect: holding });
+  return json(200, { ok: true, ghl: ghlOk, date: v.contact.date, session: sessionInfo(env, now).label, redirect: holding });
 }
 
 // ---------------------------------------------------------------------------
 // GET /webinar/join?e=<GHL contact id or email>&s=<YYYY-MM-DD>
 //
 // Attendance tracking link for reminder emails/texts. Tags the FORGE GHL
-// contact webinar-joined-<s> (default WEBINAR_NEXT_DATE), then 302s to
+// contact webinar-joined-<s> (default: the next approved session, Tuesday,
+// December 8, 2026 until that session ends), then 302s to
 // WEBINAR_JOIN_URL (Google Meet). The redirect ALWAYS happens: a missing or
 // unknown identifier, or a GHL error, only skips the tag.
 //
 // Prefer the contact id so emails stay out of URLs. In GHL reminder links use:
-//   https://forgedbyaris.com/webinar/join?e={{contact.id}}&s=2026-11-17
+//   https://forgedbyaris.com/webinar/join?e={{contact.id}}&s=2026-12-08
 // ---------------------------------------------------------------------------
 
 const CONTACT_ID_RE = /^[A-Za-z0-9]{10,40}$/;
@@ -258,8 +264,9 @@ function joinRedirect(env, date) {
 
 async function joinHandler(event, options = {}) {
   const env = options.env || process.env;
+  const now = options.now instanceof Date ? options.now : new Date();
   const q = event.queryStringParameters || {};
-  const date = validDate(q.s) ? q.s : webinarDate(env);
+  const date = validDate(q.s) ? q.s : webinarDate(env, now);
   const tag = `webinar-joined-${date}`;
   let tagged = false;
   try {

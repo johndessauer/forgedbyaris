@@ -11,10 +11,9 @@ function read(rel) {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
 }
 
-test('approved cadence is Tuesdays at 8 PM CT, with Monday Nov 30 instead of Dec 1', () => {
-  assert.deepEqual(schedule.DATES.slice(0, 8), [
+test('approved cadence is Tuesdays at 8 PM CT, with Nov 30 retired and Dec 1 still skipped', () => {
+  assert.deepEqual(schedule.DATES.slice(0, 7), [
     '2026-11-17',
-    '2026-11-30',
     '2026-12-08',
     '2026-12-15',
     '2026-12-22',
@@ -22,16 +21,20 @@ test('approved cadence is Tuesdays at 8 PM CT, with Monday Nov 30 instead of Dec
     '2027-01-05',
     '2027-01-12'
   ]);
+  assert.deepEqual(schedule.RETIRED, ['2026-11-30']);
   assert.equal(schedule.DATES.includes('2026-11-24'), false);
+  assert.equal(schedule.DATES.includes('2026-11-30'), false);
   assert.equal(schedule.DATES.includes('2026-12-01'), false);
   assert.equal(schedule.TIME_LABEL, '8:00 PM CT');
   assert.equal(schedule.TIME_ZONE, 'America/Chicago');
   const weekdays = schedule.sessions().map((s) => s.weekday);
-  assert.deepEqual(weekdays, ['Tuesday', 'Monday'].concat(Array(schedule.DATES.length - 2).fill('Tuesday')));
+  assert.deepEqual(weekdays, Array(schedule.DATES.length).fill('Tuesday'));
+  assert.equal(schedule.weekdayOf('2026-11-30'), 'Monday');
   assert.equal(schedule.weekdayOf('2026-12-01'), 'Tuesday');
+  assert.equal(schedule.weekdayOf('2026-12-08'), 'Tuesday');
   // 8:00 PM CST (UTC-6) after the November DST change.
   assert.equal(schedule.sessions()[0].startsAt.toISOString(), '2026-11-18T02:00:00.000Z');
-  assert.equal(schedule.sessions()[1].startsAt.toISOString(), '2026-12-01T02:00:00.000Z');
+  assert.equal(schedule.sessions()[1].startsAt.toISOString(), '2026-12-09T02:00:00.000Z');
 });
 
 test('registration default date and time come from the same schedule', () => {
@@ -40,7 +43,7 @@ test('registration default date and time come from the same schedule', () => {
   assert.equal(reg.DEFAULT_DATE, '2026-11-17');
 });
 
-test('banner names the Nov 17 start, then the next session, and keeps the Monday exception', () => {
+test('banner names the Nov 17 start, then December 8 after that session ends', () => {
   const start = 'Live Weekly Webinars start Tuesday, November 17, 2026 at 8:00 PM CT.';
   assert.equal(schedule.bannerText(new Date('2026-11-06T16:00:00Z')), start);
   assert.equal(schedule.bannerText(new Date('2026-11-18T01:59:00Z')), start);
@@ -50,7 +53,7 @@ test('banner names the Nov 17 start, then the next session, and keeps the Monday
   );
   assert.equal(
     schedule.bannerText(new Date('2026-11-25T04:00:00Z')),
-    'Next Live Weekly Webinar: Monday, November 30, 2026 at 8:00 PM CT.'
+    'Next Live Weekly Webinar: Tuesday, December 8, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-12-01T04:00:00Z')),
@@ -66,11 +69,11 @@ test('registration label follows the approved sessions and an env pin', () => {
   assert.equal(schedule.sessionLabel(early), 'Tuesday, November 17, 2026 at 8:00 PM CT');
   assert.equal(
     schedule.sessionLabel(new Date('2026-11-18T04:00:00Z')),
-    'Monday, November 30, 2026 at 8:00 PM CT'
+    'Tuesday, December 8, 2026 at 8:00 PM CT'
   );
   assert.equal(
     schedule.sessionLabel(new Date('2026-11-25T04:00:00Z')),
-    'Monday, November 30, 2026 at 8:00 PM CT'
+    'Tuesday, December 8, 2026 at 8:00 PM CT'
   );
   assert.equal(
     schedule.sessionLabel(new Date('2026-12-01T04:00:00Z')),
@@ -87,7 +90,11 @@ test('registration label follows the approved sessions and an env pin', () => {
   assert.equal(schedule.sessionLabel(new Date('2027-07-01T04:00:00Z')), 'Tuesdays at 8:00 PM CT');
   assert.equal(
     schedule.sessionLabel(early, '2026-11-30'),
-    'Monday, November 30, 2026 at 8:00 PM CT'
+    'Tuesday, November 17, 2026 at 8:00 PM CT'
+  );
+  assert.equal(
+    schedule.sessionLabel(new Date('2026-12-02T18:00:00Z'), '2026-11-30'),
+    'Tuesday, December 8, 2026 at 8:00 PM CT'
   );
   assert.equal(
     schedule.sessionLabel(early, '2026-11-18', '6:30 PM CT'),
@@ -103,7 +110,7 @@ test('a registration pin is used only when it is an approved date that has not e
   const early = new Date('2026-11-06T16:00:00Z');
   assert.equal(
     schedule.bannerText(early, '2026-11-30'),
-    'Next Live Weekly Webinar: Monday, November 30, 2026 at 8:00 PM CT.'
+    'Live Weekly Webinars start Tuesday, November 17, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-12-01T04:00:00Z'), '2026-11-17'),
