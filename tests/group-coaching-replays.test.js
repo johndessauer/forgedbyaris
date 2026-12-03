@@ -125,8 +125,9 @@ test('education inline script still parses', () => {
 test('session dates, studio durations, and video ids stay on the published uploads', () => {
   const { api } = loadCoaching('');
   const replays = api.GROUP_COACHING_REPLAYS;
-  assert.deepEqual(json(replays.map((s) => s.session)), [7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(json(replays.map((s) => s.session)), [8, 7, 6, 5, 4, 3, 2, 1]);
   assert.deepEqual(json(replays.map((s) => s.youtubeId)), [
+    'wQVtSDwkcts',
     'iFnOAI2p96g',
     '-z8SHWsxr-w',
     't-PRLfCXFTc',
@@ -348,6 +349,68 @@ test('session dates, studio durations, and video ids stay on the published uploa
     }
   }
 
+  const s8 = session(api, 8);
+  assert.equal(s8.date, '2026-12-02');
+  assert.equal(api.coachingDate(s8.date), 'Dec 2, 2026');
+  assert.equal(s8.duration, '56:23');
+  assert.equal(s8.thumbnail, '/assets/group-coaching-session-8.jpg');
+  assert.equal(s8.title, 'Talking to Sellers: The BOOST Framework, Seller Scripts & ARIS Role-Play | FORGE Group Coaching');
+  assert.deepEqual(json(s8.clips), []);
+  assert.equal(s8.description, 'FORGE Group Coaching Session 8 (Dec 2, 2026): talking to sellers, from the first call to a deal you can track. John lays out BOOST, the five-step framework he has used for 30 years on every seller conversation: Build trust and rapport, Observe the situation with empathy, craft the Offer from what you observe, Secure the deal, and Track everything in your CRM. He pulls a live pre-foreclosure in Property Search, runs instant comps, equity, and rent comps with ARIS, saves the lead to Deal CRM, and walks through the Seller Lead Sheet: opening questions, the company pitch, questions sellers can say no to, motivation and price, and why a notice of default makes ready capital so powerful. Then he practices live with the ARIS AI Coach and a Real Estate Lab role-play, where ARIS grades the call a 4 out of 10 for quoting a price too early. Homework: complete 2 Real Estate Lab scenarios, download and study the Seller Lead Sheet, and make 3 real seller calls this week using the script.');
+  assert.deepEqual(json(s8.chapters), [
+    ['0:00', 'Welcome & Tonight\'s Topic: Talking to Sellers'],
+    ['2:33', 'Before You Call: Skip Trace Owner Contacts in FORGE'],
+    ['3:21', 'A 30-Year System for Seller Conversations'],
+    ['4:25', 'B: Build Trust & Rapport'],
+    ['5:10', 'O: Observe Like a Listener'],
+    ['6:18', 'Property Search: Distressed Seller Lead Types'],
+    ['6:57', 'It\'s Almost Always a Financial Problem: Lead With Empathy'],
+    ['8:22', 'O: Craft the Offer From What You Observe'],
+    ['8:51', 'Live Example: Pulling a Houston Pre-Foreclosure'],
+    ['10:42', 'Instant Comps, Equity & Rent Comps With ARIS'],
+    ['12:55', 'Building the Offer & Why the Prior Owner Should Move Out'],
+    ['15:03', 'S: Secure the Deal'],
+    ['16:33', 'T: Track It From the Property Command Center to the CRM'],
+    ['18:43', 'Saving the Lead to Deal CRM & Syncing Your Calendar'],
+    ['20:43', 'Don\'t Sound Scripted: The Seller Lead Sheet'],
+    ['23:04', 'Opening Questions: Name, Marketing Source & Contact Info'],
+    ['24:37', 'Empathy Through Tonality & Micro-Expressions'],
+    ['26:29', 'Motivation & Price: Your Company Pitch'],
+    ['27:27', 'Ask Questions They Can Say No To'],
+    ['28:07', 'Why Are They Selling? Lead With What You Know'],
+    ['30:07', 'Timeframe: Notice of Default, Sheriff Sale & Ready Capital'],
+    ['31:16', 'Q&A: How Do I Avoid Sounding Mechanical?'],
+    ['33:53', 'Price Questions: Number in Mind, Flexibility & Liens'],
+    ['35:21', 'Practice Method 1: ARIS AI Coach'],
+    ['38:59', 'Practice Method 2: Real Estate Lab Role-Play'],
+    ['40:15', 'Live Role-Play: Motivated Seller Call'],
+    ['49:50', 'ARIS Debrief: Graded 4/10 for Quoting a Price Too Early'],
+    ['53:26', 'Why Research Before the Call Matters'],
+    ['53:57', 'Homework: 2 Lab Scenarios, the Seller Script & 3 Seller Calls'],
+  ]);
+  const s8Secs = s8.chapters.map(([time]) => time.split(':').reduce((acc, part) => acc * 60 + Number(part), 0));
+  assert.equal(s8Secs[0], 0);
+  for (let i = 1; i < s8Secs.length; i += 1) assert.ok(s8Secs[i] - s8Secs[i - 1] >= 10);
+  assert.ok(s8Secs[s8Secs.length - 1] < 3384);
+  {
+    const liveBlock8 = html.slice(html.indexOf('const LIVE_COACHING_VIDEOS'), html.indexOf('let liveCoachingRendered'));
+    const session8Clips = [
+      ['Xzhk8X9r6js', 'The BOOST Framework: 5 Steps to Every Seller Conversation'],
+      ['oXcLQfVC0y4', 'Lead With Empathy: What 90% of Distressed Sellers Are Really Facing'],
+      ['CUN_TXcSP9A', '“Is Now a Bad Time?” Why Easy No\'s Lead to the Yes on Seller Calls'],
+      ['MyRACDQqigU', 'Beat the Sheriff Sale: Why Ready Capital Makes You the Hero in Pre-Foreclosure'],
+      ['nfOnl868sVo', 'The #1 Seller Call Mistake: Quoting a Price Too Early (ARIS Graded Me 4/10)'],
+    ];
+    let at8 = liveBlock8.indexOf('u83YFINDEPM');
+    assert.ok(at8 > 0);
+    for (const [id, title] of session8Clips) {
+      const at = liveBlock8.indexOf(id);
+      assert.ok(at > at8, id);
+      assert.ok(liveBlock8.includes(title), title);
+      at8 = at;
+    }
+  }
+
   const liveStart = html.indexOf('const LIVE_COACHING_VIDEOS');
   const liveEnd = html.indexOf('let liveCoachingRendered');
   const liveBlock = html.slice(liveStart, liveEnd);
@@ -464,11 +527,12 @@ test('member gate still hides replays, and a verified player renders one summary
   assert.match(card, /Session 1/);
   assert.match(card, /Oct 14, 2026/);
   assert.match(card, /src="\/assets\/group-coaching-session-5\.jpg"/);
+  assert.match(card, /src="\/assets\/group-coaching-session-8\.jpg"/);
   assert.equal((card.match(/i\.ytimg\.com\/vi\/t-PRLfCXFTc\/hqdefault\.jpg/g) || []).length, 0);
   for (const id of ['iFnOAI2p96g', '-z8SHWsxr-w', 'F5NGUHBeAQw', 'Dp8cqmMoHg4', 'hUWw3BUte5Y', 'SxgQqVXivNI']) {
     assert.match(card, new RegExp(`i\\.ytimg\\.com/vi/${id}/hqdefault\\.jpg`));
   }
-  assert.equal(topicBlockCount(card), 7);
+  assert.equal(topicBlockCount(card), 8);
   assert.equal((card.match(/coaching-topics-placeholder/g) || []).length, 0);
   assert.equal(card.includes('Group Coaching Call Brief'), false);
   assert.equal(card.includes('re-recorded this short lesson'), false);
