@@ -127,7 +127,7 @@ test('session dates, studio durations, and video ids stay on the published uploa
   const replays = api.GROUP_COACHING_REPLAYS;
   assert.deepEqual(json(replays.map((s) => s.session)), [8, 7, 6, 5, 4, 3, 2, 1]);
   assert.deepEqual(json(replays.map((s) => s.youtubeId)), [
-    'wQVtSDwkcts',
+    'uK7ceAESd4c',
     'iFnOAI2p96g',
     '-z8SHWsxr-w',
     't-PRLfCXFTc',
@@ -395,11 +395,11 @@ test('session dates, studio durations, and video ids stay on the published uploa
   {
     const liveBlock8 = html.slice(html.indexOf('const LIVE_COACHING_VIDEOS'), html.indexOf('let liveCoachingRendered'));
     const session8Clips = [
-      ['Xzhk8X9r6js', 'The BOOST Framework: 5 Steps to Every Seller Conversation'],
-      ['oXcLQfVC0y4', 'Lead With Empathy: What 90% of Distressed Sellers Are Really Facing'],
-      ['CUN_TXcSP9A', '“Is Now a Bad Time?” Why Easy No\'s Lead to the Yes on Seller Calls'],
-      ['MyRACDQqigU', 'Beat the Sheriff Sale: Why Ready Capital Makes You the Hero in Pre-Foreclosure'],
-      ['nfOnl868sVo', 'The #1 Seller Call Mistake: Quoting a Price Too Early (ARIS Graded Me 4/10)'],
+      ['q4DItzpMOv4', 'The BOOST Framework: 5 Steps to Every Seller Conversation'],
+      ['L-HqjoaHrYk', 'Lead With Empathy: What 90% of Distressed Sellers Are Really Facing'],
+      ['RuuGmgjpBXw', '“Is Now a Bad Time?” Why Easy No\'s Lead to the Yes on Seller Calls'],
+      ['6_A3x8O1u_0', 'Beat the Sheriff Sale: Why Ready Capital Makes You the Hero in Pre-Foreclosure'],
+      ['NEDOkOAkeBU', 'The #1 Seller Call Mistake: Quoting a Price Too Early (ARIS Graded Me 4/10)'],
     ];
     let at8 = liveBlock8.indexOf('u83YFINDEPM');
     assert.ok(at8 > 0);
