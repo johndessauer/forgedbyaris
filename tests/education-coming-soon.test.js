@@ -41,28 +41,35 @@ test('coming soon library cards are disabled, tiered, and free of links', () => 
     'Storage Units',
     'RV Parks',
   ]));
-  assert.equal(JSON.stringify(api.LIBRARY_MODULES.map((row) => row.releaseLabel)), JSON.stringify([
-    'December 2026',
+  assert.equal(JSON.stringify(api.LIBRARY_MODULES.map((row) => row.status)), JSON.stringify([
+    'live',
+    'coming-soon',
+    'coming-soon',
+    'coming-soon',
+  ]));
+  assert.equal(api.LIBRARY_MODULES[0].releaseLabel, undefined);
+  assert.equal(JSON.stringify(api.LIBRARY_MODULES.slice(1).map((row) => row.releaseLabel)), JSON.stringify([
     'January 2027',
     'February 2027',
     'March 2027',
   ]));
-  assert.ok(api.LIBRARY_MODULES.every((row) => row.status === 'coming-soon' && row.lessons === 18));
+  assert.ok(api.LIBRARY_MODULES.every((row) => row.lessons === 18));
   assert.equal(api.LIBRARY_MODULES[0].tier, 'foundation');
   assert.equal(api.LIBRARY_MODULES[0].empireLessonCount, 1);
-  assert.ok(api.LIBRARY_MODULES.slice(1).every((row) => row.tier === 'empire'));
+  assert.ok(api.LIBRARY_MODULES.slice(1).every((row) => row.status === 'coming-soon' && row.tier === 'empire'));
 
   api.renderLibraryModules();
   const markup = elements['library-coming-soon'].innerHTML;
   assert.match(markup, /Coming soon/);
-  assert.match(markup, /Buy, rehab and sell flips with the 70% rule and a real cost stack/);
+  assert.equal(markup.includes('Fix & Flip'), false);
+  assert.equal(markup.includes('December 2026'), false);
+  assert.equal(markup.includes('70% rule'), false);
   assert.match(markup, /Underwrite, fund and run your first park/);
   assert.match(markup, /Buy and run self-storage with the live Self-Storage analyzer/);
   assert.match(markup, /Seasonality, hookups and stay-mix underwriting for RV parks/);
-  assert.equal((markup.match(/class="module-card coming"/g) || []).length, 4);
-  assert.equal((markup.match(/aria-disabled="true"/g) || []).length, 4);
+  assert.equal((markup.match(/class="module-card coming"/g) || []).length, 3);
+  assert.equal((markup.match(/aria-disabled="true"/g) || []).length, 3);
   assert.equal((markup.match(/class="module-card-tier empire"/g) || []).length, 3);
-  assert.match(markup, /1 Empire lesson/);
   assert.equal(markup.includes('<a'), false);
   assert.equal(markup.includes('iframe'), false);
   assert.equal(markup.includes('onclick'), false);

@@ -414,6 +414,8 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 .path-check:hover { border-color: var(--green); }
 .path-check.on { background: var(--green-dim); border-color: rgba(34,197,94,0.5); }
 .path-row.locked .path-row-main { cursor: pointer; opacity: 0.7; }
+.path-row-lock-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.path-row-teaser { font-size: 11px; font-weight: 500; color: var(--grey-light); line-height: 1.35; }
 .path-lock-thumb { position: relative; flex-shrink: 0; width: 96px; aspect-ratio: 16/9; border-radius: 5px; background: var(--navy-mid); border: 1px solid var(--border-sub); display: flex; align-items: center; justify-content: center; font-size: 18px; }
 .path-lock-thumb .coaching-card-duration { right: 3px; bottom: 3px; font-size: 9px; padding: 1px 4px; }
 .path-locked-banner { border-color: var(--gold); }
@@ -630,6 +632,12 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
           <div class="library-section-head">🏷️ FORGE Wholesaling Coaching Lessons</div>
           <div class="coaching-intro">A step-by-step, by-the-book wholesaling path: 18 lessons in 6 modules, coached by ARIS. Education only, not legal advice. Always check your state and municipal laws.</div>
           <div id="wholesaling-path-container"></div>
+        </div>
+        <div class="section-band" role="heading" aria-level="2"><span class="section-band-label">Fix &amp; Flip</span></div>
+        <div id="view-fix-flip-path" class="library-section">
+          <div class="library-section-head">🔨 FORGE Fix &amp; Flip Lessons</div>
+          <div class="coaching-intro">Eighteen lessons on buying, rehabbing, and selling a flip, coached by ARIS. Lessons 1 through 17 are included with Foundation. Lesson 18 is part of FORGE Empire. Education only, not tax or legal advice.</div>
+          <div id="fix-flip-path-container"></div>
         </div>
         <div class="section-band" role="heading" aria-level="2"><span class="section-band-label">Creative Finance</span></div>
         <div id="view-lease-option-path" class="library-section">
@@ -1655,6 +1663,66 @@ const FORGE_ASSUMPTION_LESSONS = [
   ] },
 ];
 
+// ── FIX & FLIP COACHING LESSONS ──
+// 6 sections, 18 lessons. URL: #fix-flip-lessons and #fix-flip-lessons/lesson-N.
+// Lessons 1–17 are Foundation. Lesson 18 is Empire-only. No one-pager files
+// were in a Fix & Flip module folder, so this path does not attach downloads.
+// Titles are the published YouTube titles, without the "Coaching Lesson N" suffix.
+// Durations and one-pagers are not in the repo.
+const FORGE_FIX_FLIP_LESSONS = [
+  { module: 1, title: "Flip Foundations", lessons: [
+      { n: 1, youtubeId: "aHHxOWGaXgw", quizSection: "Flip Foundations", title: "What a Flip Really Is (and Isn't)",
+        description: "See what a flip is, and what it is not, before you treat every house as a buy-rehab-sell." },
+      { n: 2, youtubeId: "xwYMGu1uXrw", quizSection: "Flip Foundations", title: "Is Flipping Right for You? Capital, Time, and a First-Deal Buy Box",
+        description: "Match the capital and time a flip takes with a buy box for the first deal." },
+      { n: 3, youtubeId: "XBwsyL-ZnXU", quizSection: "Flip Foundations", title: "Permits, Contractor Licensing, Lead Paint, and Insurance",
+        description: "Name the permit, licensing, lead paint, and insurance questions to take to the people who handle them. This lesson is not legal advice." },
+  ] },
+  { module: 2, title: "Numbers, Comps, and the Buy", lessons: [
+      { n: 4, youtubeId: "q_aST9fwIhE", quizSection: "Numbers, Comps, and the Buy", title: "The Flip Formula: Full Costs, Profit, ROI, and the 70% Rule",
+        description: "Put full costs, profit, and ROI next to the 70% rule so the first screen is not the whole underwrite." },
+      { n: 5, youtubeId: "mSJ9YmyjLB0", quizSection: "Numbers, Comps, and the Buy", title: "Comps That Stand Up: After-Repair Value Without Wishful Thinking",
+        description: "Build after-repair value from comps that would still hold up if you had to defend them." },
+      { n: 6, youtubeId: "LIxxaLtwmTk", quizSection: "Numbers, Comps, and the Buy", title: "Walk It, Scope It, and Price the Rehab",
+        description: "Walk the house, write the scope, and price the rehab before the offer." },
+      { n: 7, youtubeId: "jW2nNhi0nGI", quizSection: "Numbers, Comps, and the Buy", title: "Write the Offer and Buy It Right",
+        description: "Write an offer that still works after the full cost stack, and walk away when it does not." },
+  ] },
+  { module: 3, title: "Funding the Flip", lessons: [
+      { n: 8, youtubeId: "XHQwOVSca5E", quizSection: "Funding the Flip", title: "Hard Money, Private Money, and Cash",
+        description: "Compare hard money, private money, and cash for the purchase and the rehab." },
+      { n: 9, youtubeId: "lngNTYPo5lM", quizSection: "Funding the Flip", title: "Build the Capital Stack and Protect Your Cash",
+        description: "Stack the money for the deal and see which dollars stay yours if the project runs long." },
+  ] },
+  { module: 4, title: "Running the Rehab", lessons: [
+      { n: 10, youtubeId: "0JBco8_p5M4", quizSection: "Running the Rehab", title: "Hire the Right Contractor (and Stay Out of Lien Trouble)",
+        description: "Hire from the contractor's paperwork and the lien questions that belong with your attorney. This lesson is not legal advice." },
+      { n: 11, youtubeId: "f3l7JPw-bmI", quizSection: "Running the Rehab", title: "The Scope of Work, Bids, and Draws",
+        description: "Tie the scope, the bids, and the draws to finished work." },
+      { n: 12, youtubeId: "kLybgb04Lxo", quizSection: "Running the Rehab", title: "Run the Job: Timeline, Change Orders, and Quality Control",
+        description: "Hold the timeline, write change orders before extra work starts, and check the work." },
+      { n: 13, youtubeId: "GZoke7dhoDY", quizSection: "Running the Rehab", title: "Stay on Budget: Contingency, Holding Costs, and Mid-Project Decisions",
+        description: "Keep contingency and holding costs in the budget when the project asks for a mid-job decision." },
+  ] },
+  { module: 5, title: "Exit, Taxes, and Your Next Deal", lessons: [
+      { n: 14, youtubeId: "cdlzKe_IC4I", quizSection: "Exit, Taxes, and Your Next Deal", title: "Get It Sold: Listing-Ready, Pricing, and Net Proceeds",
+        description: "Get the house listing-ready, price it, and read the net proceeds before you count the profit." },
+      { n: 15, youtubeId: "2e2KcKpFC1I", quizSection: "Exit, Taxes, and Your Next Deal", title: "If It Doesn't Sell: Rent, Recut, or BRRRR",
+        description: "Name the exits if the sale does not happen: rent, recut the price, or hold it as a BRRRR." },
+      { n: 16, youtubeId: "5dUVOQkMinI", quizSection: "Exit, Taxes, and Your Next Deal", title: "Keep Your Profit: Taxes, Records, and the Post-Mortem",
+        description: "Keep the records, list the tax questions for your own CPA, and compare the result with the underwrite. This lesson is not tax advice." },
+      { n: 17, youtubeId: "aF1MLOZBRD4", quizSection: "Exit, Taxes, and Your Next Deal", title: "Your First Flip Game Plan",
+        description: "Turn the last deal into the plan for the first flip you run next." },
+  ] },
+  { module: 6, title: "Multifamily 5+ Units", lessons: [
+      { n: 18, empire: true, youtubeId: "PdZqtIQ9Cos", quizSection: "Multifamily 5+ Units",
+        title: "Value-Add Rehab on Multifamily and Commercial",
+        lockedTitle: "Empire lesson",
+        teaser: "Upgrade to FORGE Empire to watch this lesson.",
+        description: "This Empire lesson is value-add rehab on multifamily and commercial property. Go deeper in the Multifamily 5+ Units quiz." },
+  ] },
+];
+
 // Shared numbered-path component. One instance per path; each has its own
 // data, container, hash prefix, and localStorage key.
 function createLessonPath(cfg) {
@@ -1783,6 +1851,7 @@ function createLessonPath(cfg) {
         <div class="coaching-title">${escapeHtml(cur.title)}</div>
         <div class="coaching-meta">${cur.duration ? `${escapeHtml(cur.duration)} &nbsp;·&nbsp; ` : ''}Coached by ARIS</div>
         ${cur.description ? `<div class="coaching-desc">${escapeHtml(cur.description)}</div>` : ''}
+        ${cur.quizSection ? `<div class="path-actions"><button type="button" class="path-btn ghost" data-quiz-section="${escapeHtml(cur.quizSection)}">Go deeper: ${escapeHtml(cur.quizSection)}</button></div>` : ''}
         <div class="path-actions">
           <button type="button" class="path-btn${isDone ? ' done' : ''}" data-path-toggle="${cur.n}">${isDone ? '✓ Completed' : 'Mark complete'}</button>
           ${afterOpen ? `<button type="button" class="path-btn ghost" data-path-open="${after.n}">Next: Lesson ${after.n} →</button>` : ''}
@@ -1821,12 +1890,14 @@ function createLessonPath(cfg) {
         const rows = m.lessons.map(l => {
           if (P.lessonLocked(l)) {
             const duration = l.duration ? `<span class="coaching-card-duration">${escapeHtml(l.duration)}</span>` : '';
+            const lockedTitle = l.lockedTitle || l.title;
+            const teaser = l.teaser ? `<span class="path-row-teaser">${escapeHtml(l.teaser)}</span>` : '';
             return `
         <div class="path-row locked">
-          <button type="button" class="path-row-main" data-path-locked="1" aria-label="Lesson ${l.n}: ${escapeHtml(l.title)} (Empire only)">
+          <button type="button" class="path-row-main" data-path-locked="1" aria-label="Lesson ${l.n}: ${escapeHtml(lockedTitle)} (Empire only)">
             <span class="path-lock-thumb">🔒${duration}</span>
             <span class="path-num">${l.n}</span>
-            <span class="path-row-title">${escapeHtml(l.title)}</span>
+            <span class="path-row-lock-copy"><span class="path-row-title">${escapeHtml(lockedTitle)}</span>${teaser}</span>
           </button>
         </div>`;
           }
@@ -1912,6 +1983,8 @@ function createLessonPath(cfg) {
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#' + cfg.sectionId)) return;
     if (e.target.closest('[data-path-unlock]')) { handleUnlockEmpireEducation(); return; }
+    const quizBtn = e.target.closest('[data-quiz-section]');
+    if (quizBtn && typeof openEducationSection === 'function') { openEducationSection(quizBtn.getAttribute('data-quiz-section')); return; }
     if (e.target.closest('[data-path-locked]')) { showEmpireLockModal(); return; }
     const t = e.target.closest('[data-path-toggle]');
     if (t) { P.toggle(parseInt(t.dataset.pathToggle, 10)); return; }
@@ -1953,6 +2026,12 @@ const wholesalingPath = createLessonPath({
   modules: FORGE_WHOLESALING_LESSONS, hash: 'wholesaling-lessons', storagePrefix: 'forge_wholesaling_lessons_v1:',
   containerId: 'wholesaling-path-container', sectionId: 'view-wholesaling-path', playerId: 'wholesaling-path-player', icon: '🏷️',
   scrollOnDeepLink: true,
+});
+const fixFlipPath = createLessonPath({
+  modules: FORGE_FIX_FLIP_LESSONS, hash: 'fix-flip-lessons', storagePrefix: 'forge_fix_flip_lessons_v1:',
+  containerId: 'fix-flip-path-container', sectionId: 'view-fix-flip-path', playerId: 'fix-flip-path-player', icon: '🔨',
+  scrollOnDeepLink: true,
+  isLessonLocked: (lesson) => !!(lesson && lesson.empire && !hasEmpireAccess),
 });
 const leaseOptionPath = createLessonPath({
   modules: FORGE_LEASE_OPTION_LESSONS, hash: 'lease-option-lessons', storagePrefix: 'forge_lease_option_lessons_v1:',
@@ -2013,10 +2092,10 @@ async function loadCreativeFinanceLessonVideos() {
 }
 const PATH_LESSONS = h2oPath.lessons; // kept for any older references
 function renderCoachingLessons() {
-  h2oPath.render(); empirePath.render(); wholesalingPath.render();
+  h2oPath.render(); empirePath.render(); wholesalingPath.render(); fixFlipPath.render();
   leaseOptionPath.render(); subjectToPath.render(); assumptionPath.render();
   renderLibraryModules();
-  empirePath.scrollIntoViewIfDeepLinked(); wholesalingPath.scrollIntoViewIfDeepLinked();
+  empirePath.scrollIntoViewIfDeepLinked(); wholesalingPath.scrollIntoViewIfDeepLinked(); fixFlipPath.scrollIntoViewIfDeepLinked();
   leaseOptionPath.scrollIntoViewIfDeepLinked(); subjectToPath.scrollIntoViewIfDeepLinked(); assumptionPath.scrollIntoViewIfDeepLinked();
 }
 
@@ -2029,8 +2108,7 @@ const LIBRARY_MODULES = [
     lessons: 18,
     tier: 'foundation',
     empireLessonCount: 1,
-    status: 'coming-soon',
-    releaseLabel: 'December 2026',
+    status: 'live',
     description: 'Buy, rehab and sell flips with the 70% rule and a real cost stack.',
   },
   {
@@ -2087,11 +2165,10 @@ function renderLibraryModules() {
   const root = document.getElementById('library-coming-soon');
   if (!root) return;
   if (!LIBRARY_MODULES.length) { root.innerHTML = ''; return; }
-  const soon = LIBRARY_MODULES.some(function (mod) { return mod.status === 'coming-soon'; });
-  const band = soon
-    ? '<div class="section-band" role="heading" aria-level="2"><span class="section-band-label">Coming soon</span></div>'
-    : '';
-  root.innerHTML = band + '<div class="module-grid">' + LIBRARY_MODULES.map(libraryModuleCard).join('') + '</div>';
+  const cards = LIBRARY_MODULES.filter(function (mod) { return mod.status === 'coming-soon'; });
+  if (!cards.length) { root.innerHTML = ''; return; }
+  const band = '<div class="section-band" role="heading" aria-level="2"><span class="section-band-label">Coming soon</span></div>';
+  root.innerHTML = band + '<div class="module-grid">' + cards.map(libraryModuleCard).join('') + '</div>';
 }
 
 function switchEduSection(section) {
@@ -2377,6 +2454,7 @@ async function initEducationPage() {
     h2oPath.setMember(member.id);
     empirePath.setMember(member.id);
     wholesalingPath.setMember(member.id);
+    fixFlipPath.setMember(member.id);
     leaseOptionPath.setMember(member.id);
     subjectToPath.setMember(member.id);
     assumptionPath.setMember(member.id);
@@ -2390,6 +2468,7 @@ async function initEducationPage() {
     if (/^#empire-lessons(\/|$)/.test(window.location.hash)) switchEduSection('videos');
     // Deep link: #wholesaling-lessons (or #wholesaling-lessons/lesson-N), same tab.
     if (/^#wholesaling-lessons(\/|$)/.test(window.location.hash)) switchEduSection('videos');
+    if (/^#fix-flip-lessons(\/|$)/.test(window.location.hash)) switchEduSection('videos');
     // Deep link: creative-finance paths, same tab. Commercial lessons stay locked without Empire.
     if (/^#lease-option-lessons(\/|$)/.test(window.location.hash)) switchEduSection('videos');
     if (/^#subject-to-lessons(\/|$)/.test(window.location.hash)) switchEduSection('videos');
@@ -2613,6 +2692,20 @@ const GRADING_NARRATIVE = {
   investor: 'Investor-level questions test real worked numbers, not just concepts — the kind of math that backs an actual investment decision. One miss is tolerated; two isn\'t, because these are the numbers you\'ll be relying on.',
   mogul: 'Mogul-level content covers portfolio- and institutional-scale strategy. The same high bar applies here as at Investor level — this is where the stakes, and the capital involved, are highest.',
 };
+
+function openEducationSection(name) {
+  const want = String(name || '').trim().toLowerCase();
+  if (!want) return;
+  const mod = (allModules || []).find((row) => {
+    const category = String(row.category || '').trim().toLowerCase();
+    const title = String(row.title || '').trim().toLowerCase();
+    if (category === want || title === want) return true;
+    return want.indexOf('multifamily 5+') === 0 && (category === 'multifamily 5+' || title.indexOf('multifamily 5+') === 0);
+  });
+  if (!mod || !mod.id) return;
+  switchEduSection('lessons');
+  openModule(mod.id);
+}
 
 async function openModule(id) {
   const mod_preview = allModules.find(m => m.id === id);
