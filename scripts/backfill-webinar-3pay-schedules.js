@@ -17,6 +17,17 @@
 // If a buyer is already in a later period, the same function omits installments
 // that have already started so it does not add an extra charge.
 //
+// The $97 phase is one month on the schedule. end_behavior=release then leaves
+// the subscription on that price, so billing stays $97/month. The 4% Memberstack
+// application fee is not sent on phases: this account's own key cannot set
+// application_fee_percent. from_subscription copies it onto the schedule
+// default_settings, and the phase update leaves that default in place.
+//
+// A subscription that already has a one-phase schedule (the Dec 8, 2026
+// backfill stopped after from_subscription) is updated in place. If this run
+// creates a schedule and the phase update fails, that new schedule is released
+// so the buyer is not left on a schedule that would release back to $332.33.
+//
 // From the repo root, with STRIPE_SECRET_KEY set to the FORGE live secret
 // (acct_1TZE0vK4zh6RSWCr) in the environment, not on the command line:
 //
@@ -30,7 +41,9 @@
 //     sub_1UhcgrK4zh6RSWCr1ppNQ1wv \
 //     sub_1UkRjMK4zh6RSWCrUZPN0uI6
 //
-// A second run is a no-op when the schedule already has these phases.
+// A second run is a no-op when the schedule already has these phases, including
+// when the $97 phase has the one-month end date Stripe stores and the 4% fee
+// is on default_settings rather than on each phase.
 // Price ids come from the same defaults as the webhook:
 //   STRIPE_PRICE_WEBINAR_997_3PAY        price_1UfT4tK4zh6RSWCrKNWjj2Po
 //   STRIPE_PRICE_WEBINAR_997_3PAY_LAST   price_1UfT4vK4zh6RSWCroLs1Fwb2
@@ -87,12 +100,11 @@ function planForInstallment(starting) {
     currentPriceId: 'price_1UfT4tK4zh6RSWCrKNWjj2Po',
     lastInstallmentPriceId: 'price_1UfT4vK4zh6RSWCroLs1Fwb2',
     monthlyPriceId: 'price_1UVHvYK4zh6RSWCrkRo8EsHE',
-    applicationFeePercent: 4,
   }).map((phase) => ({
     price: phase.items[0].price,
     installment: phase.metadata.installment_number || 'monthly',
     duration: phase.duration || null,
-    application_fee_percent: phase.application_fee_percent,
+    application_fee_percent: null,
   }));
 }
 
@@ -107,6 +119,8 @@ async function main(argv, env, stripe) {
     apiVersion: webinar.STRIPE_SCHEDULE_API_VERSION,
     subscriptions: options.ids,
     period1Phases: planForInstallment(1),
+    applicationFee: 'Not sent on phases. The subscription fee stays on schedule default_settings.application_fee_percent.',
+    monthlyPhase: 'One month on the schedule, then end_behavior=release leaves the subscription billing $97/month.',
     note: 'The live run reads each subscription and drops installments that have already started.',
   }, null, 2));
   if (!options.apply) {
