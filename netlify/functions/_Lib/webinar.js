@@ -348,15 +348,6 @@ function currentPhaseOf(schedule) {
   return phases[0] || null;
 }
 
-function phaseIsOpen(phase) {
-  if (!phase) return false;
-  if (phase.end_date != null && phase.end_date !== '') return false;
-  if (phase.iterations != null && phase.iterations !== '' && Number(phase.iterations) > 0) return false;
-  const duration = phase.duration;
-  if (duration && duration.interval && Number(duration.interval_count || 1) > 0) return false;
-  return true;
-}
-
 function subscriptionPeriodBound(subscription, name) {
   if (subscription && subscription[name] != null && subscription[name] !== '') return subscription[name];
   const items = subscription && subscription.items && subscription.items.data;
@@ -401,14 +392,48 @@ function scheduleMatchesThreePay(schedule, prices, mode, options) {
     if (phasePriceId(phases[i]) !== expected[i]) return false;
   }
   if (!phases[0].end_date) return false;
-  if (!phaseIsOpen(phases[phases.length - 1])) return false;
-  if (hasApplicationFee(opts.applicationFeePercent)) {
-    const want = Number(opts.applicationFeePercent);
-    for (let i = 0; i < phases.length; i++) {
-      if (Number(phases[i].application_fee_percent) !== want) return false;
+  // release persists the subscription on the last phase's price when the
+  // schedule ends. cancel would stop billing. The $97 phase is one month
+  // long on this API version, including when duration is omitted, and
+  // release is what keeps $97/month going after that month.
+  if (schedule.end_behavior !== 'release') return false;
+  if (!scheduleKeepsApplicationFee(schedule, opts.applicationFeePercent)) return false;
+  return true;
+}
+
+// The account's own key cannot set application_fee_percent (Stripe requires
+// an OAuth key or the Stripe-Account header). from_subscription copies the
+// subscription fee onto default_settings. A phase that omits the field keeps
+// that default. A phase that sets a different percent would replace it.
+function scheduleKeepsApplicationFee(schedule, want) {
+  if (!hasApplicationFee(want)) return true;
+  const phases = schedule && schedule.phases;
+  if (!Array.isArray(phases) || phases.length === 0) return false;
+  const defaults = schedule.default_settings && schedule.default_settings.application_fee_percent;
+  for (let i = 0; i < phases.length; i++) {
+    const phaseFee = phases[i] && phases[i].application_fee_percent;
+    if (hasApplicationFee(phaseFee)) {
+      if (Number(phaseFee) !== Number(want)) return false;
+    } else if (!hasApplicationFee(defaults) || Number(defaults) !== Number(want)) {
+      return false;
     }
   }
   return true;
+}
+
+function subscriptionKeepsApplicationFee(subscription, want) {
+  if (!hasApplicationFee(want)) return true;
+  const fee = subscription && subscription.application_fee_percent;
+  return hasApplicationFee(fee) && Number(fee) === Number(want);
+}
+
+// from_subscription copies the subscription fee onto default_settings. If that
+// default is still set and the subscription fee is gone, a later phase can
+// bill without the 4% fee. Do not treat that schedule as finished.
+function scheduleFeeLostOnSubscription(subscription, schedule) {
+  if (hasApplicationFee(subscription && subscription.application_fee_percent)) return false;
+  const defaults = schedule && schedule.default_settings && schedule.default_settings.application_fee_percent;
+  return hasApplicationFee(defaults);
 }
 
 function threePaySchedulePhases(input) {
@@ -435,19 +460,24 @@ function threePaySchedulePhases(input) {
         installment_of: '3',
       }),
     };
-    if (hasApplicationFee(input.applicationFeePercent)) phase.application_fee_percent = input.applicationFeePercent;
     // The current phase keeps the end_date Stripe already set. Later
     // installment phases use duration. iterations was removed in API
     // version 2025-09-30.clover, which this account's webhook uses.
     if (!row.current) phase.duration = { interval: 'month', interval_count: 1 };
     return phase;
   });
+  // One month, then end_behavior=release. On this API version a phase with
+  // no duration and no end_date is stored as one billing interval, not as
+  // an open-ended phase. release persists the subscription in the state
+  // that phase set, so the subscription keeps billing $97/month after the
+  // schedule ends. The duration is sent explicitly so that stored end date
+  // is the behavior this code relies on.
   const monthly = {
     items: [{ price: input.monthlyPriceId, quantity: 1 }],
     proration_behavior: 'none',
     metadata: shared,
+    duration: { interval: 'month', interval_count: 1 },
   };
-  if (hasApplicationFee(input.applicationFeePercent)) monthly.application_fee_percent = input.applicationFeePercent;
   phases.push(monthly);
   return phases;
 }
@@ -471,9 +501,11 @@ function encodeSchedulePhases(phases, startDateOrBounds) {
     body[prefix + '[items][0][price]'] = phase.items[0].price;
     body[prefix + '[items][0][quantity]'] = String(quantity);
     body[prefix + '[proration_behavior]'] = 'none';
-    if (hasApplicationFee(phase.application_fee_percent)) {
-      body[prefix + '[application_fee_percent]'] = String(phase.application_fee_percent);
-    }
+    // application_fee_percent is intentionally not sent, even if a phase
+    // object has it. This account's own key is rejected with "You can only
+    // apply an application_fee_percent when the request is made on behalf
+    // of another account". The fee stays on default_settings, which
+    // from_subscription copied from the subscription.
     // duration and end_date are mutually exclusive. The current phase keeps
     // its end_date. iterations is not sent: API 2025-09-30 and later reject it.
     const duration = phase.duration;
@@ -671,6 +703,19 @@ async function loadThreePaySchedule(stripe, secret, scheduleOrId) {
   return stripeSchedule(stripe, secret, 'GET', '/v1/subscription_schedules/' + encodeURIComponent(id));
 }
 
+// Drop a schedule this call just created. Releasing puts the subscription
+// back under its own control at the current price, instead of leaving a
+// one-phase schedule that would release back to $332.33 with no later phase.
+async function releaseCreatedSchedule(stripe, secret, scheduleId) {
+  if (!scheduleId) return;
+  try {
+    await stripeSchedule(stripe, secret, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(scheduleId) + '/release');
+  } catch (err) {
+    const detail = stripeErrorDetail(err);
+    console.error('3-pay schedule release failed: type=' + detail.type + ' message=' + detail.message + ' param=' + detail.param);
+  }
+}
+
 async function applyThreePaySchedule(session, env, stripe) {
   const md = (session && session.metadata) || {};
   if (String(md.package || '') !== 'webinar-997-3pay') return { status: 'skipped', reason: 'package' };
@@ -697,14 +742,20 @@ async function applyThreePaySchedule(session, env, stripe) {
   };
 
   // from_subscription cannot be combined with phases, metadata, or end_behavior.
-  // A retry after a partial failure reuses the schedule already on the subscription.
+  // Create the schedule, then replace its phases. If that update fails,
+  // release the schedule this call just created so the buyer is not left on
+  // a one-phase schedule that releases back to $332.33. A schedule that
+  // already exists, including one of those partial schedules, is updated in
+  // place and is not released when the update fails.
   let schedule;
+  let createdScheduleId = '';
   const existingId = scheduleIdOf(subscription && subscription.schedule);
   if (existingId) {
     schedule = await loadThreePaySchedule(stripe, secret, subscription.schedule);
   } else {
     try {
       schedule = await stripeSchedule(stripe, secret, 'POST', '/v1/subscription_schedules', formBody({ from_subscription: subId }));
+      createdScheduleId = scheduleIdOf(schedule);
     } catch (err) {
       let again;
       try {
@@ -717,37 +768,59 @@ async function applyThreePaySchedule(session, env, stripe) {
     }
   }
   if (scheduleMatchesThreePay(schedule, prices, mode, matchOptions)) {
+    if (scheduleFeeLostOnSubscription(subscription, schedule)) {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the subscription application fee');
+    }
     return { status: 'scheduled', mode: mode, unchanged: true, startingInstallment: starting };
   }
 
   const scheduleId = scheduleIdOf(schedule);
-  if (!scheduleId) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing an id');
-  const current = currentPhaseOf(schedule);
-  const currentPrice = phasePriceId(current) || priceId;
-  const start = (current && current.start_date) || subscriptionPeriodBound(subscription, 'current_period_start');
-  const end = (current && current.end_date) || subscriptionPeriodBound(subscription, 'current_period_end');
-  if (currentPrice !== priceId) {
-    throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule phase price does not match the subscription');
+  let updated;
+  try {
+    if (!scheduleId) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing an id');
+    const current = currentPhaseOf(schedule);
+    const currentPrice = phasePriceId(current) || priceId;
+    const start = (current && current.start_date) || subscriptionPeriodBound(subscription, 'current_period_start');
+    const end = (current && current.end_date) || subscriptionPeriodBound(subscription, 'current_period_end');
+    if (currentPrice !== priceId) {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule phase price does not match the subscription');
+    }
+    if (start == null || start === '' || end == null || end === '') {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the current phase start_date or end_date');
+    }
+    const phases = threePaySchedulePhases({
+      mode: mode,
+      startingInstallment: starting,
+      currentPriceId: currentPrice,
+      lastInstallmentPriceId: prices.last,
+      monthlyPriceId: prices.monthly,
+      lead_source: md.lead_source,
+      sold_by: md.sold_by,
+      rep: md.rep,
+      ref: md.ref || md.rep,
+    });
+    updated = await stripeSchedule(stripe, secret, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(scheduleId), formBody(encodeSchedulePhases(phases, {
+      startDate: start,
+      endDate: end,
+    })));
+    if (!scheduleMatchesThreePay(updated, prices, mode, matchOptions)) {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule update did not keep the installments and the application fee');
+    }
+  } catch (err) {
+    // The phase update was rejected, or it came back without the installment
+    // list. Release only a schedule this call created. An existing partial
+    // schedule stays attached so a later run can finish it.
+    if (createdScheduleId) await releaseCreatedSchedule(stripe, secret, createdScheduleId);
+    throw err;
   }
-  if (start == null || start === '' || end == null || end === '') {
-    throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the current phase start_date or end_date');
+  if (hasApplicationFee(fee)) {
+    const after = await stripeSchedule(stripe, secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
+    if (!subscriptionKeepsApplicationFee(after, fee)) {
+      // Leave the schedule in place. Releasing it would drop the phase list,
+      // and the next attempt would see no subscription fee to preserve.
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule update dropped the subscription application fee');
+    }
   }
-  const phases = threePaySchedulePhases({
-    mode: mode,
-    startingInstallment: starting,
-    currentPriceId: currentPrice,
-    lastInstallmentPriceId: prices.last,
-    monthlyPriceId: prices.monthly,
-    applicationFeePercent: fee,
-    lead_source: md.lead_source,
-    sold_by: md.sold_by,
-    rep: md.rep,
-    ref: md.ref || md.rep,
-  });
-  await stripeSchedule(stripe, secret, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(scheduleId), formBody(encodeSchedulePhases(phases, {
-    startDate: start,
-    endDate: end,
-  })));
   return { status: 'scheduled', mode: mode, startingInstallment: starting };
 }
 
