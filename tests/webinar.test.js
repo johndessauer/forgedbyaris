@@ -209,15 +209,16 @@ test('997 3-pay shows three installments, then $97, and stays card-only', async 
     ref: '023k-ian',
   });
   assert.equal(phases.length, 4);
-  assert.equal(phases[0].iterations, undefined);
-  assert.equal(phases[1].iterations, 1);
+  assert.equal(phases[0].duration, undefined);
+  assert.equal(phases[1].duration.interval, 'month');
+  assert.equal(phases[1].duration.interval_count, 1);
   assert.equal(phases[1].items[0].price, 'price_33233');
   assert.equal(phases[2].items[0].price, 'price_last33234');
-  assert.equal(phases[2].iterations, 1);
+  assert.equal(phases[2].duration.interval_count, 1);
   assert.equal(phases[2].metadata.installment_number, '3');
   assert.equal(phases[2].metadata.installment_of, '3');
   assert.equal(phases[3].items[0].price, 'price_monthly97');
-  assert.equal(phases[3].iterations, undefined);
+  assert.equal(phases[3].duration, undefined);
   assert.equal(phases[3].metadata.installment_number, undefined);
   const encoded = webinar.encodeSchedulePhases(phases, { startDate: 1760000000, endDate: 1762592000 });
   assert.equal(encoded['phases[2][items][0][price]'], 'price_last33234');
@@ -225,18 +226,26 @@ test('997 3-pay shows three installments, then $97, and stays card-only', async 
   assert.equal(encoded['phases[0][start_date]'], '1760000000');
   assert.equal(encoded['phases[0][end_date]'], '1762592000');
   assert.equal(encoded['phases[0][iterations]'], undefined);
-  assert.equal(encoded['phases[1][iterations]'], '1');
+  assert.equal(encoded['phases[0][duration][interval]'], undefined);
+  assert.equal(encoded['phases[1][duration][interval]'], 'month');
+  assert.equal(encoded['phases[1][duration][interval_count]'], '1');
+  assert.equal(encoded['phases[1][iterations]'], undefined);
   assert.equal(encoded['phases[1][end_date]'], undefined);
+  assert.equal(encoded['phases[3][duration][interval]'], undefined);
   assert.equal(encoded.end_behavior, 'release');
   assert.equal(encoded.proration_behavior, 'none');
+  assert.equal(JSON.stringify(encoded).includes('iterations'), false);
   const kept = webinar.encodeSchedulePhases([
-    { items: [{ price: 'price_a', quantity: 1 }], iterations: 1, metadata: {} },
-    { items: [{ price: 'price_b', quantity: 1 }], iterations: 1, metadata: {} },
+    { items: [{ price: 'price_a', quantity: 1 }], iterations: 1, duration: { interval: 'month', interval_count: 1 }, metadata: {} },
+    { items: [{ price: 'price_b', quantity: 1 }], iterations: 1, duration: { interval: 'month', interval_count: 1 }, metadata: {} },
   ], { startDate: 10, endDate: 20 });
   assert.equal(kept['phases[0][iterations]'], undefined);
+  assert.equal(kept['phases[0][duration][interval]'], undefined);
   assert.equal(kept['phases[0][end_date]'], '20');
   assert.equal(kept['phases[0][start_date]'], '10');
-  assert.equal(kept['phases[1][iterations]'], '1');
+  assert.equal(kept['phases[1][iterations]'], undefined);
+  assert.equal(kept['phases[1][duration][interval]'], 'month');
+  assert.equal(kept['phases[1][duration][interval_count]'], '1');
   assert.equal(kept['phases[1][end_date]'], undefined);
 
   const calls = [];
@@ -249,8 +258,8 @@ test('997 3-pay shows three installments, then $97, and stays card-only', async 
   const applied = await webinar.applyThreePaySchedule({
     subscription: 'sub_123',
     metadata: { package: 'webinar-997-3pay', lead_source: 'rep', sold_by: 'rep', rep: '023k-ian', ref: '023k-ian' },
-  }, stripeEnv, async (secret, method, path, form) => {
-    calls.push({ secret, method, path, form });
+  }, stripeEnv, async (secret, method, path, form, apiVersion) => {
+    calls.push({ secret, method, path, form, apiVersion });
     if (method === 'GET') {
       return {
         id: 'sub_123',
@@ -285,6 +294,8 @@ test('997 3-pay shows three installments, then $97, and stays card-only', async 
   assert.equal(update.get('phases[0][start_date]'), '1760000000');
   assert.equal(update.get('phases[0][end_date]'), '1762592000');
   assert.equal(update.get('phases[0][iterations]'), null);
+  assert.equal(update.get('phases[0][duration][interval]'), null);
+  assert.equal(calls[2].apiVersion, '2026-04-22.dahlia');
   assert.equal(update.get('phases[0][items][0][price]'), 'price_33233');
   assert.equal(update.get('phases[0][metadata][package]'), 'webinar-997-3pay');
   assert.equal(update.get('phases[0][metadata][lead_source]'), 'rep');
@@ -294,14 +305,19 @@ test('997 3-pay shows three installments, then $97, and stays card-only', async 
   assert.equal(update.get('phases[0][metadata][installment_number]'), '1');
   assert.equal(update.get('phases[0][metadata][installment_of]'), '3');
   assert.equal(update.get('phases[0][proration_behavior]'), 'none');
-  assert.equal(update.get('phases[1][iterations]'), '1');
+  assert.equal(update.get('phases[1][iterations]'), null);
+  assert.equal(update.get('phases[1][duration][interval]'), 'month');
+  assert.equal(update.get('phases[1][duration][interval_count]'), '1');
   assert.equal(update.get('phases[1][items][0][price]'), 'price_33233');
   assert.equal(update.get('phases[1][end_date]'), null);
-  assert.equal(update.get('phases[2][iterations]'), '1');
+  assert.equal(update.get('phases[2][iterations]'), null);
+  assert.equal(update.get('phases[2][duration][interval]'), 'month');
   assert.equal(update.get('phases[2][items][0][price]'), 'price_last33234');
   assert.equal(update.get('phases[2][metadata][installment_number]'), '3');
   assert.equal(update.get('phases[3][items][0][price]'), 'price_monthly97');
   assert.equal(update.get('phases[3][iterations]'), null);
+  assert.equal(update.get('phases[3][duration][interval]'), null);
+  assert.equal(calls[2].form.includes('iterations'), false);
   assert.equal(update.get('phases[3][end_date]'), null);
   assert.equal(update.get('phases[3][metadata][installment_number]'), null);
   assert.equal(update.get('phases[3][metadata][package]'), 'webinar-997-3pay');
@@ -346,8 +362,8 @@ test('3-pay schedule is retry-safe and logs Stripe errors without secrets', asyn
   };
   const quotedEnv = Object.assign({}, stripeEnv, { STRIPE_SECRET_KEY: '"sk_test_123"\n' });
   const existingCalls = [];
-  const existing = await webinar.applyThreePaySchedule(session, quotedEnv, async (secret, method, path, form) => {
-    existingCalls.push({ secret, method, path, form });
+  const existing = await webinar.applyThreePaySchedule(session, quotedEnv, async (secret, method, path, form, apiVersion) => {
+    existingCalls.push({ secret, method, path, form, apiVersion });
     if (path.indexOf('/v1/subscriptions/') === 0) {
       return {
         id: 'sub_123',
@@ -380,9 +396,11 @@ test('3-pay schedule is retry-safe and logs Stripe errors without secrets', asyn
   assert.equal(existingUpdate.get('phases[0][start_date]'), '1760000000');
   assert.equal(existingUpdate.get('phases[0][end_date]'), '1762592000');
   assert.equal(existingUpdate.get('phases[0][iterations]'), null);
-  assert.equal(existingUpdate.get('phases[1][iterations]'), '1');
+  assert.equal(existingUpdate.get('phases[1][duration][interval]'), 'month');
+  assert.equal(existingUpdate.get('phases[1][iterations]'), null);
   assert.equal(existingUpdate.get('phases[2][items][0][price]'), 'price_last33234');
   assert.equal(existingUpdate.get('phases[3][items][0][price]'), 'price_monthly97');
+  assert.equal(existingCalls.find((call) => call.method === 'POST').apiVersion, '2026-04-22.dahlia');
 
   const doneCalls = [];
   const done = await webinar.applyThreePaySchedule({
@@ -554,6 +572,199 @@ test('3-pay schedule is retry-safe and logs Stripe errors without secrets', asyn
   } finally {
     console.error = original;
   }
+});
+
+test('3-pay phases keep the application fee, stay idempotent, and do not add another installment after month 1', async () => {
+  const day = 86400;
+  const anchor = 1760000000;
+  assert.equal(webinar.installmentIndexOf({ billing_cycle_anchor: anchor, current_period_start: anchor }), 1);
+  assert.equal(webinar.installmentIndexOf({
+    billing_cycle_anchor: anchor,
+    items: { data: [{ current_period_start: anchor + 40 * day }] },
+  }), 2);
+  assert.equal(webinar.installmentIndexOf({
+    billing_cycle_anchor: anchor,
+    current_period_start: anchor + 60 * day,
+  }), 3);
+  assert.equal(webinar.installmentIndexOf({
+    billing_cycle_anchor: anchor,
+    current_period_start: anchor + 90 * day,
+  }), 4);
+  assert.deepEqual(webinar.threePayPriceIds({
+    STRIPE_PRICE_WEBINAR_997_3PAY: '"price_33233"',
+    STRIPE_PRICE_WEBINAR_997_MONTHLY: ' price_monthly97 ',
+    STRIPE_PRICE_WEBINAR_997_3PAY_LAST: "'price_last33234'",
+  }, 'after_third'), {
+    monthly: 'price_monthly97',
+    last: 'price_last33234',
+    first: 'price_33233',
+  });
+
+  const monthTwo = webinar.threePaySchedulePhases({
+    mode: 'after_third',
+    startingInstallment: 2,
+    currentPriceId: 'price_33233',
+    lastInstallmentPriceId: 'price_last33234',
+    monthlyPriceId: 'price_monthly97',
+    applicationFeePercent: 4,
+  });
+  assert.equal(monthTwo.length, 3);
+  assert.equal(monthTwo[0].items[0].price, 'price_33233');
+  assert.equal(monthTwo[0].metadata.installment_number, '2');
+  assert.equal(monthTwo[0].duration, undefined);
+  assert.equal(monthTwo[1].items[0].price, 'price_last33234');
+  assert.equal(monthTwo[1].metadata.installment_number, '3');
+  assert.equal(monthTwo[2].items[0].price, 'price_monthly97');
+  assert.equal(monthTwo[2].metadata.installment_number, undefined);
+  assert.equal(monthTwo[0].application_fee_percent, 4);
+  assert.equal(monthTwo[2].application_fee_percent, 4);
+
+  const stripeEnv = {
+    STRIPE_SECRET_KEY: 'sk_test_123',
+    STRIPE_PRICE_WEBINAR_997_3PAY: 'price_33233',
+    STRIPE_PRICE_WEBINAR_997_MONTHLY: 'price_monthly97',
+    STRIPE_PRICE_WEBINAR_997_3PAY_LAST: 'price_last33234',
+  };
+  const calls = [];
+  const applied = await webinar.applyThreePaySchedule({
+    subscription: 'sub_fee',
+    metadata: { package: 'webinar-997-3pay', msPriceId: 'prc_forge-webinar-997-3-pay-n6005fa' },
+  }, stripeEnv, async (secret, method, path, form, apiVersion) => {
+    calls.push({ method, path, form, apiVersion });
+    if (path.indexOf('/v1/subscriptions/') === 0) {
+      return {
+        id: 'sub_fee',
+        application_fee_percent: 4,
+        billing_cycle_anchor: anchor,
+        current_period_start: anchor,
+        current_period_end: anchor + 30 * day,
+        items: { data: [{ price: { id: 'price_33233' }, current_period_start: anchor, current_period_end: anchor + 30 * day }] },
+      };
+    }
+    if (method === 'POST' && path === '/v1/subscription_schedules') {
+      return {
+        id: 'sub_sched_fee',
+        phases: [{
+          start_date: anchor,
+          end_date: anchor + 30 * day,
+          items: [{ price: 'price_33233', quantity: 1 }],
+          application_fee_percent: 4,
+        }],
+      };
+    }
+    return { id: 'sub_sched_fee' };
+  });
+  assert.equal(applied.status, 'scheduled');
+  assert.equal(applied.unchanged, undefined);
+  assert.equal(applied.startingInstallment, 1);
+  const update = new URLSearchParams(calls.find((call) => call.method === 'POST' && call.path.indexOf('sub_sched_fee') !== -1).form);
+  assert.equal(update.get('phases[0][application_fee_percent]'), '4');
+  assert.equal(update.get('phases[1][application_fee_percent]'), '4');
+  assert.equal(update.get('phases[2][application_fee_percent]'), '4');
+  assert.equal(update.get('phases[3][application_fee_percent]'), '4');
+  assert.equal(update.get('phases[1][duration][interval]'), 'month');
+  assert.equal(update.get('phases[0][iterations]'), null);
+  assert.equal(calls.every((call) => call.apiVersion === webinar.STRIPE_SCHEDULE_API_VERSION), true);
+  assert.equal(calls.some((call) => String(call.form || '').includes('iterations')), false);
+
+  const again = [];
+  const repeat = await webinar.applyThreePaySchedule({
+    subscription: 'sub_fee',
+    metadata: { package: 'webinar-997-3pay' },
+  }, stripeEnv, async (secret, method, path) => {
+    again.push(method + ' ' + path);
+    if (path.indexOf('/v1/subscriptions/') === 0) {
+      return {
+        id: 'sub_fee',
+        schedule: 'sub_sched_fee',
+        application_fee_percent: 4,
+        billing_cycle_anchor: anchor,
+        current_period_start: anchor,
+        items: { data: [{ price: 'price_33233' }] },
+      };
+    }
+    return {
+      id: 'sub_sched_fee',
+      phases: [
+        { start_date: anchor, end_date: anchor + 30 * day, application_fee_percent: 4, items: [{ price: 'price_33233' }] },
+        { start_date: anchor + 30 * day, end_date: anchor + 60 * day, application_fee_percent: 4, items: [{ price: 'price_33233' }] },
+        { start_date: anchor + 60 * day, end_date: anchor + 90 * day, application_fee_percent: 4, items: [{ price: 'price_last33234' }] },
+        { start_date: anchor + 90 * day, end_date: null, application_fee_percent: 4, items: [{ price: 'price_monthly97' }] },
+      ],
+    };
+  });
+  assert.equal(repeat.status, 'scheduled');
+  assert.equal(repeat.unchanged, true);
+  assert.equal(again.some((call) => call.indexOf('POST') === 0), false);
+
+  const laterCalls = [];
+  const later = await webinar.applyThreePaySchedule({
+    subscription: 'sub_month2',
+    metadata: { package: 'webinar-997-3pay' },
+  }, stripeEnv, async (secret, method, path, form) => {
+    laterCalls.push({ method, path, form });
+    if (path.indexOf('/v1/subscriptions/') === 0) {
+      return {
+        id: 'sub_month2',
+        application_fee_percent: 4,
+        billing_cycle_anchor: anchor,
+        current_period_start: anchor + 40 * day,
+        current_period_end: anchor + 70 * day,
+        items: { data: [{ price: 'price_33233', current_period_start: anchor + 40 * day, current_period_end: anchor + 70 * day }] },
+      };
+    }
+    if (method === 'POST' && path === '/v1/subscription_schedules') {
+      return {
+        id: 'sub_sched_m2',
+        phases: [{
+          start_date: anchor + 40 * day,
+          end_date: anchor + 70 * day,
+          items: [{ price: 'price_33233' }],
+        }],
+      };
+    }
+    return { id: 'sub_sched_m2' };
+  });
+  assert.equal(later.startingInstallment, 2);
+  const laterUpdate = new URLSearchParams(laterCalls.find((call) => call.path.indexOf('sub_sched_m2') !== -1).form);
+  assert.equal(laterUpdate.get('phases[0][items][0][price]'), 'price_33233');
+  assert.equal(laterUpdate.get('phases[0][metadata][installment_number]'), '2');
+  assert.equal(laterUpdate.get('phases[1][items][0][price]'), 'price_last33234');
+  assert.equal(laterUpdate.get('phases[1][duration][interval]'), 'month');
+  assert.equal(laterUpdate.get('phases[2][items][0][price]'), 'price_monthly97');
+  assert.equal(laterUpdate.get('phases[3][items][0][price]'), null);
+  assert.equal(laterUpdate.get('phases[2][metadata][installment_number]'), null);
+
+  const regular = [];
+  const left = await webinar.applyThreePaySchedule({
+    subscription: 'sub_97',
+    metadata: { package: 'webinar-997-3pay', msPriceId: 'prc_forge-webinar-997-3-pay-n6005fa' },
+  }, stripeEnv, async (secret, method, path) => {
+    regular.push(method + ' ' + path);
+    return { id: 'sub_97', schedule: null, items: { data: [{ price: { id: 'price_monthly97' } }] } };
+  });
+  assert.equal(left.status, 'skipped');
+  assert.equal(left.reason, 'not_3pay_price');
+  assert.deepEqual(regular, ['GET /v1/subscriptions/sub_97']);
+
+  const backfill = require('../scripts/backfill-webinar-3pay-schedules');
+  let stripeCalls = 0;
+  const dry = await backfill.main(['node', 'script', 'sub_1UhcgrK4zh6RSWCr1ppNQ1wv'], {}, async () => {
+    stripeCalls += 1;
+    throw new Error('dry run must not call Stripe');
+  });
+  assert.equal(dry, 0);
+  assert.equal(stripeCalls, 0);
+  const refused = await backfill.main(['node', 'script', '--apply', 'sub_1UkRjMK4zh6RSWCrUZPN0uI6'], {
+    STRIPE_SECRET_KEY: 'sk_test_123',
+  }, async () => {
+    stripeCalls += 1;
+    throw new Error('apply without confirmation must not call Stripe');
+  });
+  assert.equal(refused, 1);
+  assert.equal(stripeCalls, 0);
+  assert.equal(backfill.parseArgs(['node', 'script', '--apply', 'sub_123']).apply, true);
+  assert.deepEqual(backfill.parseArgs(['node', 'script', 'sub_123']).ids, ['sub_123']);
 });
 
 test('safe cancel path stays on a webinar page', () => {
