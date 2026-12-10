@@ -148,7 +148,7 @@ test('registration pages show the approved next session instead of coming soon',
   const schedule = require('../assets/js/webinar-schedule');
   const label = schedule.sessionLabel(new Date('2026-11-06T16:00:00Z'));
   assert.equal(label, 'Tuesday, November 17, 2026 at 8:00 PM CT');
-  const placeholder = 'Tuesday, December 8, 2026 at 8:00 PM CT';
+  const placeholder = 'Tuesday, December 15, 2026 at 8:00 PM CT';
   for (const f of ['register.html', 'registered.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', 'webinar', f), 'utf8');
     assert.equal(html.includes('coming up soon'), false, f);

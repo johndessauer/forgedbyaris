@@ -9,8 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/fwn.css">
 <script src="/assets/js/ref-capture.js"></script>
-<title>FORGE Live Replay | FORGE</title>
-<meta name="description" content="Watch the FORGE live webinar replay.">
+<title>The Foundry Replay | FORGE</title>
+<meta name="description" content="Watch The Foundry replay. John Dessauer runs real deals live with ARIS.">
 <style>
   .replay-card { max-width: 880px; width: 100%; }
   .video-slot { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0b0b0b; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin: 20px 0; }
@@ -34,9 +34,9 @@
     <div class="tagline">Powered by ARIS</div>
   </a>
   <div class="auth-card replay-card">
-    <div class="founding-badge">FORGE Live replay</div>
+    <div class="founding-badge">The Foundry replay</div>
     <h1 class="auth-title">Watch the Replay</h1>
-    <p class="auth-sub">Missed the live session? Watch it here, then pick the FORGE package that fits you.</p>
+    <p class="auth-sub">Missed The Foundry? Watch it here, then pick the FORGE package that fits you.</p>
 
     <!-- Replay video: set data-youtube-id to the Unlisted YouTube ID for the latest session. -->
     <div class="video-slot" id="video-slot" data-youtube-id="">
@@ -78,7 +78,7 @@
   var slot = document.getElementById('video-slot');
   var id = (slot.getAttribute('data-youtube-id') || params.get('v') || '').replace(/[^A-Za-z0-9_-]/g, '');
   if (id) {
-    slot.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?rel=0&cc_load_policy=0" title="FORGE Live replay" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+    slot.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?rel=0&cc_load_policy=0" title="The Foundry replay" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
   }
 })();
 </script>

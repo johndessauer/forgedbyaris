@@ -309,7 +309,7 @@ function initSalesChat() {
       });
     } else {
       a.href = window.FORGE_LINKS.WEBINAR_URL;
-      a.textContent = 'Register for the Webinar';
+      a.textContent = 'Register for The Foundry';
       a.addEventListener('click', function () {
         if (window.fbq) fbq('track', 'Lead', { content_name: 'webinar_registration' });
       });
