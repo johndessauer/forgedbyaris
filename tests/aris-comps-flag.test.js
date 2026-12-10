@@ -39,7 +39,10 @@ test('flag off (default): no comping-engine claims in any ARIS prompt', async ()
 test('flag on: member prompts get the caveated description; the public widget may not run comps', async () => {
   const coach = await systemPromptFor('coach', '1');
   assert.ok(coach.includes('recorded sales within 1 mi / 90 days and FORGE Cast valuations'));
+  assert.ok(coach.includes('Comp a Property'));
+  assert.ok(coach.includes('type any address') || coach.includes('type the full address') || coach.includes('type any full address'));
   assert.ok(coach.includes('estimate, not an appraisal') && coach.includes('not verified sales') && coach.includes('coverage varies by market'));
+  assert.ok(!/rentcast/i.test(coach));
   const da = await systemPromptFor('deal-analyzer', '1');
   assert.ok(da.includes('COMPING ENGINE (Empire + FORGE Zero, live)'));
   const sales = await systemPromptFor('sales', '1');

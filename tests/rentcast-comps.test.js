@@ -134,7 +134,7 @@ test('unauthenticated → 401; non-Empire → 403; FORGE Zero → 200', async ()
   assert.equal(z.status, 200);
 });
 
-test('admins pass the tier gate even on FORGE Zero (admin-only testing period)', async () => {
+test('admins pass the tier gate', async () => {
   const adminOnZero = { auth: { email: 'john@thedessauergroup.com' }, planConnections: [{ planId: 'pln_forge-zero-psnx0aea', status: 'ACTIVE' }] };
   assert.equal((await setup({ member: adminOnZero }).call('POST', { action: 'comp', address: ADDRESS })).status, 200);
 });

@@ -206,7 +206,7 @@
     card.id = 'ps-comp-lookup';
     card.innerHTML = `
       <h3>Comp a Property</h3>
-      <div class="ps-comp-hint">Recorded sales within 1 mi / 90 days, plus a FORGE Cast valuation. Admin preview.</div>
+      <div class="ps-comp-hint">Recorded sales within 1 mi / 90 days, plus a FORGE Cast valuation. A FORGE ARV is an estimate, not an appraisal.</div>
       <form id="ps-comp-form" novalidate>
         <label class="ps-comp-field"><span>Street</span><input class="ps-comp-input" id="ps-comp-street" autocomplete="street-address" placeholder="733 N Main St" required></label>
         <div class="ps-comp-row2">
@@ -852,7 +852,7 @@
     { id: 'comps', label: 'Comps' },
     { id: 'rent', label: 'Rent' },
     { id: 'market', label: 'Market' },
-    { id: 'property', label: 'Property' },
+    { id: 'property', label: 'Property details' },
   ];
 
   function switchTab(id) {
@@ -1045,11 +1045,37 @@
 
   // ── Property ─────────────────────────────────────────────────────────
   const FEATURE_LABELS = { architectureType: 'Architecture', cooling: 'Cooling', coolingType: 'Cooling type', exteriorType: 'Exterior', fireplace: 'Fireplace', floorCount: 'Floors', foundationType: 'Foundation', garage: 'Garage', garageSpaces: 'Garage spaces', garageType: 'Garage type', heating: 'Heating', heatingType: 'Heating type', pool: 'Pool', roofType: 'Roof', roomCount: 'Rooms', unitCount: 'Units' };
+
+  // Beds, baths, size, year, type, and last sale live on the subject (and
+  // last sale also on propertySection). The header line is easy to miss, so
+  // the Property details tab leads with them. Owner, taxes, and history stay
+  // in the sections below and are still left off shared reports.
+  function propertyDetailsSection(subj, p) {
+    const salePrice = (p && p.lastSalePrice != null) ? p.lastSalePrice : subj.lastSalePrice;
+    const saleDate = (p && p.lastSaleDate) || subj.lastSaleDate || null;
+    const saleBits = [salePrice ? money(salePrice) : null, saleDate ? shortDate(saleDate) : null].filter(Boolean);
+    const sqft = subj.sqft ? Number(subj.sqft).toLocaleString('en-US') : '—';
+    const cell = (label, value) => `<div><span>${esc(label)}</span><strong>${value == null || value === '' ? '—' : esc(value)}</strong></div>`;
+    return `
+      <section class="ps-comp-section" id="ps-comp-details">
+        <div class="ps-comp-section-title"><span>Property details</span></div>
+        <div class="ps-comp-kv">
+          ${cell('Type', subj.propertyType || '—')}
+          ${cell('Beds', subj.beds != null ? String(subj.beds) : '—')}
+          ${cell('Baths', subj.baths != null ? String(subj.baths) : '—')}
+          ${cell('Sq ft', sqft)}
+          ${cell('Year built', subj.yearBuilt ? String(subj.yearBuilt) : '—')}
+          ${cell('Last sale', saleBits.length ? saleBits.join(' · ') : '—')}
+        </div>
+      </section>`;
+  }
+
   function renderProperty() {
     const panel = $('#ps-comp-tab-property');
     const p = S.resp.property;
     const subj = S.resp.subject || {};
-    if (!p) { panel.innerHTML = '<div class="ps-comp-notice">No public record details for this address.</div>'; return; }
+    const details = propertyDetailsSection(subj, p);
+    if (!p) { panel.innerHTML = details + '<div class="ps-comp-notice">No public record details for this address. Owner, tax, and sale history are not on file.</div>'; return; }
     const owner = p.owner || {};
     const mail = owner.mailingAddress || {};
     const mailLine = mail.formattedAddress || [mail.addressLine1, mail.city, mail.state, mail.zipCode].filter(Boolean).join(', ');
@@ -1058,6 +1084,7 @@
     const feats = Object.entries(p.features || {}).filter(([, v]) => v !== null && v !== undefined && v !== '');
     const yn = v => v === true ? 'Yes' : v === false ? 'No' : esc(v);
     panel.innerHTML = `
+      ${details}
       <section class="ps-comp-section">
         <div class="ps-comp-section-title"><span>Owner</span><span class="ps-comp-budget">From the first pull — no lookup used</span></div>
         <div class="ps-comp-kv">
@@ -1081,7 +1108,6 @@
       <section class="ps-comp-section">
         <div class="ps-comp-section-title"><span>Features</span></div>
         <div class="ps-comp-kv">
-          ${subj.yearBuilt ? `<div><span>Year built</span><strong>${esc(subj.yearBuilt)}</strong></div>` : ''}
           ${feats.map(([k, v]) => `<div><span>${esc(FEATURE_LABELS[k] || k)}</span><strong>${yn(v)}</strong></div>`).join('') || '<div><span>Features</span><strong>—</strong></div>'}
         </div>
       </section>`;
