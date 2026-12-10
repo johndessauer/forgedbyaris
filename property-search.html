@@ -451,9 +451,11 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 .ps-map-badge { position:absolute; top:14px; left:14px; background:rgba(13,27,42,0.9); border:1px solid var(--border); border-radius:8px; padding:7px 12px; font-size:12px; color:#E5E7EB; z-index:1000; }
 .ps-leaflet-popup .leaflet-popup-content-wrapper { background:var(--navy-card); color:#fff; border:1px solid var(--border); border-radius:10px; }
 .ps-leaflet-popup .leaflet-popup-tip { background:var(--navy-card); border:1px solid var(--border); }
-.ps-results-label { display:flex; align-items:center; justify-content:space-between; }
+.ps-results-label { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .ps-results-label h2 { font-family:'Bebas Neue',sans-serif; font-size:16px; letter-spacing:1.5px; color:var(--white); }
 .ps-results-label .count { font-size:12px; color:var(--light-grey); }
+.ps-new-search { margin-left:auto; background:transparent; border:1px solid var(--border); color:var(--light-grey); font-family:'Inter',sans-serif; font-size:11px; font-weight:600; letter-spacing:0.3px; border-radius:6px; padding:5px 10px; cursor:pointer; }
+.ps-new-search:hover { color:#fff; border-color:var(--gold); }
 .ps-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:14px; }
 .ps-market-bar { display:none; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; padding:10px 12px; border:1px solid rgba(200,155,60,0.35); border-radius:10px; background:rgba(200,155,60,0.08); }
 .ps-market-bar p { margin:0; color:#9CA3AF; font-size:12px; }
@@ -525,6 +527,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 <script src="/assets/js/ref-capture.js"></script>
 <script src="/assets/js/member-preferences.js"></script>
 <script src="/assets/js/property-search-paging.js"></script>
+<script src="/assets/js/property-search-state.js"></script>
 <script src="/assets/js/lead-filters.js"></script>
 <script src="/assets/js/marketing-catalog.js?v=20261122-knock"></script>
 <script src="/assets/js/marketing-entry.js?v=20261122-knock"></script>
@@ -590,7 +593,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       <div class="ps-filters">
         <div class="ps-search-box">
           <label>Search Any Market</label>
-          <input type="text" id="ps-location-input" placeholder="City, State, ZIP, or Address" value="Crown Point, IN 46307">
+          <input type="text" id="ps-location-input" placeholder="Crown Point, IN 46307" value="">
           <div class="ps-search-actions">
             <button id="ps-search-btn" onclick="runPropertySearch()">Search</button>
             <button id="ps-clear-btn" class="ps-clear-btn" onclick="clearSearch()">Clear Search</button>
@@ -631,10 +634,11 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       <div class="ps-main">
         <div class="ps-map-wrap">
           <div id="ps-map"></div>
-          <div class="ps-map-badge" id="ps-map-badge">Crown Point, IN</div>
+          <div class="ps-map-badge" id="ps-map-badge">Search results</div>
         </div>
         <div class="ps-results-label">
           <h2>RESULTS</h2>
+          <button type="button" class="ps-new-search" id="ps-new-search" onclick="clearSearch()">New search</button>
           <div class="count" id="ps-results-count">—</div>
         </div>
         <div class="ps-market-bar" id="ps-market-bar" hidden>
@@ -814,7 +818,13 @@ window.onload = async () => {
       }).catch(function () {});
     }
     // Comping engine panel — shows only for admins until it goes live.
-    try { if (window.ForgeComps) window.ForgeComps.init({ email: member.auth && member.auth.email, getToken: () => memberToken }); }
+    try {
+      if (window.ForgeComps) window.ForgeComps.init({
+        email: member.auth && member.auth.email,
+        getToken: () => memberToken,
+        onChange: function () { if (typeof schedulePersist === 'function') schedulePersist(); },
+      });
+    }
     catch (e) { console.error('Comps panel failed to start', e); }
     // These two helpers live on the dashboard, not on this page. Calling
     // them unguarded threw a ReferenceError that skipped the sidebar name /
@@ -834,16 +844,44 @@ window.onload = async () => {
     document.getElementById('sidebar-name').textContent = fullName;
     document.getElementById('sidebar-tier').textContent = currentPlanName;
     document.getElementById('sidebar-initials').textContent = initials;
+    const memberEmail = (member.auth && member.auth.email) || '';
+    window.__psMemberEmail = memberEmail;
+    const searchLink = window.ForgeLeadFilters
+      ? window.ForgeLeadFilters.parsePropertySearchLink(window.location.search)
+      : { hasLocation: false, hasPlays: false, hasTypes: false, hasEquityMin: false, hasEquityMax: false, location: '' };
+    const linkWins = !!(searchLink.hasLocation || searchLink.hasPlays || searchLink.hasTypes || searchLink.hasEquityMin || searchLink.hasEquityMax);
+    // Restore the last search before the default market, so a saved location
+    // wins over both an empty box and the member's saved market.
+    let savedSearch = null;
+    try {
+      if (!linkWins && window.ForgePropertySearchState && typeof sessionStorage !== 'undefined') {
+        savedSearch = window.ForgePropertySearchState.load(sessionStorage, memberEmail);
+      }
+    } catch (err) { savedSearch = null; }
+    window.__psSavedState = savedSearch;
+    const locationInput = document.getElementById('ps-location-input');
+    if (savedSearch && locationInput && !linkWins && ((savedSearch.location || '').trim() || savedSearch.hadSearch)) {
+      locationInput.value = typeof savedSearch.location === 'string' ? savedSearch.location : '';
+    }
     if (window.ForgePreferences && memberToken) {
       try {
         const prefs = await window.ForgePreferences.load(memberToken);
         const market = window.ForgePreferences.defaultMarket(prefs);
         const input = document.getElementById('ps-location-input');
-        const sample = 'Crown Point, IN 46307';
-        if (market && input && (!input.value.trim() || input.value.trim() === sample)) {
-          input.value = market;
+        const decision = window.ForgePropertySearchState
+          ? window.ForgePropertySearchState.resolveLocation({
+              linkWins: linkWins,
+              urlHasLocation: !!searchLink.hasLocation,
+              urlLocation: searchLink.location || '',
+              saved: savedSearch,
+              defaultMarket: market,
+              inputValue: input ? input.value : '',
+            })
+          : null;
+        if (decision && decision.applyDefault && input) {
+          input.value = decision.location;
           const badge = document.getElementById('ps-map-badge');
-          if (badge) badge.textContent = market;
+          if (badge && decision.location) badge.textContent = decision.location;
         }
       } catch (err) {
         console.error('Could not load default market:', err);
@@ -915,6 +953,7 @@ function renderPlayList() {
 function togglePlay(id) {
   if (selectedPlays.has(id)) { selectedPlays.delete(id); } else { selectedPlays.add(id); }
   renderPlayList();
+  schedulePersist();
 }
 
 function renderTypeList() {
@@ -938,10 +977,12 @@ function togglePropertyType(id) {
   if (selectedPropertyTypes.has(id)) selectedPropertyTypes.delete(id);
   else selectedPropertyTypes.add(id);
   renderTypeList();
+  schedulePersist();
 }
 
 function setPropertyMode(mode) {
   propertyMode = mode === 'exclude' ? 'exclude' : 'include';
+  schedulePersist();
 }
 
 function readEquityInputs() {
@@ -995,6 +1036,10 @@ function searchBlockedReason() {
 function initMap() {
   map = L.map('ps-map', { zoomControl: true, attributionControl: false }).setView([PS_MAP_HOME.lat, PS_MAP_HOME.lng], PS_MAP_HOME.zoom);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 19 }).addTo(map);
+  if (map && typeof map.on === 'function' && !map.__psWatch) {
+    map.__psWatch = true;
+    map.on('moveend', schedulePersist);
+  }
 }
 
 function pinIcon(color) {
@@ -1022,6 +1067,11 @@ let lastResults = [];
 // Paging (offset, in-flight lock, dedupe) lives in property-search-paging.js.
 // start is the next PropertyRadar Start offset, not a page number.
 let searchState = window.ForgePropertySearchPaging.createState();
+let hadSearch = false;
+let psReady = false;
+let psHydrating = false;
+let psSuppressFit = false;
+let psSaveTimer = null;
 
 function loadMoreLabel() {
   const pageSize = window.ForgePropertySearchPaging.PAGE_SIZE;
@@ -1198,10 +1248,11 @@ function appendResultsToUI(results) {
   lastResults = lastResults.concat(results);
   addMarkersForResults(results);
   const bounds = lastResults.filter(r => r.lat && r.lng).map(r => [r.lat, r.lng]);
-  if (bounds.length) map.fitBounds(bounds, { padding: [30,30], maxZoom: 14 });
+  if (bounds.length && !psSuppressFit) map.fitBounds(bounds, { padding: [30,30], maxZoom: 14 });
   document.getElementById('ps-grid').insertAdjacentHTML('beforeend', results.map(leadCardHtml).join(''));
   updateResultsCount();
   updateLoadMoreButton();
+  schedulePersist();
 }
 
 function highlightCard(id) {
@@ -1263,6 +1314,7 @@ async function performSearch({ append, generation, start }) {
     }
     const applied = window.ForgePropertySearchPaging.applyPage(searchState, generation, data.results || [], data.total);
     if (applied.stale) return;
+    hadSearch = true;
     document.getElementById('ps-demo-banner').style.display = data.demo ? 'flex' : 'none';
     if (append) {
       appendResultsToUI(applied.appended);
@@ -1283,7 +1335,17 @@ async function performSearch({ append, generation, start }) {
 }
 
 function clearSearch() {
+  window.__psSavedState = null;
+  window.__psCleared = true;
+  psHydrating = true;
+  try {
+    if (window.ForgeComps && typeof window.ForgeComps.close === 'function') window.ForgeComps.close();
+    if (window.ForgePropertySearchState && typeof sessionStorage !== 'undefined') {
+      window.ForgePropertySearchState.clear(sessionStorage, window.__psMemberEmail || '');
+    }
+  } catch (err) {}
   marketSelected.clear();
+  hadSearch = false;
   window.ForgePropertySearchPaging.clearState(searchState);
   document.getElementById('ps-location-input').value = '';
   selectedPlays.clear();
@@ -1298,6 +1360,15 @@ function clearSearch() {
   renderTypeList();
   clearResults();
   lastResults = [];
+  ['ps-comp-street', 'ps-comp-city', 'ps-comp-state', 'ps-comp-zip', 'ps-comp-beds', 'ps-comp-baths', 'ps-comp-sqft', 'ps-comp-type'].forEach(function (id) {
+    const field = document.getElementById(id);
+    if (field) field.value = '';
+  });
+  const detail = document.getElementById('ps-detail');
+  if (detail) detail.hidden = true;
+  if (window.ForgePropertyCommand && typeof window.ForgePropertyCommand.close === 'function') {
+    window.ForgePropertyCommand.close();
+  }
   if (map) map.setView([PS_MAP_HOME.lat, PS_MAP_HOME.lng], PS_MAP_HOME.zoom);
   document.getElementById('ps-map-badge').textContent = 'Search results';
   document.getElementById('ps-demo-banner').style.display = 'none';
@@ -1305,6 +1376,8 @@ function clearSearch() {
   updateResultsCount();
   updateLoadMoreButton();
   document.getElementById('ps-location-input').focus();
+  psHydrating = false;
+  schedulePersist();
 }
 
 async function saveLead(id, btn) {
@@ -1416,6 +1489,7 @@ function bindMarketingUi() {
       if (box.checked) marketSelected.add(id);
       else marketSelected.delete(id);
       updateMarketButtons();
+      schedulePersist();
     });
   }
   const selectedBtn = document.getElementById('ps-market-selected');
@@ -1460,20 +1534,217 @@ function openPropertyDetail(id) {
   document.getElementById('ps-detail').hidden = false;
 }
 
+function schedulePersist() {
+  if (!psReady || psHydrating) return;
+  if (!window.ForgePropertySearchState || typeof sessionStorage === 'undefined') return;
+  clearTimeout(psSaveTimer);
+  psSaveTimer = setTimeout(function () {
+    if (!psHydrating) persistPropertySearchNow();
+  }, 200);
+}
+
+function readCompForm() {
+  const street = document.getElementById('ps-comp-street');
+  if (!street) return null;
+  const value = function (id) {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '') : '';
+  };
+  return {
+    street: value('ps-comp-street'),
+    city: value('ps-comp-city'),
+    state: value('ps-comp-state'),
+    zip: value('ps-comp-zip'),
+    beds: value('ps-comp-beds'),
+    baths: value('ps-comp-baths'),
+    sqft: value('ps-comp-sqft'),
+    propertyType: value('ps-comp-type'),
+  };
+}
+
+function fillCompForm(form) {
+  if (!form) return;
+  const fields = {
+    street: 'ps-comp-street', city: 'ps-comp-city', state: 'ps-comp-state', zip: 'ps-comp-zip',
+    beds: 'ps-comp-beds', baths: 'ps-comp-baths', sqft: 'ps-comp-sqft', propertyType: 'ps-comp-type',
+  };
+  Object.keys(fields).forEach(function (key) {
+    const el = document.getElementById(fields[key]);
+    if (el && form[key] != null) el.value = String(form[key]);
+  });
+}
+
+function persistPropertySearchNow() {
+  if (!psReady || psHydrating) return;
+  if (!window.ForgePropertySearchState || typeof sessionStorage === 'undefined') return;
+  let mapView = null;
+  if (map && typeof map.getCenter === 'function' && typeof map.getZoom === 'function') {
+    const center = map.getCenter();
+    mapView = { lat: center.lat, lng: center.lng, zoom: map.getZoom() };
+  }
+  let scrollTop = 0;
+  if (typeof document.querySelector === 'function') {
+    const main = document.querySelector('main.dashboard-scroll');
+    if (main) scrollTop = main.scrollTop || 0;
+  }
+  let comp = null;
+  if (window.ForgeComps && typeof window.ForgeComps.snapshot === 'function') {
+    try { comp = window.ForgeComps.snapshot(); } catch (err) { comp = null; }
+  }
+  const equity = readEquityInputs();
+  const banner = document.getElementById('ps-demo-banner');
+  window.ForgePropertySearchState.save(sessionStorage, window.__psMemberEmail || '', {
+    location: document.getElementById('ps-location-input').value,
+    plays: Array.from(selectedPlays),
+    propertyTypes: Array.from(selectedPropertyTypes),
+    propertyMode: propertyMode,
+    match: matchMode,
+    equityMin: equity.equityMin,
+    equityMax: equity.equityMax,
+    hadSearch: hadSearch,
+    results: lastResults,
+    paging: {
+      start: searchState.start,
+      total: searchState.total,
+      ids: searchState.ids.slice(),
+      exhausted: searchState.exhausted,
+      generation: searchState.generation,
+    },
+    selectedLeadIds: Array.from(marketSelected),
+    map: mapView,
+    scrollTop: scrollTop,
+    demo: !!(banner && banner.style.display && banner.style.display !== 'none'),
+    compForm: readCompForm(),
+    comp: comp,
+  });
+}
+
+function bindSessionWatchers() {
+  if (window.__psSessionBound) return;
+  window.__psSessionBound = true;
+  const loc = document.getElementById('ps-location-input');
+  if (loc) loc.addEventListener('input', schedulePersist);
+  const minEl = document.getElementById('ps-equity-min');
+  const maxEl = document.getElementById('ps-equity-max');
+  if (minEl) minEl.addEventListener('input', schedulePersist);
+  if (maxEl) maxEl.addEventListener('input', schedulePersist);
+  if (typeof document.querySelector === 'function') {
+    const main = document.querySelector('main.dashboard-scroll');
+    if (main) main.addEventListener('scroll', schedulePersist, { passive: true });
+  }
+  const form = document.getElementById('ps-comp-form');
+  if (form) form.addEventListener('input', schedulePersist);
+}
+
+// Puts a saved session back on screen. Does not call PropertyRadar.
+// The comp panel, when it was open, is rebuilt from the cached report.
+function applySavedSearch(saved) {
+  psHydrating = true;
+  try {
+    bindSessionWatchers();
+    const input = document.getElementById('ps-location-input');
+    if (input && ((saved.location || '').trim() || saved.hadSearch)) input.value = saved.location || '';
+    selectedPlays = new Set(saved.plays || []);
+    selectedPropertyTypes = new Set(saved.propertyTypes || []);
+    propertyMode = saved.propertyMode === 'exclude' ? 'exclude' : 'include';
+    matchMode = saved.match === 'any' ? 'any' : 'all';
+    const minEl = document.getElementById('ps-equity-min');
+    const maxEl = document.getElementById('ps-equity-max');
+    if (minEl) minEl.value = saved.equityMin || '';
+    if (maxEl) maxEl.value = saved.equityMax || '';
+    hadSearch = !!saved.hadSearch;
+    renderPlayList();
+    renderTypeList();
+    initMap();
+    const paging = saved.paging || {};
+    searchState.location = saved.location || '';
+    searchState.plays = (saved.plays || []).slice();
+    searchState.propertyTypes = (saved.propertyTypes || []).slice();
+    searchState.propertyMode = propertyMode;
+    searchState.match = matchMode;
+    searchState.equityMin = saved.equityMin || '';
+    searchState.equityMax = saved.equityMax || '';
+    searchState.start = Number(paging.start) || 0;
+    searchState.total = Number(paging.total) || 0;
+    searchState.ids = Array.isArray(paging.ids) ? paging.ids.map(function (id) { return String(id); }) : [];
+    searchState.loading = false;
+    searchState.exhausted = !!paging.exhausted;
+    searchState.generation = Number(paging.generation) || 1;
+    marketSelected.clear();
+    (saved.selectedLeadIds || []).forEach(function (id) { marketSelected.add(String(id)); });
+    const results = Array.isArray(saved.results) ? saved.results : [];
+    const savedMap = saved.map && Number.isFinite(Number(saved.map.lat)) && Number.isFinite(Number(saved.map.lng));
+    psSuppressFit = !!savedMap;
+    if (hadSearch) renderResults(results);
+    else {
+      clearResults();
+      lastResults = [];
+      const blocked = searchBlockedReason();
+      document.getElementById('ps-grid').innerHTML = '<div class="ps-empty-state">' + escHtml(blocked || 'Pick a lead type and location, then hit Search.') + '</div>';
+      updateResultsCount();
+      updateLoadMoreButton();
+    }
+    psSuppressFit = false;
+    if (savedMap && map && typeof map.setView === 'function') {
+      map.setView([Number(saved.map.lat), Number(saved.map.lng)], Number(saved.map.zoom) || PS_MAP_HOME.zoom);
+    }
+    const loc = ((input && input.value) || saved.location || '').trim();
+    document.getElementById('ps-map-badge').textContent = loc || 'Search results';
+    const banner = document.getElementById('ps-demo-banner');
+    if (banner) banner.style.display = saved.demo ? 'flex' : 'none';
+    fillCompForm(saved.compForm);
+    const compParam = new URLSearchParams(window.location.search).get('comp');
+    if (!compParam && window.ForgePropertySearchState && window.ForgeComps && typeof window.ForgeComps.restore === 'function') {
+      const plan = window.ForgePropertySearchState.compRestorePlan(saved.comp);
+      if (plan.reopen && plan.fetch === false) window.ForgeComps.restore(saved.comp);
+    }
+    const top = Number(saved.scrollTop) || 0;
+    if (top && typeof document.querySelector === 'function') {
+      const applyScroll = function () {
+        const main = document.querySelector('main.dashboard-scroll');
+        if (main) main.scrollTop = top;
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { requestAnimationFrame(applyScroll); });
+      else setTimeout(applyScroll, 0);
+    }
+  } finally {
+    psHydrating = false;
+    psReady = true;
+  }
+}
+
 function initPropertySearch() {
   bindMarketingUi();
+  bindSessionWatchers();
+  if (window.__psCleared) window.__psSavedState = null;
+  const saved = window.__psSavedState;
+  if (saved) {
+    applySavedSearch(saved);
+    return;
+  }
   applyUrlFilters();
   renderPlayList();
   renderTypeList();
   initMap();
+  psReady = true;
   const blocked = searchBlockedReason();
-  if (blocked || !selectedPlays.size) {
+  const loc = document.getElementById('ps-location-input').value.trim();
+  if (blocked || !selectedPlays.size || !loc) {
     document.getElementById('ps-grid').innerHTML = '<div class="ps-empty-state">' + escHtml(blocked || 'Pick a lead type and location, then hit Search.') + '</div>';
-    const loc = document.getElementById('ps-location-input').value.trim();
     if (loc) document.getElementById('ps-map-badge').textContent = loc;
     return;
   }
   runPropertySearch();
+}
+
+window.__forgeSavePropertySearch = persistPropertySearchNow;
+if (window.addEventListener) {
+  window.addEventListener('pagehide', function () { persistPropertySearchNow(); });
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    // Back/forward restored this page from memory, including the results
+    // and the open comp panel. Do not run a new search or FORGE Cast lookup.
+  });
 }
 
 // ===== Saved Leads drawer =====
