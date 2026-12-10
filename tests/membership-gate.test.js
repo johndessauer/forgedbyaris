@@ -536,7 +536,11 @@ test('first visit with a failed payment is sent to billing, not the signup form'
   const text = await bootstrap.text();
   assert.equal(bootstrap.status, 200);
   assert.equal(text.includes('SECRET PAGE'), false);
-  assert.match(text, /if \(!member\) \{ location\.replace\('\/login\.html'\)/);
+  assert.match(text, /if \(!member\)/);
+  assert.match(text, /sendToCoachingPreview\(\)/);
+  assert.match(text, /location\.replace\('\/group-coaching\.html'\)/);
+  assert.match(text, /#group-coaching/);
+  assert.match(text, /location\.replace\('\/login\.html'\)/);
   assert.match(text, /gate\.paymentIssue \? '\/billing\.html\?payment=failed' : '\/signup\.html'/);
   assert.match(text, /if \(!res\.ok\) \{ location\.replace\('\/login\.html'\)/);
   assert.equal(mod.config.path.some(p => String(p).includes('billing')), false);

@@ -274,8 +274,15 @@ html, body { min-height: 100vh; background: var(--black); color: var(--white); f
         return;
       }
 
-      // Success — redirect to dashboard
-      window.location.href = 'dashboard.html';
+      // Success — dashboard, unless this login came from the public
+      // Group Coaching preview. Only that one replay path is allowed.
+      var afterLogin = '';
+      try {
+        var requested = new URLSearchParams(window.location.search).get('next') || '';
+        if (requested === '/education.html#group-coaching') afterLogin = requested;
+      } catch (e) {}
+      if (afterLogin) window.location.href = afterLogin;
+      else window.location.href = 'dashboard.html';
 
     } catch (err) {
       console.error('Login failed:', err);
