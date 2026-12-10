@@ -103,7 +103,7 @@ npm run test:sql  # needs a local Postgres; migration + budget + RLS + concurren
 **Live RentCast calls spent:** 0
 
 ## Decisions (John, Oct 12)
-- **Visibility:** the panel is **admin-only** until RentCast goes live (Phase 5) — demo mode shows Crown Point sample comps for any address, which members could mistake for real comps. Flag: `COMPS_PUBLIC` in `assets/js/comp-panel.js`. Non-admins see the page exactly as before (both teaser cards stay).
+- **Visibility (Oct 12 decision, since changed):** the panel shipped **admin-only** so demo Crown Point comps would not look like a real report. Flag: `COMPS_PUBLIC` in `assets/js/comp-panel.js`. While that flag was off, non-admins saw the page exactly as before (both teaser cards stayed). **Current:** `COMPS_PUBLIC` is `true`. Every logged-in member sees "Comp a Property" and can type any address. Live lookups stay limited to Empire, the $97 Beta, and FORGE Zero. See the current-visibility note at the end of this file.
 - **Beta $97 gets comps:** yes. No code change needed.
 - **Save to CRM (Phase 4):** native FORGE CRM by default; GHL push admin-only.
 - **Missing page colors:** leave as-is.
@@ -208,7 +208,7 @@ Phase 4: Send to Deal Analyzer, Save to CRM (native default, GHL admin-only), co
 
 # FORGE Cast rebrand + honest "no record" (Oct 13, 2026)
 
-**Branch:** `feature/forge-cast`. **Context:** `RENTCAST_API_KEY` is now set in Netlify (not by John; likely the other session). John chose to **keep it live** (Oct 13) — the panel is admin-only and the $100 cap applies.
+**Branch:** `feature/forge-cast`. **Context:** `RENTCAST_API_KEY` is now set in Netlify (not by John; likely the other session). John chose to **keep it live** (Oct 13) — the panel was admin-only on that date, and the $100 cap applies.
 
 - **"FORGE Cast"** replaces "RentCast" everywhere a member reads it (John, Oct 13). RentCast's API terms require no attribution (rentcast.io/terms-api §3.1). Internal names (`RENTCAST_API_KEY`, `rentcast_*` tables, `/api/rentcast-comps`, error codes) are unchanged — never shown to members. The best-use summary key is now `forgeCastValue` and the ARIS prompt says "FORGE Cast value". UI test fails if "RentCast" appears in any member-readable text.
 - **No public record:** the "(common for new construction)" guess is gone. New notice states FORGE Cast has no record matching the exact address. If the valuation found the property under a different spelling, `suggestedAddress` is returned and the panel offers **Retry with FORGE Cast's address (uses 1 lookup)** → `POST retry-record` (one `/properties` call; sold comps + valuation reused from cache; report rebuilt and saved).
@@ -220,7 +220,7 @@ Phase 4: Send to Deal Analyzer, Save to CRM (native default, GHL admin-only), co
 
 # Phase 4 — Save to CRM, PDF, Deal Analyzer, Share (Oct 14, 2026)
 
-**Branch:** `feature/comping-engine-phase4`. **Live calls spent:** 0. Panel still admin-only.
+**Branch:** `feature/comping-engine-phase4`. **Live calls spent:** 0. Panel was still admin-only on this date.
 
 ## Decisions
 - John approved the plan without choosing on two points; built to the brief's defaults: **new-deal type comes from the ARIS best use** (Wholesale→wholesale, Flip→fix_flip, Rental/Hold→lt_rental, STR→str_mtr; editable in the picker), and the **GHL push stays off** until John creates the §7.3 custom fields (the `save-crm` route is admin-only and returns `ghl_not_configured`).
@@ -240,3 +240,9 @@ If it returns a rule listing source tools, `comp_report` must be added to it (Cl
 
 ## Tests
 76 backend · 120 browser checks (incl. CRM save, duplicate prevention, PDF build + download, Deal Analyzer prefill, share page) · syntax 44 files/blocks.
+
+---
+
+# Current visibility
+
+`COMPS_PUBLIC` is true. Every logged-in member sees the "Comp a Property" card on Property Search and can type any address there, or use "Comp This Property" on a result or a saved lead. The Oct 12 admin-only rule above is retired. The card hint no longer says "Admin preview." Live lookups are still limited to Empire, the $97 Beta, and FORGE Zero. The usage view and the GoHighLevel push stay admin-only. Shared reports (`comp-report.html`) still omit owner, tax, and sale history. The Property details tab shows beds, baths, square feet, year built, type, last sale, owner, taxes, sale history, and features to the member who pulled the report.

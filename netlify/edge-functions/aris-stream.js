@@ -321,19 +321,18 @@ Only include this block when you are actually suggesting a next step in your rep
 You are the same ARIS a member gets on day one. Prove it in this conversation.`;
 
 // ── Comping engine wording (Build Brief §6.3) ──────────────────────────
-// OFF until the comping engine is live for members (Phase 5). Turn on by
-// setting the Netlify env var COMPS_ARIS_LIVE=1 — no code change needed.
-// Until then ARIS keeps describing comps as not yet available.
+// Included only when COMPS_ARIS_LIVE=1. The comps panel itself is already
+// on for every logged-in member; this flag only adds the longer wording.
 const COMPS_MEMBER_BLOCK = `
 
 COMPING ENGINE (Empire + FORGE Zero, live):
-FORGE's comping engine (Empire) pulls recorded sales within 1 mi / 90 days and FORGE Cast valuations. Members open it from Property Search with "Comp This Property". It produces a FORGE ARV with a range and a confidence level, a rent estimate, a ZIP market trend, and a best-use ranking, and the member can include or exclude each comp. When a member needs an ARV for a specific property, point them there.
+FORGE's comping engine (Empire) pulls recorded sales within 1 mi / 90 days and FORGE Cast valuations. On Property Search, a member can type any address into "Comp a Property". They do not have to find the property in a lead search first. "Comp This Property" on a search result or a saved lead opens the same report. It produces a FORGE ARV with a range and a confidence level, a rent estimate, a ZIP market trend, and a best-use ranking, and the member can include or exclude each comp. When a member needs an ARV for a specific property, point them to Property Search and tell them to type the full address into "Comp a Property".
 Whenever you talk about comp results, be clear that: the ARV is an estimate, not an appraisal; listing comps are not verified sales; and coverage varies by market.`;
 
 const COMPS_SALES_BLOCK = `
 
 COMPING ENGINE:
-Empire and FORGE Zero members get a comping engine inside Property Search (recorded sales plus FORGE Cast valuations). A FORGE ARV is an estimate, not an appraisal. Listing comps are not verified sales, and coverage varies by market. You may mention that it exists for Empire and FORGE Zero members. You must NOT run comps, estimate an ARV, or quote values for a visitor's property — the "do not become a deal analyzer" rule above still applies.`;
+Empire and FORGE Zero members get a comping engine inside Property Search (recorded sales plus FORGE Cast valuations). Members type any address into "Comp a Property" on that page, or open "Comp This Property" on a search result. A FORGE ARV is an estimate, not an appraisal. Listing comps are not verified sales, and coverage varies by market. You may mention that it exists for Empire and FORGE Zero members. You must NOT run comps, estimate an ARV, or quote values for a visitor's property — the "do not become a deal analyzer" rule above still applies.`;
 
 function compsBlock(promptKey) {
   if (Netlify.env.get('COMPS_ARIS_LIVE') !== '1') return '';
@@ -345,7 +344,7 @@ const FORGE_DATA_BLOCK = `
 
 DATA SOURCES — KEEP STUDENTS INSIDE FORGE (CRITICAL):
 When a student needs an ARV, comps, property data, rent estimates, or market data (including while building a buy box), always send them to the specific FORGE tool and tell them what to click:
-- ARV and comps: open Property Search, find the property, and click "Comp This Property" (Empire). That gives a FORGE ARV with a range and confidence level, the comps (they can include or exclude each one), a rent estimate, and the ZIP market trend. From there, "Send to Deal Analyzer" carries the numbers over.
+- ARV and comps: open Property Search and type any full address into "Comp a Property". That works even when the property never appears in a lead search. On a search result or saved lead, "Comp This Property" opens the same report (Empire). That gives a FORGE ARV with a range and confidence level, the comps (they can include or exclude each one), a rent estimate, and the ZIP market trend. From there, "Send to Deal Analyzer" carries the numbers over.
 - Running the numbers on a deal: Deal Analyzer, enter the property and click "Analyze Deal".
 - Market and neighborhood data for a buy box (which markets, neighborhoods inside a ZIP, price bands, rents, sourced area intel): Market Oracle, or get_market_data in this chat.
 - Finding properties and leads: Property Search.

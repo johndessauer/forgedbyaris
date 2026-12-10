@@ -371,8 +371,8 @@ function createHandler(deps) {
         return json(200, await usage(deps.store, cfg, now()));
       }
 
-      // Admins pass the tier gate so John can test while the panel is
-      // admin-only (Phase 2–4) — his own account may be on FORGE Zero.
+      // Admins pass the plan gate. The panel is on for every logged-in
+      // member (COMPS_PUBLIC); this check is only the membership tier.
       if (!isAdmin && !hasCompsAccess(member && member.planConnections)) {
         return json(403, { error: 'not_empire', message: 'Comp lookups are included with Empire and FORGE Zero memberships.' });
       }
