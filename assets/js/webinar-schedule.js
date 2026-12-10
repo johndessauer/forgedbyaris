@@ -160,16 +160,17 @@
   function bannerText(now, pinnedDate) {
     var list = sessions();
     var session = featuredSession(now, pinnedDate);
-    if (!session) return 'Live Weekly Webinars, Tuesdays at ' + TIME_LABEL + '.';
+    var name = 'The Foundry — Live with John Dessauer';
+    if (!session) return name + ', Tuesdays at ' + TIME_LABEL + '.';
     var when = whenLabel(session);
     var t = now instanceof Date ? now.getTime() : new Date(now).getTime();
     if (session.date === list[0].date && t < session.startsAt.getTime()) {
-      return 'Live Weekly Webinars start ' + when + '.';
+      return name + ' starts ' + when + '.';
     }
     if (t >= session.startsAt.getTime() && t < session.endsAt.getTime()) {
-      return 'Live Weekly Webinar: ' + when + '.';
+      return name + ' is live: ' + when + '.';
     }
-    return 'Next Live Weekly Webinar: ' + when + '.';
+    return name + '. Next session: ' + when + '.';
   }
 
   return {

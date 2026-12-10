@@ -44,23 +44,23 @@ test('registration default date and time come from the same schedule', () => {
 });
 
 test('banner names the Nov 17 start, then December 8 after that session ends', () => {
-  const start = 'Live Weekly Webinars start Tuesday, November 17, 2026 at 8:00 PM CT.';
+  const start = 'The Foundry — Live with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.';
   assert.equal(schedule.bannerText(new Date('2026-11-06T16:00:00Z')), start);
   assert.equal(schedule.bannerText(new Date('2026-11-18T01:59:00Z')), start);
   assert.equal(
     schedule.bannerText(new Date('2026-11-18T02:30:00Z')),
-    'Live Weekly Webinar: Tuesday, November 17, 2026 at 8:00 PM CT.'
+    'The Foundry — Live with John Dessauer is live: Tuesday, November 17, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-11-25T04:00:00Z')),
-    'Next Live Weekly Webinar: Tuesday, December 8, 2026 at 8:00 PM CT.'
+    'The Foundry — Live with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-12-01T04:00:00Z')),
-    'Next Live Weekly Webinar: Tuesday, December 8, 2026 at 8:00 PM CT.'
+    'The Foundry — Live with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
   );
   const afterSeries = schedule.bannerText(new Date('2027-07-01T04:00:00Z'));
-  assert.equal(afterSeries, 'Live Weekly Webinars, Tuesdays at 8:00 PM CT.');
+  assert.equal(afterSeries, 'The Foundry — Live with John Dessauer, Tuesdays at 8:00 PM CT.');
   assert.equal(/\d{4}/.test(afterSeries), false);
 });
 
@@ -110,15 +110,15 @@ test('a registration pin is used only when it is an approved date that has not e
   const early = new Date('2026-11-06T16:00:00Z');
   assert.equal(
     schedule.bannerText(early, '2026-11-30'),
-    'Live Weekly Webinars start Tuesday, November 17, 2026 at 8:00 PM CT.'
+    'The Foundry — Live with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-12-01T04:00:00Z'), '2026-11-17'),
-    'Next Live Weekly Webinar: Tuesday, December 8, 2026 at 8:00 PM CT.'
+    'The Foundry — Live with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(early, '2026-12-01'),
-    'Live Weekly Webinars start Tuesday, November 17, 2026 at 8:00 PM CT.'
+    'The Foundry — Live with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.'
   );
 });
 
@@ -128,7 +128,8 @@ test('homepage banners use evergreen coaching copy and the registration page, no
   assert.match(index, /LIVE Group Coaching every week\./);
   assert.match(index, /href="\/education\.html#group-coaching"/);
   assert.match(index, /Watch Replays/);
-  assert.match(index, /Live Weekly Webinars start Tuesday, November 17, 2026 at 8:00 PM CT\./);
+  assert.match(index, /The Foundry — Live with John Dessauer, Tuesdays at 8:00 PM CT\./);
+  assert.match(index, /THE FOUNDRY &mdash; RESERVE YOUR SPOT/);
   assert.match(index, /href="\/webinar\/register\?src=banner"/);
   assert.match(index, /Reserve Your Spot/);
   const bar = index.slice(index.indexOf('id="announcement-bar"'), index.indexOf('<nav'));
