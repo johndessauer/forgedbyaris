@@ -14,7 +14,7 @@ const DEC8_WINDOW = new Date('2026-12-02T18:00:00Z');
 // Upsert (POST /contacts/upsert) returns upsertStatus and a contact id.
 // Tag adds (POST /contacts/{id}/tags) use tagStatus, or upsertStatus when
 // tagStatus is omitted so join-link failures still follow upsertStatus.
-function fakeRequest(capture, { lookupBody = { contact: null }, lookupStatus = 200, upsertStatus = 200, upsertBody = { contact: { id: 'upsert-contact' } }, tagStatus = null } = {}) {
+function fakeRequest(capture, { lookupBody = { contact: null }, lookupStatus = 200, upsertStatus = 200, upsertBody = { contact: { id: 'upsert-contact' } }, tagStatus = null, noteStatus = null } = {}) {
   capture.calls = [];
   return (opts, cb) => {
     const req = new EventEmitter();
@@ -24,12 +24,17 @@ function fakeRequest(capture, { lookupBody = { contact: null }, lookupStatus = 2
       capture.calls.push({ method: opts.method, path: opts.path, body: sent });
       const isGet = opts.method === 'GET';
       const isTag = opts.method === 'POST' && /\/tags$/.test(opts.path);
+      const isNote = opts.method === 'POST' && /\/notes$/.test(opts.path);
       const isUpsert = opts.method === 'POST' && opts.path === '/contacts/upsert';
       if (opts.method === 'POST') { capture.opts = opts; capture.body = sent; }
       if (isUpsert) capture.upsert = sent;
       if (isTag) capture.tag = sent;
+      if (isNote) capture.note = sent;
       const res = new EventEmitter();
-      res.statusCode = isGet ? lookupStatus : (isTag ? (tagStatus == null ? upsertStatus : tagStatus) : upsertStatus);
+      if (isGet) res.statusCode = lookupStatus;
+      else if (isNote) res.statusCode = noteStatus == null ? 200 : noteStatus;
+      else if (isTag) res.statusCode = tagStatus == null ? upsertStatus : tagStatus;
+      else res.statusCode = upsertStatus;
       cb(res);
       const payload = isGet ? lookupBody : (isUpsert ? upsertBody : {});
       res.emit('data', JSON.stringify(payload));
@@ -196,13 +201,15 @@ test('src=joshua-tree is kept on the GHL source and src tag for the Dec 8 sessio
   assert.equal(cap.tag.tags.includes('webinar-2026-11-30'), false);
 });
 
-test('existing FORGE member (paying-member tag) goes to holding page without tagging', async () => {
+test('a member who does not check gets no GHL write', async () => {
   const cap = {};
   const req = fakeRequest(cap, { lookupBody: { contact: { id: 'c1', tags: ['member', 'paying-member', 'FORGE 997'] } } });
-  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req, now: EARLY });
+  const res = await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify({ ...good, smsConsent: false }) }, { env: ENV, request: req, now: EARLY });
   const j = JSON.parse(res.body);
   assert.equal(res.statusCode, 200);
+  assert.equal(j.ok, true);
   assert.equal(j.member, true);
+  assert.equal(j.ghl, false);
   assert.equal(j.redirect, '/webinar/registered?date=2026-11-17');
   assert.equal(cap.calls.length, 1);
   assert.equal(cap.calls[0].method, 'GET');
@@ -217,13 +224,143 @@ test('member tag match is case-insensitive and covers member / paying-member onl
   assert.equal(reg.hasMemberTag(undefined), false);
 });
 
+const CONSENT_AT = new Date('2026-12-10T18:30:00.000Z');
+const CONSENT_NOTE = 'SMS consent given | 2026-12-10T18:30:00.000Z | page https://forgedbyaris.com/webinar/register | version sms-v2-2026-12 | IP 203.0.113.9 | phone +15555551234 | text: ' + reg.SMS_CONSENT_TEXT;
+
+test('checked consent adds the sms-consent tag and posts the proof note with version and IP', async () => {
+  const cap = {};
+  const res = await reg.registerHandler({
+    httpMethod: 'POST',
+    headers: { 'x-nf-client-connection-ip': '203.0.113.9', 'x-forwarded-for': '198.51.100.4, 10.0.0.1' },
+    body: JSON.stringify(good),
+  }, { env: ENV, request: fakeRequest(cap), now: CONSENT_AT });
+  const j = JSON.parse(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(j.ok, true);
+  assert.equal(j.ghl, true);
+  assert.ok(cap.tag.tags.includes('sms-consent'));
+  assert.equal(cap.upsert.dnd, undefined);
+  assert.equal(cap.upsert.dndSettings, undefined);
+  const tagAt = cap.calls.findIndex((c) => /\/tags$/.test(c.path));
+  const noteAt = cap.calls.findIndex((c) => /\/notes$/.test(c.path));
+  assert.ok(tagAt >= 0 && noteAt > tagAt);
+  assert.equal(cap.calls[noteAt].path, '/contacts/upsert-contact/notes');
+  assert.equal(cap.calls[noteAt].body.body, CONSENT_NOTE);
+  assert.match(cap.calls[noteAt].body.body, /version sms-v2-2026-12/);
+  assert.match(cap.calls[noteAt].body.body, /IP 203\.0\.113\.9/);
+});
+
+test('unchecked consent adds no sms-consent tag and no note', async () => {
+  const cap = {};
+  const res = await reg.registerHandler({
+    httpMethod: 'POST',
+    headers: { 'x-forwarded-for': '198.51.100.4, 10.0.0.1' },
+    body: JSON.stringify({ ...good, smsConsent: false }),
+  }, { env: ENV, request: fakeRequest(cap), now: CONSENT_AT });
+  const j = JSON.parse(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(j.ok, true);
+  assert.ok(!cap.tag.tags.includes('sms-consent'));
+  assert.equal(cap.calls.some((c) => /\/notes$/.test(c.path)), false);
+  assert.equal(cap.calls.some((c) => c.method === 'DELETE'), false);
+  assert.equal(cap.upsert.dnd, undefined);
+  assert.equal(cap.upsert.dndSettings, undefined);
+});
+
+test('a member who checks gets only sms-consent plus the note and no webinar tags', async () => {
+  const cap = {};
+  const req = fakeRequest(cap, { lookupBody: { contact: { id: 'c1', tags: ['member', 'paying-member'] } } });
+  const res = await reg.registerHandler({
+    httpMethod: 'POST',
+    headers: { 'X-Forwarded-For': '198.51.100.7, 10.1.1.1' },
+    body: JSON.stringify(good),
+  }, { env: ENV, request: req, now: EARLY });
+  const j = JSON.parse(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(j.ok, true);
+  assert.equal(j.member, true);
+  assert.equal(j.ghl, true);
+  assert.equal(j.redirect, '/webinar/registered?date=2026-11-17');
+  const posts = cap.calls.filter((c) => c.method === 'POST');
+  assert.deepEqual(posts.map((c) => c.path), ['/contacts/c1/tags', '/contacts/c1/notes']);
+  assert.deepEqual(posts[0].body, { tags: ['sms-consent'] });
+  assert.match(posts[1].body.body, /version sms-v2-2026-12/);
+  assert.match(posts[1].body.body, /IP 198\.51\.100\.7/);
+  assert.match(posts[1].body.body, /phone \+15555551234/);
+  assert.equal(cap.calls.some((c) => c.path === '/contacts/upsert'), false);
+  for (const call of cap.calls) {
+    const tags = (call.body && call.body.tags) || [];
+    assert.equal(tags.includes('forge-webinar-reg'), false);
+    assert.equal(tags.some((tag) => String(tag).startsWith('webinar-')), false);
+    assert.equal(tags.includes('src-023k'), false);
+  }
+});
+
+test('a failed note write still returns success', async () => {
+  const cap = {};
+  const logged = [];
+  const orig = console.error;
+  console.error = (...args) => { logged.push(args.map(String).join(' ')); };
+  try {
+    const res = await reg.registerHandler({
+      httpMethod: 'POST',
+      headers: { 'x-nf-client-connection-ip': '203.0.113.9' },
+      body: JSON.stringify(good),
+    }, { env: ENV, request: fakeRequest(cap, { noteStatus: 500 }), now: EARLY });
+    const j = JSON.parse(res.body);
+    assert.equal(res.statusCode, 200);
+    assert.equal(j.ok, true);
+    assert.equal(j.ghl, true);
+    assert.equal(j.redirect, '/webinar/registered?date=2026-11-17');
+    assert.ok(cap.tag.tags.includes('sms-consent'));
+    assert.equal(cap.calls.some((c) => c.path === '/contacts/upsert-contact/notes'), true);
+    assert.ok(logged.some((line) => /SMS consent note failed/.test(line)));
+  } finally {
+    console.error = orig;
+  }
+});
+
+test('the registration checkbox uses the sms-v2 wording and policy links', () => {
+  assert.equal(reg.SMS_CONSENT_VERSION, 'sms-v2-2026-12');
+  assert.equal(reg.SMS_CONSENT_TEXT, 'I agree to receive marketing and reminder text messages from FORGE / Dessauer Group II LLC at the phone number provided, including messages sent using automated technology. Consent is not a condition of purchase. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. See our Privacy Policy and Terms.');
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'webinar', 'register.html'), 'utf8');
+  const box = html.slice(html.indexOf('id="sms-consent"'), html.indexOf('id="sms-consent"') + 80);
+  assert.equal(/checked/.test(box), false);
+  assert.match(html, /<a href="\/privacy-policy\.html" target="_blank" rel="noopener noreferrer">Privacy Policy<\/a>/);
+  assert.match(html, /<a href="\/terms\.html" target="_blank" rel="noopener noreferrer">Terms<\/a>/);
+  assert.equal(reg.clientIp({}), 'unknown');
+  assert.equal(reg.clientIp({ 'X-Forwarded-For': ' 198.51.100.7, 10.0.0.1 ' }), '198.51.100.7');
+});
+
+test('privacy policy and terms cover webinar and booking SMS consent', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..');
+  for (const file of ['privacy-policy.html', 'terms.html']) {
+    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(html, /Last Updated: December 10, 2026/);
+    assert.match(html, /FORGE \/ Dessauer Group II LLC/);
+    assert.match(html, /FORGE webinar registration form/);
+    assert.match(html, /Book a Call scheduling form/);
+    assert.match(html, /marketing and reminder/);
+    assert.match(html, /automated technology/);
+    assert.match(html, /not a condition of purchase/);
+    assert.match(html, /Message frequency varies/);
+    assert.match(html, /Msg &amp; data rates may apply/);
+    assert.match(html, /Reply STOP to opt out or HELP for help/);
+    assert.match(html, /not shared or sold to third parties/);
+    assert.match(html, /website chat widget/);
+  }
+});
+
 test('non-member contact is tagged and sent to the holding page', async () => {
   const cap = {};
   const req = fakeRequest(cap, { lookupBody: { contact: { id: 'c2', tags: ['waitlist'] } } });
   const j = JSON.parse((await reg.registerHandler({ httpMethod: 'POST', body: JSON.stringify(good) }, { env: ENV, request: req, now: EARLY })).body);
   assert.equal(j.redirect, '/webinar/registered?date=2026-11-17');
   assert.equal(j.ghl, true);
-  assert.deepEqual(cap.calls.map((c) => c.method), ['GET', 'POST', 'POST']);
+  assert.deepEqual(cap.calls.map((c) => c.method), ['GET', 'POST', 'POST', 'POST']);
+  assert.equal(cap.calls[3].path, '/contacts/upsert-contact/notes');
   assert.equal(cap.upsert.tags, undefined);
   assert.ok(cap.tag.tags.includes('forge-webinar-reg'));
 });

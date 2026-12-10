@@ -22,9 +22,13 @@
 // and the pages render the label, e.g. "Tuesday, December 8, 2026 at 8:00 PM CT".
 //
 // Tags: forge-webinar-reg, webinar-<date>, src-<src>, plus sms-consent when
-// the box is checked. There is no session-date custom field. fwn-virtual /
-// fwn-raleigh are rejected so FWN stays on /fwn/. ?src= is kept as the
-// source forge-webinar:<src> and the tag src-<src> (for example src=joshua-tree).
+// the box is checked. A checked box also writes a contact note after the
+// tags, recording the consent version, page, IP, phone, and the exact text.
+// A failed note is logged and does not fail registration. An unchecked box
+// adds no sms-consent tag and no note, removes nothing, and never changes
+// DND. There is no session-date custom field. fwn-virtual / fwn-raleigh are
+// rejected so FWN stays on /fwn/. ?src= is kept as the source
+// forge-webinar:<src> and the tag src-<src> (for example src=joshua-tree).
 
 const https = require('https');
 const { json, preflight } = require('./http');
@@ -36,12 +40,16 @@ const DEFAULT_TIME = schedule.TIME_LABEL;
 
 // Existing FORGE members are not re-tagged as webinar registrants. The
 // memberstack-webhook.js upsert gives every paying member both 'member' and
-// 'paying-member'; either one counts. GHL stores tags lowercase.
+// 'paying-member'; either one counts. GHL stores tags lowercase. A member
+// who checks the SMS box still receives the sms-consent tag (added, never
+// replacing existing tags) and the proof note. A member who leaves it
+// unchecked gets no GHL write.
 const MEMBER_TAGS = ['paying-member', 'member'];
 const FWN_LEAD_SOURCES = new Set(['fwn-virtual', 'fwn-raleigh']);
+const SMS_CONSENT_PAGE = 'https://forgedbyaris.com/webinar/register';
 const SMS_CONSENT_TEXT =
-  'I agree to receive text messages from FORGE about this webinar and related offers. ' +
-  'Msg & data rates may apply. Msg frequency varies. Reply STOP to opt out, HELP for help.';
+  'I agree to receive marketing and reminder text messages from FORGE / Dessauer Group II LLC at the phone number provided, including messages sent using automated technology. Consent is not a condition of purchase. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. See our Privacy Policy and Terms.';
+const SMS_CONSENT_VERSION = 'sms-v2-2026-12';
 
 function sanitize(v) {
   if (v == null) return '';
@@ -132,9 +140,42 @@ function buildPayload(contact, locationId) {
     email: contact.email,
     phone: contact.phone,
     source: `forge-webinar:${contact.src}`,
-    // DND stays untouched unless consent was given; GHL keeps opt-out state.
-    // Tags are not sent here. POST /contacts/{id}/tags adds them after upsert.
+    // DND is never sent, whether or not the box is checked. GHL keeps the
+    // contact's existing opt-out state. Tags are not sent here.
+    // POST /contacts/{id}/tags adds them after upsert.
   };
+}
+
+function headerValue(headers, name) {
+  if (!headers || typeof headers !== 'object') return '';
+  const key = Object.keys(headers).find((k) => k.toLowerCase() === name.toLowerCase());
+  if (!key) return '';
+  const raw = headers[key];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return String(value == null ? '' : value).trim();
+}
+
+// Netlify sets x-nf-client-connection-ip. Fall back to the first
+// x-forwarded-for entry, then 'unknown'.
+function clientIp(headers) {
+  const direct = headerValue(headers, 'x-nf-client-connection-ip');
+  if (direct) return direct;
+  const forwarded = headerValue(headers, 'x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0].trim();
+    if (first) return first;
+  }
+  return 'unknown';
+}
+
+function consentNote(contact, headers, now) {
+  const at = (now instanceof Date ? now : new Date()).toISOString();
+  return 'SMS consent given | ' + at
+    + ' | page ' + SMS_CONSENT_PAGE
+    + ' | version ' + SMS_CONSENT_VERSION
+    + ' | IP ' + clientIp(headers)
+    + ' | phone ' + contact.phone
+    + ' | text: ' + SMS_CONSENT_TEXT;
 }
 
 function ghlRequest({ method, path, payload }, env, request = https.request) {
@@ -171,21 +212,52 @@ function hasMemberTag(tags) {
 
 // Looks up the existing contact by email in the FORGE location. Fails open:
 // if the lookup errors, the registrant is treated as a non-member.
-async function isExistingMember(email, env, request) {
+async function lookupContact(email, env, request) {
   const q = `locationId=${encodeURIComponent(env.GHL_LOCATION_ID || '')}&email=${encodeURIComponent(email)}`;
   const res = await ghlRequest({ method: 'GET', path: `/contacts/search/duplicate?${q}` }, env, request);
-  if (!(res.statusCode >= 200 && res.statusCode < 300)) return false;
+  if (!(res.statusCode >= 200 && res.statusCode < 300)) return { member: false, contactId: '' };
   try {
-    const parsed = JSON.parse(res.data || '{}');
-    return hasMemberTag(parsed.contact && parsed.contact.tags);
+    const contact = JSON.parse(res.data || '{}').contact;
+    if (!contact) return { member: false, contactId: '' };
+    return {
+      member: hasMemberTag(contact.tags),
+      contactId: contact.id ? String(contact.id) : '',
+    };
   } catch (e) {
-    return false;
+    return { member: false, contactId: '' };
+  }
+}
+
+async function isExistingMember(email, env, request) {
+  const found = await lookupContact(email, env, request);
+  return found.member;
+}
+
+// Proof of consent. A failed note is logged and never fails registration.
+async function postConsentNote(contactId, contact, env, request, headers, now) {
+  if (!contact.smsConsent || !contactId) return;
+  try {
+    const res = await ghlRequest(
+      {
+        method: 'POST',
+        path: '/contacts/' + encodeURIComponent(contactId) + '/notes',
+        payload: { body: consentNote(contact, headers, now) },
+      },
+      env,
+      request
+    );
+    if (!(res && res.statusCode >= 200 && res.statusCode < 300)) {
+      console.error('webinar-register SMS consent note failed', (res && (res.statusCode || res.error || res.reason)) || 'no response');
+    }
+  } catch (err) {
+    console.error('webinar-register SMS consent note failed', err && err.message);
   }
 }
 
 async function registerHandler(event, options = {}) {
   const env = options.env || process.env;
   const now = options.now instanceof Date ? options.now : new Date();
+  const headers = options.headers || (event && event.headers) || {};
   if (event.httpMethod === 'OPTIONS') return preflight();
   if (event.httpMethod === 'GET') return json(200, sessionInfo(env, now));
   if (event.httpMethod !== 'POST') return json(405, { error: 'GET or POST only' });
@@ -198,9 +270,34 @@ async function registerHandler(event, options = {}) {
   if (!v.ok) return json(400, { error: v.errors.join('; ') });
 
   const holding = `/webinar/registered?date=${v.contact.date}`;
-  if (await isExistingMember(v.contact.email, env, options.request)) {
-    // Already a FORGE member: no webinar tags, straight to the holding page.
-    return json(200, { ok: true, member: true, ghl: false, date: v.contact.date, session: sessionInfo(env, now).label, redirect: holding });
+  const session = sessionInfo(env, now).label;
+  const lookedUp = await lookupContact(v.contact.email, env, options.request);
+  if (lookedUp.member) {
+    // Already a FORGE member: no webinar tags. A checked box still adds
+    // sms-consent and the proof note. An unchecked box writes nothing.
+    let ghl = false;
+    if (v.contact.smsConsent) {
+      if (!lookedUp.contactId) {
+        console.error('webinar-register member sms consent skipped, no contact id');
+      } else {
+        const tagRes = await ghlRequest(
+          {
+            method: 'POST',
+            path: '/contacts/' + encodeURIComponent(lookedUp.contactId) + '/tags',
+            payload: { tags: ['sms-consent'] },
+          },
+          env,
+          options.request
+        );
+        ghl = !!(tagRes && tagRes.statusCode >= 200 && tagRes.statusCode < 300);
+        if (!ghl) {
+          console.error('webinar-register member sms-consent tag failed', (tagRes && (tagRes.statusCode || tagRes.error || tagRes.reason)) || 'no response');
+        } else {
+          await postConsentNote(lookedUp.contactId, v.contact, env, options.request, headers, now);
+        }
+      }
+    }
+    return json(200, { ok: true, member: true, ghl, date: v.contact.date, session, redirect: holding });
   }
 
   const outcome = await upsertThenAddTags(
@@ -212,11 +309,13 @@ async function registerHandler(event, options = {}) {
   if (!ghlOk) {
     const failed = outcome.tags || outcome.upsert || {};
     console.error('webinar-register GHL upsert failed', failed.statusCode || failed.error || failed.reason);
+  } else if (v.contact.smsConsent) {
+    await postConsentNote(outcome.contactId, v.contact, env, options.request, headers, now);
   }
 
   // Registration never opens the live session. /webinar/join is the only
   // path that 302s to WEBINAR_JOIN_URL, and only from reminder links.
-  return json(200, { ok: true, ghl: ghlOk, date: v.contact.date, session: sessionInfo(env, now).label, redirect: holding });
+  return json(200, { ok: true, ghl: ghlOk, date: v.contact.date, session, redirect: holding });
 }
 
 // ---------------------------------------------------------------------------
@@ -293,6 +392,9 @@ module.exports = {
   resolveContactId,
 
   SMS_CONSENT_TEXT,
+  SMS_CONSENT_VERSION,
+  clientIp,
+  consentNote,
   sanitize,
   normalizePhone,
   validate,
