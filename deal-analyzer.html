@@ -557,6 +557,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
         </div>
       </div>
       <div class="topbar-right">
+        <a class="topbar-btn" id="da-back-search" href="property-search.html" hidden style="text-decoration:none;">← Back to Property Search</a>
         <button class="topbar-btn" onclick="openDrawer()">📁 Saved Deals</button>
         <button class="topbar-btn primary" onclick="exportPDF()">⬇ Export PDF</button>
       </div>
@@ -3384,18 +3385,27 @@ window.onload = () => {
   const intro = `I'm ARIS. Fill in your deal numbers on the left and hit **Analyze Deal** — I'll give you a full verdict, flag the risks, and tell you exactly what to do next.\n\nYou can also ask me anything about this deal once the analysis runs.`;
   appendMsg('aris', intro);
 
-  // ── READ TRANSFER FROM ARIS COACH ──
+  // ── READ TRANSFER FROM ARIS COACH, COMPS, OR PROPERTY COMMAND ──
   const raw = localStorage.getItem('forge-transfer');
+  let fromPropertySearch = false;
   if (raw) {
     try {
       const transfer = JSON.parse(raw);
-      // Only use if fresh (within 5 minutes)
+      // Only use numbers if fresh (within 5 minutes)
       if (transfer && Date.now() - transfer.timestamp < 5 * 60 * 1000) {
         preFillFromTransfer(transfer);
       }
+      const source = transfer && transfer.source;
+      fromPropertySearch = source === 'comps' || source === 'property-search' || source === 'property-command';
     } catch(e) {}
     localStorage.removeItem('forge-transfer');
   }
+  try {
+    if (raw && !fromPropertySearch) sessionStorage.removeItem('forge-analyzer-back-to-search');
+    if (fromPropertySearch) sessionStorage.setItem('forge-analyzer-back-to-search', '1');
+    const back = document.getElementById('da-back-search');
+    if (back && sessionStorage.getItem('forge-analyzer-back-to-search') === '1') back.hidden = false;
+  } catch (e) {}
 };
 
 function preFillFromTransfer(transfer) {

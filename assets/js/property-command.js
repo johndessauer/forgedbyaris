@@ -232,6 +232,9 @@
       source: 'property-search',
       timestamp: Date.now(),
     }));
+    try {
+      if (typeof root.__forgeSavePropertySearch === 'function') root.__forgeSavePropertySearch();
+    } catch (err) {}
     location.href = 'deal-analyzer.html';
   }
 
