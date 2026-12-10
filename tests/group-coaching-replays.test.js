@@ -125,8 +125,9 @@ test('education inline script still parses', () => {
 test('session dates, studio durations, and video ids stay on the published uploads', () => {
   const { api } = loadCoaching('');
   const replays = api.GROUP_COACHING_REPLAYS;
-  assert.deepEqual(json(replays.map((s) => s.session)), [8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(json(replays.map((s) => s.session)), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
   assert.deepEqual(json(replays.map((s) => s.youtubeId)), [
+    'jLqna4xsFwI',
     'uK7ceAESd4c',
     'iFnOAI2p96g',
     '-z8SHWsxr-w',
@@ -411,6 +412,58 @@ test('session dates, studio durations, and video ids stay on the published uploa
     }
   }
 
+  const s9 = session(api, 9);
+  assert.equal(s9.date, '2026-12-09');
+  assert.equal(api.coachingDate(s9.date), 'Dec 9, 2026');
+  assert.equal(s9.duration, '1:00:55');
+  assert.equal(s9.title, 'Year-End Tax Planning for Real Estate Investors: Write-Offs, Entities & ARIS | FORGE Group Coaching');
+  assert.deepEqual(json(s9.clips), []);
+  assert.equal(s9.description, 'FORGE Group Coaching Session 9 (Dec 9, 2026): year-end tax planning for real estate investors. John explains what to get in front of your CPA before December 31, including capital improvements vs. operating expenses, depreciation on the 27.5-year schedule, expenses you can prepay, carrying losses forward, and concessions as a marketing expense. He also covers how LLCs, S corps, C corps, and trusts are taxed, and why real estate in a self-directed IRA, 401k, or SPE is different. Then he has ARIS build a year-end document checklist and a list of CPA questions live, including a checklist for an LLC with no property yet and documenting personal spending on education and tools as capital contributions before December 31. Homework: ask ARIS for your own year-end tax document list and CPA questions, and take both to your accountant. This is education, not tax advice. Talk to your own CPA.');
+  assert.deepEqual(json(s9.chapters), [
+    ['0:00', 'Welcome & Tonight\'s Topic: Year-End Tax Planning'],
+    ['4:50', 'Accountant vs. CPA vs. Bookkeeper'],
+    ['6:09', 'Why December 31st Matters'],
+    ['8:41', 'Capital Improvements vs. Operating Expenses'],
+    ['11:28', 'Earn, Tax, Spend: Why an Entity Flips the Script'],
+    ['15:30', 'Self-Directed IRA & SPE: Tax-Advantaged Gains'],
+    ['17:48', 'Depreciation & the 27.5-Year Schedule'],
+    ['20:45', 'Repairs vs. Improvements: Why NOI Matters'],
+    ['22:13', 'Expenses to Prepay Before December 31'],
+    ['24:26', 'Had a Bad Year? Carry Losses Forward'],
+    ['26:02', 'Closing Docs, Collections & Concessions as Marketing'],
+    ['33:50', 'Record Keeping: Everything in One Place'],
+    ['39:36', 'How Each Entity Is Taxed: LLC, S Corp, C Corp'],
+    ['43:20', 'Structuring Trusts, Holding Companies & LLCs'],
+    ['46:46', 'ARIS Live: Your Year-End Document Checklist'],
+    ['52:13', 'ARIS Questions to Bring to Your CPA'],
+    ['55:25', 'An LLC With No Property Yet: Your Checklist'],
+    ['57:51', 'Capital Contributions: Document Before Dec 31'],
+    ['59:15', 'Q&A: Can Contributions Offset W-2 Income?'],
+  ]);
+  const s9Secs = s9.chapters.map(([time]) => time.split(':').reduce((acc, part) => acc * 60 + Number(part), 0));
+  assert.equal(s9Secs[0], 0);
+  for (let i = 1; i < s9Secs.length; i += 1) assert.ok(s9Secs[i] - s9Secs[i - 1] >= 10);
+  assert.ok(s9Secs[s9Secs.length - 1] < 3656);
+  {
+    const liveBlock9 = html.slice(html.indexOf('const LIVE_COACHING_VIDEOS'), html.indexOf('let liveCoachingRendered'));
+    const session9Clips = [
+      ['x-mHKibu3XQ', 'Your CPA Files the Paperwork: How to Legally Pay Less in Taxes'],
+      ['Dgbh_nsyG50', 'Real Estate Depreciation Explained: How a $1M Property Lowers Your Taxable Income'],
+      ['OEvW2wpXsVc', 'Prepay Expenses Before December 31: A Year-End Tax Move for Real Estate Investors'],
+      ['8Bir2iz2hSw', 'Let ARIS Build Your Year-End Tax Document List for Your CPA'],
+      ['iJjpM0Qea3M', 'Capital Contributions to Your LLC: Document Them Before December 31'],
+      ['nUhVcaaFBrU', 'Concessions Are a Marketing Expense: Track Every Giveaway in Your Real Estate Business'],
+    ];
+    let at9 = liveBlock9.indexOf('NEDOkOAkeBU');
+    assert.ok(at9 > 0);
+    for (const [id, title] of session9Clips) {
+      const at = liveBlock9.indexOf(id);
+      assert.ok(at > at9, id);
+      assert.ok(liveBlock9.includes(title), title);
+      at9 = at;
+    }
+  }
+
   const liveStart = html.indexOf('const LIVE_COACHING_VIDEOS');
   const liveEnd = html.indexOf('let liveCoachingRendered');
   const liveBlock = html.slice(liveStart, liveEnd);
@@ -529,10 +582,10 @@ test('member gate still hides replays, and a verified player renders one summary
   assert.match(card, /src="\/assets\/group-coaching-session-5\.jpg"/);
   assert.match(card, /src="\/assets\/group-coaching-session-8\.jpg"/);
   assert.equal((card.match(/i\.ytimg\.com\/vi\/t-PRLfCXFTc\/hqdefault\.jpg/g) || []).length, 0);
-  for (const id of ['iFnOAI2p96g', '-z8SHWsxr-w', 'F5NGUHBeAQw', 'Dp8cqmMoHg4', 'hUWw3BUte5Y', 'SxgQqVXivNI']) {
+  for (const id of ['jLqna4xsFwI', 'iFnOAI2p96g', '-z8SHWsxr-w', 'F5NGUHBeAQw', 'Dp8cqmMoHg4', 'hUWw3BUte5Y', 'SxgQqVXivNI']) {
     assert.match(card, new RegExp(`i\\.ytimg\\.com/vi/${id}/hqdefault\\.jpg`));
   }
-  assert.equal(topicBlockCount(card), 8);
+  assert.equal(topicBlockCount(card), 9);
   assert.equal((card.match(/coaching-topics-placeholder/g) || []).length, 0);
   assert.equal(card.includes('Group Coaching Call Brief'), false);
   assert.equal(card.includes('re-recorded this short lesson'), false);
