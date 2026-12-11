@@ -91,6 +91,8 @@ test('loan fields are added to the existing export and Transactions is not', asy
   assert.equal(mapped.details.loans.rate, 6.5);
   assert.equal(mapped.details.loans.type, 'Conventional');
   assert.equal(mapped.details.loans.termYears, 30);
+  assert.equal(mapped.details.loans.estimatedMaturity, null);
+  assert.equal(mapped.details.loans.secondEstimatedMaturity, null);
   assert.equal(mapped.details.loans.cltv, 0.62);
   assert.equal(mapped.details.loans.openLiens, false);
   assert.equal(mapped.details.loans.freeAndClear, true);
@@ -250,6 +252,8 @@ test('the command center shows loan facts, empty states, and the public-record n
   assert.match(html, /Conventional/);
   assert.match(html, /30 years/);
   assert.match(html, /Free and clear/);
+  assert.equal(html.includes('Estimated maturity'), false);
+  assert.equal(html.includes(ui.MATURITY_NOTE), false);
   assert.match(html, /No open liens/);
   assert.match(html, /View county records/);
   assert.match(html, /href="https:\/\/county\.example\/records\?apn=1"/);
@@ -287,6 +291,264 @@ test('the command center shows loan facts, empty states, and the public-record n
   assert.ok(loanScript > 0 && loanScript < commandScript);
   const toml = fs.readFileSync(path.join(__dirname, '../netlify.toml'), 'utf8');
   assert.match(toml, /\/api\/loan-records/);
+});
+
+test('loan term labels parse to a year count and unknown labels do not', () => {
+  const samples = [
+    ['30 years', 30],
+    ['15 years', 15],
+    ['15 yrs', 15],
+    ['15 yr', 15],
+    ['1 year', 1],
+    ['30', 30],
+    [30, 30],
+    ['  20 years  ', 20],
+    ['30years', 30],
+    ['Other', null],
+    ['Unknown', null],
+    ['other', null],
+    ['UNKNOWN', null],
+    ['', null],
+    [null, null],
+    [undefined, null],
+    [0, null],
+    ['0', null],
+    [-5, null],
+    ['-5', null],
+    ['0 years', null],
+    ['30.5', null],
+    [30.5, null],
+    ['   ', null],
+  ];
+  for (const parse of [loanRecords.termYearsOrNull, ui.termYearsOrNull]) {
+    for (const [input, expected] of samples) {
+      assert.equal(parse(input), expected, JSON.stringify(input));
+    }
+  }
+  assert.equal(loanRecords.maturityLabel('20040315', '30 years'), 'Mar 2034');
+  assert.equal(loanRecords.maturityLabel('2019-06-01', '15 yrs'), 'Jun 2034');
+  assert.equal(loanRecords.maturityLabel('6/1/2019', 15), 'Jun 2034');
+  assert.equal(loanRecords.maturityLabel('20200229', 1), 'Feb 2021');
+  assert.equal(loanRecords.maturityLabel('20200231', 30), null);
+  assert.equal(loanRecords.maturityLabel('20040315', 'Other'), null);
+  assert.equal(loanRecords.maturityLabel('20040315', 'Unknown'), null);
+  assert.equal(loanRecords.maturityLabel('20040315', null), null);
+  assert.equal(loanRecords.maturityLabel('', 30), null);
+  assert.equal(ui.maturityLabel('20040315', '30 years'), 'Mar 2034');
+  assert.equal(ui.maturityLabel('20190601', '15 years'), 'Jun 2034');
+});
+
+test('estimated maturity uses the existing export and skips closed or incomplete loans', () => {
+  for (const name of ['SecondDate', 'SecondTermInYears', 'SecondAmount', 'SecondLenderOriginal', 'SecondRate']) {
+    assert.ok(loanRecords.LOAN_EXPORT_FIELDS.includes(name), name);
+  }
+  assert.equal(loanRecords.LOAN_EXPORT_FIELDS.includes('Transactions'), false);
+
+  const open = loanRecords.loansFromRadar({
+    NumberLoans: 2,
+    isFreeAndClear: 0,
+    FirstDate: '20040315',
+    FirstTermInYears: '30 years',
+    FirstLenderOriginal: 'First National',
+    FirstAmount: 200000,
+    SecondDate: '20190601',
+    SecondTermInYears: '15 yrs',
+    SecondAmount: '$45,000',
+    SecondLenderOriginal: 'Heloc Credit Union',
+    SecondRate: '8.25%',
+  });
+  assert.equal(open.termYears, 30);
+  assert.equal(open.estimatedMaturity, 'Mar 2034');
+  assert.equal(open.secondTermYears, 15);
+  assert.equal(open.secondAmount, 45000);
+  assert.equal(open.secondLender, 'Heloc Credit Union');
+  assert.equal(open.secondRate, 8.25);
+  assert.equal(open.secondDate, '20190601');
+  assert.equal(open.secondEstimatedMaturity, 'Jun 2034');
+
+  const numeric = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    isFreeAndClear: false,
+    FirstDate: '2004-03-15',
+    FirstTermInYears: 30,
+  });
+  assert.equal(numeric.termYears, 30);
+  assert.equal(numeric.estimatedMaturity, 'Mar 2034');
+  assert.equal(numeric.secondEstimatedMaturity, null);
+
+  const missingTerm = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    FirstDate: '20040315',
+    FirstTermInYears: 'Other',
+    SecondDate: '20190601',
+    SecondTermInYears: 'Unknown',
+    SecondLenderOriginal: 'Second Bank',
+  });
+  assert.equal(missingTerm.termYears, null);
+  assert.equal(missingTerm.estimatedMaturity, null);
+  assert.equal(missingTerm.secondTermYears, null);
+  assert.equal(missingTerm.secondEstimatedMaturity, null);
+
+  const missingDate = loanRecords.loansFromRadar({
+    NumberLoans: 2,
+    FirstTermInYears: '30 years',
+    SecondTermInYears: 15,
+    SecondAmount: 10000,
+  });
+  assert.equal(missingDate.estimatedMaturity, null);
+  assert.equal(missingDate.secondEstimatedMaturity, null);
+
+  const noLoans = loanRecords.loansFromRadar({
+    NumberLoans: 0,
+    isFreeAndClear: 0,
+    FirstDate: '20040315',
+    FirstTermInYears: '30 years',
+    SecondDate: '20190601',
+    SecondTermInYears: '15 years',
+  });
+  assert.equal(noLoans.estimatedMaturity, null);
+  assert.equal(noLoans.secondEstimatedMaturity, null);
+
+  const clear = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    isFreeAndClear: 1,
+    FirstDate: '20040315',
+    FirstTermInYears: 30,
+    SecondDate: '20190601',
+    SecondTermInYears: 15,
+  });
+  assert.equal(clear.estimatedMaturity, null);
+  assert.equal(clear.secondEstimatedMaturity, null);
+
+  const onlyFirst = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    FirstDate: '20040315',
+    FirstTermInYears: '30 years',
+    SecondDate: '20190601',
+    SecondTermInYears: '15 years',
+    SecondLenderOriginal: 'Should stay off the first-loan panel',
+  });
+  assert.equal(onlyFirst.estimatedMaturity, 'Mar 2034');
+  assert.equal(onlyFirst.secondEstimatedMaturity, null);
+
+  const stored = loanRecords.loansFromStored({
+    numberLoans: 2,
+    date: '20040315',
+    termYears: '30 years',
+    estimatedMaturity: 'Jan 1999',
+    secondDate: '20190601',
+    secondTermYears: '15 years',
+    secondAmount: 45000,
+    secondLender: 'Heloc Credit Union',
+    secondRate: 8.25,
+    secondEstimatedMaturity: 'Jan 1999',
+    Transactions: [{ DocumentID: 'nope' }],
+  });
+  assert.equal(stored.termYears, 30);
+  assert.equal(stored.estimatedMaturity, 'Mar 2034');
+  assert.equal(stored.secondEstimatedMaturity, 'Jun 2034');
+  assert.equal(stored.Transactions, undefined);
+
+  const older = loanRecords.loansFromStored({
+    numberLoans: 1,
+    lender: 'First National',
+    date: '20040315',
+  });
+  assert.equal(older.estimatedMaturity, null);
+  assert.equal(older.secondDate, null);
+  assert.equal(older.secondEstimatedMaturity, null);
+});
+
+test('the loan panel shows estimated maturity for open first and second loans', () => {
+  const html = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 2,
+        lender: 'First National',
+        originalAmount: 200000,
+        date: '20040315',
+        rate: 6.5,
+        type: 'Conventional',
+        termYears: '30 years',
+        totalLoanBalance: 186000,
+        cltv: 0.62,
+        openLiens: true,
+        freeAndClear: false,
+        secondLender: 'Heloc Credit Union',
+        secondAmount: 45000,
+        secondDate: '20190601',
+        secondRate: 8.25,
+        secondTermYears: '15 yrs',
+      },
+    },
+  });
+  assert.match(html, /Estimated maturity/);
+  assert.match(html, /Mar 2034/);
+  assert.match(html, /Jun 2034/);
+  assert.match(html, /Second loan/);
+  assert.match(html, /Heloc Credit Union/);
+  assert.match(html, /\$45,000\.00/);
+  assert.match(html, /8\.25%/);
+  assert.match(html, /15 years/);
+  assert.equal(html.includes(ui.MATURITY_NOTE), true);
+  assert.match(html, /title="Estimated from the origination date plus the loan term\. Commercial loans with balloons may mature earlier\."/);
+  assert.equal(html.toLowerCase().includes('propertyradar'), false);
+
+  const older = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 1,
+        lender: 'First National',
+        date: '20040315',
+        termYears: 30,
+        freeAndClear: false,
+      },
+    },
+  });
+  assert.match(older, /Estimated maturity/);
+  assert.match(older, /Mar 2034/);
+  assert.equal(older.includes('Second loan'), false);
+
+  const noTerm = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 1,
+        lender: 'First National',
+        date: '20040315',
+        termYears: 'Unknown',
+        freeAndClear: false,
+      },
+    },
+  });
+  assert.equal(noTerm.includes('Estimated maturity'), false);
+  assert.match(noTerm, /First National/);
+  assert.equal(noTerm.includes(ui.MATURITY_NOTE), false);
+
+  const closed = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 0,
+        freeAndClear: true,
+        date: '20040315',
+        termYears: 30,
+        secondDate: '20190601',
+        secondTermYears: 15,
+        secondLender: 'Second Bank',
+      },
+    },
+  });
+  assert.equal(closed.includes('Estimated maturity'), false);
+  assert.match(closed, /None/);
+  assert.match(closed, /Second loan/);
+  assert.match(closed, /Second Bank/);
 });
 
 function post(body) {

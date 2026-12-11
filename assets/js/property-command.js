@@ -29,6 +29,7 @@
       '.pcc-panel{width:min(480px,100%);height:100%;background:#0f2035;color:#fff;border-left:1px solid rgba(200,155,60,0.3);overflow:auto;padding:18px 16px 28px;font-family:Inter,sans-serif;}',
       '.pcc-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}',
       '.pcc-kicker{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#C89B3C;font-weight:700;}',
+      '.pcc-subkicker{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#9CA3AF;font-weight:700;margin:12px 0 8px;}',
       '.pcc-title{font-family:"Bebas Neue",sans-serif;font-size:28px;letter-spacing:0.5px;line-height:1;margin:4px 0;}',
       '.pcc-sub{color:#9CA3AF;font-size:13px;margin:0 0 12px;}',
       '.pcc-close{background:transparent;border:1px solid rgba(255,255,255,0.16);color:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;}',

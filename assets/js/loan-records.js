@@ -5,7 +5,91 @@
   'use strict';
 
   var DISCLAIMER = 'Recorded mortgage/deed and lien data with estimated balances. Promissory notes are not public records.';
+  var MATURITY_NOTE = 'Estimated from the origination date plus the loan term. Commercial loans with balloons may mature earlier.';
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var modalHost = null;
+
+  // Year count from 30, "30", "30 years", or "15 yrs". "Other", "Unknown",
+  // zero, and negatives are not a term.
+  function termYearsOrNull(value) {
+    if (value == null || value === '') return null;
+    if (typeof value === 'boolean') return null;
+    if (typeof value === 'number') {
+      if (!isFinite(value) || value <= 0 || Math.floor(value) !== value) return null;
+      return value;
+    }
+    var text = String(value).trim().replace(/\s+/g, ' ');
+    if (!text) return null;
+    if (/^(other|unknown)$/i.test(text)) return null;
+    var match = text.match(/^(\d+)(?:\.0+)?(?:[\s-]*(?:years?|yrs?\.?))?$/i);
+    if (!match) return null;
+    var n = Number(match[1]);
+    if (!isFinite(n) || n <= 0 || Math.floor(n) !== n) return null;
+    return n;
+  }
+
+  function parseLoanDate(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!text) return null;
+    var year;
+    var month;
+    var day;
+    var ymd = text.match(/^(\d{4})-(\d{2})-(\d{2})/) || text.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (ymd) {
+      year = Number(ymd[1]);
+      month = Number(ymd[2]);
+      day = Number(ymd[3]);
+    } else {
+      var us = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (!us) return null;
+      month = Number(us[1]);
+      day = Number(us[2]);
+      year = Number(us[3]);
+    }
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    var utc = new Date(Date.UTC(year, month - 1, day));
+    if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) return null;
+    return { year: year, month: month };
+  }
+
+  function maturityLabel(dateValue, termValue) {
+    var years = termYearsOrNull(termValue);
+    var date = parseLoanDate(dateValue);
+    if (years == null || !date) return '';
+    return MONTHS[date.month - 1] + ' ' + (date.year + years);
+  }
+
+  function estimatesClosed(loans) {
+    if (!loans) return true;
+    if (loans.freeAndClear === true) return true;
+    if (loans.numberLoans === 0 || loans.numberLoans === '0') return true;
+    return false;
+  }
+
+  function secondPresent(loans) {
+    var keys = ['secondLender', 'secondAmount', 'secondDate', 'secondRate', 'secondTermYears'];
+    for (var i = 0; i < keys.length; i++) {
+      if (loans[keys[i]] != null && loans[keys[i]] !== '') return true;
+    }
+    return false;
+  }
+
+  function firstMaturity(loans) {
+    if (estimatesClosed(loans)) return '';
+    return maturityLabel(loans.date, loans.termYears);
+  }
+
+  function secondMaturity(loans) {
+    if (estimatesClosed(loans) || !secondPresent(loans)) return '';
+    if (loans.numberLoans === 1 || loans.numberLoans === '1') return '';
+    return maturityLabel(loans.secondDate, loans.secondTermYears);
+  }
+
+  function formatTerm(value) {
+    var years = termYearsOrNull(value);
+    if (years == null) return '';
+    return years === 1 ? '1 year' : (years + ' years');
+  }
 
   function esc(value) {
     return String(value == null ? '' : value)
@@ -72,7 +156,7 @@
 
   function hasLoanFacts(loans) {
     if (!loans || typeof loans !== 'object') return false;
-    var keys = ['numberLoans', 'totalLoanBalance', 'lender', 'originalAmount', 'date', 'rate', 'type', 'termYears', 'cltv', 'openLiens', 'freeAndClear', 'recorderUrl'];
+    var keys = ['numberLoans', 'totalLoanBalance', 'lender', 'originalAmount', 'date', 'rate', 'type', 'termYears', 'cltv', 'openLiens', 'freeAndClear', 'recorderUrl', 'secondLender', 'secondAmount', 'secondDate', 'secondRate', 'secondTermYears'];
     for (var i = 0; i < keys.length; i++) {
       if (loans[keys[i]] != null && loans[keys[i]] !== '') return true;
     }
@@ -86,8 +170,9 @@
     return text;
   }
 
-  function fact(label, value) {
-    return '<div class="pcc-fact">' + esc(label) + '<strong>' + esc(value || '—') + '</strong></div>';
+  function fact(label, value, hint) {
+    var title = hint ? ' title="' + esc(hint) + '"' : '';
+    return '<div class="pcc-fact"' + title + '>' + esc(label) + '<strong>' + esc(value || '—') + '</strong></div>';
   }
 
   function show(value, formatter) {
@@ -111,20 +196,39 @@
       if (loans.openLiens === true) badges += '<span class="pcc-tag">Open liens</span>';
       else if (loans.openLiens === false) badges += '<span class="pcc-tag">No open liens</span>';
       var openLoans = loans.numberLoans == null ? '' : (Number(loans.numberLoans) === 0 ? 'None' : String(loans.numberLoans));
-      var term = loans.termYears == null ? '' : (String(loans.termYears) + ' years');
+      var term = formatTerm(loans.termYears);
+      var maturity = firstMaturity(loans);
+      var secondMat = secondMaturity(loans);
       var link = safeUrl(loans.recorderUrl);
+      var facts = [
+        fact('Open loans', openLoans),
+        fact('Lender', show(loans.lender)),
+        fact('Original amount', show(loans.originalAmount, formatDollars)),
+        fact('Date', show(loans.date, formatDate)),
+        fact('Rate', show(loans.rate, formatPercent)),
+        fact('Type', show(loans.type)),
+        fact('Term', term),
+      ];
+      if (maturity) facts.push(fact('Estimated maturity', maturity, MATURITY_NOTE));
+      facts.push(fact('Est. combined balance', show(loans.totalLoanBalance, formatDollars)));
+      facts.push(fact('Est. CLTV', show(loans.cltv, formatPercent)));
+      var secondHtml = '';
+      if (secondPresent(loans) && loans.numberLoans !== 1 && loans.numberLoans !== '1') {
+        var secondFacts = [
+          fact('Lender', show(loans.secondLender)),
+          fact('Original amount', show(loans.secondAmount, formatDollars)),
+          fact('Date', show(loans.secondDate, formatDate)),
+          fact('Rate', show(loans.secondRate, formatPercent)),
+          fact('Term', formatTerm(loans.secondTermYears)),
+        ];
+        if (secondMat) secondFacts.push(fact('Estimated maturity', secondMat, MATURITY_NOTE));
+        secondHtml = '<div class="pcc-subkicker">Second loan</div><div class="pcc-grid">' + secondFacts.join('') + '</div>';
+      }
+      var estimateNote = (maturity || secondMat) ? '<p class="st-compliance">' + esc(MATURITY_NOTE) + '</p>' : '';
       body = (badges ? '<div class="pcc-tags">' + badges + '</div>' : '') +
-        '<div class="pcc-grid">' +
-        fact('Open loans', openLoans) +
-        fact('Lender', show(loans.lender)) +
-        fact('Original amount', show(loans.originalAmount, formatDollars)) +
-        fact('Date', show(loans.date, formatDate)) +
-        fact('Rate', show(loans.rate, formatPercent)) +
-        fact('Type', show(loans.type)) +
-        fact('Term', term) +
-        fact('Est. combined balance', show(loans.totalLoanBalance, formatDollars)) +
-        fact('Est. CLTV', show(loans.cltv, formatPercent)) +
-        '</div>' +
+        '<div class="pcc-grid">' + facts.join('') + '</div>' +
+        secondHtml +
+        estimateNote +
         (link ? '<p class="pcc-note"><a class="pcc-records" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">View county records</a></p>' : '');
     }
     return '<section class="pcc-section" data-loan-section="1">' +
@@ -383,6 +487,9 @@
     formatDate: formatDate,
     money: money,
     safeUrl: safeUrl,
+    termYearsOrNull: termYearsOrNull,
+    maturityLabel: maturityLabel,
+    MATURITY_NOTE: MATURITY_NOTE,
   };
   root.ForgeLoanRecords = apiExport;
   if (typeof module === 'object' && module.exports) module.exports = apiExport;
