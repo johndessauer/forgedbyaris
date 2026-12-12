@@ -137,9 +137,21 @@ test('FDIC balances are converted from thousands and banks have no phone', () =>
   assert.equal(bank.metrics.multifamily, 50000000);
   assert.equal(bank.metrics.cre, 80000000);
   assert.equal(bank.metrics.construction, 10000000);
+  assert.equal(bank.metrics.res14, 0);
+  assert.equal(bank.metrics.res14First, 0);
+  assert.equal(bank.metrics.cons14, 0);
   assert.equal(bank.phone, null);
   assert.equal(bank.website, 'https://www.firstin.example');
   assert.equal(bank.hq.city, 'Indianapolis');
+  const scaled = core.normalizeFdic({
+    institutions: [{ CERT: 628, NAME: 'SAMPLE BANK', WEBADDR: 'sample.example', ADDRESS: '1 MAIN', CITY: 'INDIANAPOLIS', STALP: 'IN', ZIP: '46204', ACTIVE: 1 }],
+    financials: [{ CERT: 628, REPDTE: '20260930', ASSET: 1000, LNRECONS: 19206, LNRENRES: 0, LNREMULT: 0, LNRERES: 322996, LNRERSFM: 304857, LNRECNFM: 2363 }],
+    locations: [{ CERT: 628, ADDRESS: '1 MAIN', CITY: 'INDIANAPOLIS', STALP: 'IN', ZIP: '46204', MAINOFF: 1 }],
+  })[0];
+  assert.equal(scaled.metrics.res14, 322996000);
+  assert.equal(scaled.metrics.res14First, 304857000);
+  assert.equal(scaled.metrics.cons14, 2363000);
+  assert.equal(build.FDIC_FINANCIAL_FIELDS, 'CERT,REPDTE,ASSET,LNRECONS,LNRENRES,LNREMULT,LNRERES,LNRERSFM,LNRECNFM');
   assert.equal(version.lenders.some((lender) => lender.name === 'Closed Bank'), false);
   assert.equal(core.formatMoney(50000000), '$50 million');
   assert.equal(core.formatMoney(12500000), '$12.5 million');
@@ -570,8 +582,15 @@ test('the member page, gate, schedule, and navigation match the directory', () =
   assert.match(read('assets/js/lender-directory.js'), /forge-quick-chat/);
   assert.match(read('assets/js/lender-directory.js'), /aris-coach\.html/);
   const items = JSON.parse(read('assets/whats-new.json'));
-  assert.equal(items[0].id, 'lender-directory');
+  const directoryItem = items.find((item) => item.id === 'lender-directory');
+  assert.ok(directoryItem);
+  assert.equal(directoryItem.link, 'lender-directory.html');
+  assert.equal(items[0].id, 'lender-directory-private-lenders');
   assert.equal(items[0].link, 'lender-directory.html');
+  assert.match(page, /value="private"/);
+  assert.match(read('assets/js/lender-directory.js'), /fix_and_flip/);
+  assert.match(read('assets/js/lender-directory.js'), /dscr_rental/);
+  assert.match(read('assets/js/lender-directory.js'), /construction_1_4/);
 });
 
 test('Ask ARIS from a card uses the dashboard handoff', () => {
@@ -580,6 +599,343 @@ test('Ask ARIS from a card uses the dashboard handoff', () => {
   client.askAris('Prepare the intro.', storage, location);
   assert.equal(storage.value, 'forge-quick-chat=Prepare the intro.');
   assert.equal(location.href, 'aris-coach.html');
+});
+
+const ALLOWED_PROGRAMS = ['fix_and_flip', 'dscr_rental', 'rental_portfolio', 'ground_up_construction', 'bridge', 'multifamily_5plus'];
+
+function privateDirectory() {
+  const file = JSON.parse(read('data/private-lenders.json'));
+  return core.assembleVersion({
+    lenders: version.lenders.concat(core.normalizePrivateLenders(file.lenders)),
+    quarterEnding: '2026-09-30',
+    builtAt: '2026-12-12T00:00:00Z',
+    periods: version.meta.periods,
+  });
+}
+
+function namesIn(result, group) {
+  return result.cards.filter((card) => card.group === group).map((card) => card.name);
+}
+
+test('private lender file keeps verified facts and an empty partner slot', () => {
+  const file = JSON.parse(read('data/private-lenders.json'));
+  const partners = JSON.parse(read('data/lender-partners.json'));
+  assert.deepEqual(partners.partners, []);
+  assert.equal(Array.isArray(file.lenders), true);
+  assert.equal(file.lenders.length, 11);
+  const ids = new Set();
+  for (const lender of file.lenders) {
+    assert.equal(ids.has(lender.id), false, lender.id);
+    ids.add(lender.id);
+    assert.equal(lender.id.startsWith('private:'), true, lender.id);
+    assert.equal(lender.website.startsWith('https://'), true, lender.id);
+    assert.match(lender.verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(Array.isArray(lender.sourceUrls) && lender.sourceUrls.length > 0, true, lender.id);
+    assert.equal(lender.featured, false, lender.id);
+    assert.equal(lender.partnerBadge, null, lender.id);
+    assert.equal(lender.referralUrl, null, lender.id);
+    assert.notDeepEqual(lender.states, []);
+    for (const program of lender.programs) assert.equal(ALLOWED_PROGRAMS.includes(program), true, program);
+    const lists = [lender.states];
+    if (lender.statesByProgram) {
+      for (const key of Object.keys(lender.statesByProgram)) lists.push(lender.statesByProgram[key]);
+    }
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      assert.equal(list.length > 0, true, lender.id);
+      for (const st of list) assert.equal(core.STATES.includes(st), true, lender.id + ' ' + st);
+    }
+    for (const map of [lender.statesConditional, lender.statesUnconfirmed]) {
+      if (!map) continue;
+      for (const st of Object.keys(map)) assert.equal(core.STATES.includes(st), true, st);
+    }
+  }
+  assert.deepEqual(core.COUNT_KEYS, ['fdic', 'ncua', 'sba7a', 'sba504', 'hud', 'fannie', 'freddie']);
+});
+
+test('private lender normalization keeps nulls and rejects a featured record without disclosure', () => {
+  const dropped = core.normalizePrivateLenders([
+    { name: '', website: 'https://missing-name.example', verifiedAt: '2026-12-11' },
+    { name: 'No Site', website: '', verifiedAt: '2026-12-11' },
+    { name: 'No Date', website: 'https://no-date.example', verifiedAt: '' },
+    {
+      name: 'Kept Nulls',
+      website: 'https://kept.example',
+      verifiedAt: '2026-12-11',
+      phone: null,
+      hqCity: null,
+      hqState: null,
+      programs: ['fix_and_flip'],
+      states: ['IN'],
+      sourceUrls: ['https://kept.example'],
+      featured: false,
+      partnerBadge: null,
+      referralUrl: null,
+    },
+  ]);
+  assert.equal(dropped.length, 1);
+  assert.equal(dropped[0].id, 'private:kept-nulls');
+  assert.equal(dropped[0].phone, null);
+  assert.equal(dropped[0].hq.city, '');
+  assert.equal(dropped[0].hq.state, '');
+  assert.equal(dropped[0].hq.address, '');
+  assert.equal(dropped[0].privateLender, true);
+  assert.equal(dropped[0].private.featured, false);
+  assert.equal(dropped[0].private.partnerBadge, null);
+  assert.equal(dropped[0].private.referralUrl, null);
+
+  const featured = core.normalizePrivateLenders([{
+    name: 'Featured Co',
+    website: 'https://featured.example',
+    verifiedAt: '2026-12-11',
+    featured: true,
+    programs: ['fix_and_flip'],
+    states: ['IN'],
+    sourceUrls: ['https://featured.example'],
+    programTerms: [{ program: 'fix_and_flip', label: 'Fix', minLoan: 100000, maxLoan: 200000, ltvNote: 'Up to 80% LTC' }],
+  }]);
+  const bad = core.assembleVersion({
+    lenders: featured,
+    quarterEnding: '2026-09-30',
+    builtAt: '2026-12-12T00:00:00Z',
+  });
+  const rejected = core.validateVersion(bad, null);
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.errors.join('\n'), /featured/);
+
+  const disclosed = core.normalizePrivateLenders([{
+    name: 'Disclosed Co',
+    website: 'https://disclosed.example',
+    verifiedAt: '2026-12-11',
+    featured: true,
+    partnerDisclosure: 'FORGE may receive a referral fee if you close.',
+    partnerBadge: 'Sample Partner',
+    referralUrl: 'https://disclosed.example/apply',
+    programs: ['fix_and_flip'],
+    states: ['IN'],
+    sourceUrls: ['https://disclosed.example'],
+    programTerms: [{ program: 'fix_and_flip', label: 'Fix', minLoan: 100000, maxLoan: 200000, ltvNote: 'Up to 80% LTC' }],
+  }]);
+  const okVersion = core.assembleVersion({
+    lenders: disclosed,
+    quarterEnding: '2026-09-30',
+    builtAt: '2026-12-12T00:00:00Z',
+  });
+  assert.equal(core.validateVersion(okVersion, null).ok, true);
+  const card = core.searchLenders(okVersion, { state: 'IN', asset: 'fix_and_flip' }).cards[0];
+  assert.equal(card.group, 'featured');
+  assert.equal(card.featured, true);
+  assert.equal(card.partnerBadge, 'Sample Partner');
+  assert.equal(card.referralUrl, 'https://disclosed.example/apply');
+  assert.equal(card.phoneNote, undefined);
+  assert.equal(card.hqNote, undefined);
+});
+
+test('fix-and-flip and DSCR search follows each lender state list', () => {
+  const directory = privateDirectory();
+  const indiana = core.searchLenders(directory, { state: 'IN', asset: 'fix_and_flip', limit: 100 });
+  assert.deepEqual(namesIn(indiana, 'private'), [
+    'Anchor Loans',
+    'CoreVest Finance',
+    'Dominion Financial',
+    'Easy Street Capital',
+    'Kiavi',
+    'LendingOne',
+    'Lima One Capital',
+    'RCN Capital',
+  ]);
+  assert.deepEqual(namesIn(indiana, 'private_confirm'), ['Groundfloor Lending', 'New Silver']);
+  assert.equal(indiana.cards.some((card) => card.name === 'Visio Lending'), false);
+  assert.equal(namesIn(indiana, 'featured').length, 0);
+  const groups = indiana.cards.map((card) => card.group);
+  assert.ok(groups.lastIndexOf('private') < groups.indexOf('private_confirm'));
+  const privateNames = namesIn(indiana, 'private');
+  assert.deepEqual(privateNames, privateNames.slice().sort((a, b) => a.localeCompare(b)));
+  const lima = indiana.cards.find((card) => card.name === 'Lima One Capital');
+  assert.match(lima.why, /Publishes FixNFlip \(1-4 units\) for Indiana: \$100,000–\$5,000,000/);
+  assert.match(lima.why, /lender's website, verified Dec 11, 2026/);
+  assert.match(lima.askAris, /asked about FixNFlip \(1-4 units\) financing/);
+  assert.match(lima.askAris, /Do not quote rates/);
+  assert.equal(lima.loanRange, '$100,000–$5,000,000');
+
+  const nevada = core.searchLenders(directory, { state: 'NV', asset: 'fix_and_flip', limit: 100 });
+  assert.deepEqual(namesIn(nevada, 'private'), ['Anchor Loans', 'Easy Street Capital', 'Kiavi', 'Lima One Capital']);
+  for (const name of ['Dominion Financial', 'RCN Capital', 'CoreVest Finance', 'LendingOne']) {
+    assert.equal(nevada.cards.some((card) => card.name === name), false, name);
+  }
+
+  const rentalLouisiana = core.searchLenders(directory, { state: 'LA', asset: 'dscr_rental', limit: 100 });
+  assert.equal(namesIn(rentalLouisiana, 'private').includes('Easy Street Capital'), true);
+  const flipLouisiana = core.searchLenders(directory, { state: 'LA', asset: 'fix_and_flip', limit: 100 });
+  assert.equal(flipLouisiana.cards.some((card) => card.name === 'Easy Street Capital'), false);
+
+  const vermont = core.searchLenders(directory, { state: 'VT', asset: 'fix_and_flip', limit: 100 });
+  const corevest = vermont.cards.find((card) => card.name === 'CoreVest Finance');
+  assert.equal(corevest.group, 'private');
+  assert.match(corevest.statesNote, /\$1,000,000/);
+  for (const name of ['Lima One Capital', 'RCN Capital', 'Anchor Loans']) {
+    assert.equal(vermont.cards.some((card) => card.name === name), false, name);
+  }
+
+  const idaho = core.searchLenders(directory, { state: 'ID', asset: 'fix_and_flip', limit: 100 });
+  assert.equal(idaho.cards.find((card) => card.name === 'CoreVest Finance').group, 'private_confirm');
+  assert.equal(namesIn(idaho, 'private').includes('CoreVest Finance'), false);
+
+  const illinois = core.searchLenders(directory, { state: 'IL', asset: 'fix_and_flip', limit: 100 });
+  const easy = illinois.cards.find((card) => card.name === 'Easy Street Capital');
+  assert.equal(easy.group, 'private');
+  assert.match(easy.statesNote, /Not offered in: Chicago, IL/);
+
+  const district = core.searchLenders(directory, { state: 'DC', asset: 'fix_and_flip', limit: 100 });
+  assert.deepEqual(namesIn(district, 'private'), ['Anchor Loans', 'Kiavi']);
+  assert.deepEqual(namesIn(district, 'private_confirm'), ['Groundfloor Lending', 'New Silver']);
+});
+
+test('1-4 family bank balances rank the new filters and old blobs stay blank', () => {
+  const bank = core.normalizeFdic({
+    institutions: [{ CERT: 700, NAME: 'FAMILY BANK', WEBADDR: 'family.example', ADDRESS: '1 MAIN', CITY: 'INDIANAPOLIS', STALP: 'IN', ZIP: '46204', ACTIVE: 1 }],
+    financials: [{ CERT: 700, REPDTE: '20260930', LNRERES: 100, LNRERSFM: 80, LNRECNFM: 5, LNRECONS: 10, LNRENRES: 0, LNREMULT: 0, ASSET: 1000 }],
+    locations: [{ CERT: 700, ADDRESS: '1 MAIN', CITY: 'INDIANAPOLIS', STALP: 'IN', ZIP: '46204', MAINOFF: 1 }],
+  })[0];
+  const dataset = core.assembleVersion({
+    lenders: privateDirectory().lenders.concat([bank]),
+    quarterEnding: '2026-09-30',
+    builtAt: '2026-12-12T00:00:00Z',
+  });
+  const flip = core.searchLenders(dataset, { state: 'IN', asset: 'fix_and_flip', limit: 100 });
+  const family = flip.cards.find((card) => card.id === 'fdic:700');
+  assert.equal(family.group, 'bank');
+  assert.match(family.why, /1-4 family residential loans/);
+  assert.match(family.why, /Confirm investor and rehab lending directly\./);
+  const order = flip.cards.map((card) => card.group);
+  assert.ok(order.lastIndexOf('private') < order.indexOf('private_confirm'));
+  assert.ok(order.indexOf('private_confirm') < order.indexOf('bank'));
+
+  const rental = core.searchLenders(dataset, { state: 'IN', asset: 'dscr_rental', limit: 100 });
+  assert.equal(rental.cards.find((card) => card.id === 'fdic:700').group, 'bank');
+  const construction = core.searchLenders(dataset, { state: 'IN', asset: 'construction_1_4', limit: 100 });
+  assert.equal(construction.cards.find((card) => card.id === 'fdic:700').group, 'bank');
+
+  const old = core.normalizeFdic({
+    institutions: [{ CERT: 701, NAME: 'OLD BALANCE BANK', WEBADDR: 'old.example', ADDRESS: '2 MAIN', CITY: 'INDIANAPOLIS', STALP: 'IN', ZIP: '46204', ACTIVE: 1 }],
+    financials: [{ CERT: 701, REPDTE: '20260930', LNRECONS: 10, LNRENRES: 1, LNREMULT: 1, ASSET: 1000 }],
+    locations: [{ CERT: 701, ADDRESS: '2 MAIN', CITY: 'INDIANAPOLIS', STALP: 'IN', ZIP: '46204', MAINOFF: 1 }],
+  })[0];
+  assert.equal(old.metrics.res14, 0);
+  assert.equal(old.metrics.res14First, 0);
+  assert.equal(old.metrics.cons14, 0);
+  const hidden = core.searchLenders(core.assembleVersion({
+    lenders: [old],
+    quarterEnding: '2026-09-30',
+    builtAt: '2026-12-12T00:00:00Z',
+  }), { state: 'IN', asset: 'fix_and_flip' });
+  assert.equal(hidden.cards.some((card) => card.id === 'fdic:701'), false);
+  assert.equal(hidden.total, 0);
+});
+
+test('the directory API serves bundled private lenders before a blob refresh', async () => {
+  const member = async () => ({ access: { memberId: 'mem_test', active: true } });
+  const withDataset = await api.createHandler({
+    enforceMembership: member,
+    dataset: version,
+  })({ httpMethod: 'GET', queryStringParameters: { state: 'IN', asset: 'fix_and_flip', limit: '100' } });
+  assert.equal(withDataset.statusCode, 200);
+  const listed = JSON.parse(withDataset.body);
+  assert.equal(listed.cards.some((card) => card.name === 'Kiavi'), true);
+
+  const stale = JSON.parse(JSON.stringify(version));
+  stale.lenders = stale.lenders.concat([{
+    id: 'private:kiavi',
+    name: 'STALE KIAVI',
+    types: ['private_lender'],
+    privateLender: true,
+    partner: false,
+    hq: { address: '', city: '', state: '', zip: '' },
+    metrics: {},
+    sources: [],
+    officesByState: {},
+    sba: { byState: {} },
+  }]);
+  const replaced = await api.createHandler({
+    enforceMembership: member,
+    dataset: stale,
+  })({ httpMethod: 'GET', queryStringParameters: { state: 'IN', asset: 'fix_and_flip', limit: '100' } });
+  const replacedBody = JSON.parse(replaced.body);
+  assert.equal(replacedBody.cards.some((card) => card.name === 'STALE KIAVI'), false);
+  assert.equal(replacedBody.cards.filter((card) => card.name === 'Kiavi').length, 1);
+
+  const missing = await api.createHandler({
+    enforceMembership: member,
+    store: memoryStore(),
+  })({ httpMethod: 'GET', queryStringParameters: { state: 'IN', asset: 'fix_and_flip', limit: '100' } });
+  assert.equal(missing.statusCode, 200);
+  const missingBody = JSON.parse(missing.body);
+  assert.equal(missingBody.dataAsOf.label, 'Private lender details verified from lender websites on Dec 11, 2026');
+  assert.equal(missingBody.cards.some((card) => card.name === 'Lima One Capital'), true);
+
+  const stillBlocked = await api.createHandler({
+    enforceMembership: member,
+    store: memoryStore(),
+  })({ httpMethod: 'GET', queryStringParameters: { state: 'IN', asset: 'multifamily' } });
+  assert.equal(stillBlocked.statusCode, 503);
+});
+
+test('schema 1 is rebuilt when the quarters have not changed', async () => {
+  const store = memoryStore();
+  const stored = core.assembleVersion({
+    lenders: version.lenders,
+    quarterEnding: '2026-09-30',
+    builtAt: '2026-12-01T00:00:00Z',
+    periods: { fdic: '2026-09-30', ncua: '2026-09-30', sba: '2026-09-30' },
+  });
+  stored.meta.schema = 1;
+  await build.writeVersion(store, stored);
+  await build.writeJson(store, 'current.json', { version: stored.version, previousVersion: null, dataAsOf: stored.meta.dataAsOf });
+  let builtTimes = 0;
+  const result = await build.runRefresh({
+    store: store,
+    periods: { fdic: '2026-09-30', ncua: '2026-09-30', sba: '2026-09-30' },
+    build: async () => { builtTimes += 1; return version; },
+  });
+  assert.equal(builtTimes, 1);
+  assert.equal(result.reason, undefined);
+  assert.equal(result.updated, true);
+  const directory = privateDirectory();
+  assert.equal(directory.meta.schema, 2);
+  assert.equal(directory.meta.counts.private, 11);
+  const validation = core.validateVersion(directory, version.meta);
+  assert.equal(validation.ok, true, validation.errors.join('; '));
+});
+
+test('a private lender card escapes terms and keeps the apply link sponsored', () => {
+  const html = client.renderCard({
+    id: 'private:sample',
+    name: 'A & B <script>',
+    badges: ['Private / Investor Lender'],
+    programs: ['Fix & Flip'],
+    why: 'Publishes loans',
+    loanRange: '$100,000–$5,000,000',
+    ltvNote: 'Up to 95% LTC, 75% LTARV',
+    statesNote: 'Not offered in: Chicago, IL',
+    verifiedAt: '2026-12-11',
+    website: 'https://example.com',
+    sources: [{ id: 'lender-site', label: 'Lender website (verified 2026-12-11)', url: 'https://example.com' }],
+    featured: true,
+    referralUrl: 'https://example.com/apply',
+    partnerBadge: 'Sample Badge',
+    hq: { city: 'Austin', state: 'TX' },
+    localOffices: [],
+    askAris: 'ask',
+  });
+  assert.match(html, /Loan size \$100,000–\$5,000,000 · Up to 95% LTC, 75% LTARV/);
+  assert.match(html, /Details from the lender's website, verified Dec 11, 2026/);
+  assert.match(html, /Source: Lender website/);
+  assert.match(html, /rel="sponsored noopener noreferrer"/);
+  assert.match(html, /ld-badge-partner/);
+  assert.match(html, /Not offered in: Chicago, IL/);
+  assert.match(html, /A &amp; B &lt;script&gt;/);
+  assert.equal(html.includes('<script>'), false);
+  assert.equal(html.includes('phoneNote'), false);
 });
 
 function storedZip(name, data) {

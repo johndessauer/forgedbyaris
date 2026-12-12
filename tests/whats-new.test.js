@@ -37,15 +37,15 @@ test('feed is dated, linked, and free of vendor names', () => {
   assert.equal(comps.requires, 'empire');
   assert.match(comps.description, /estimate from recorded sales, not an appraisal/);
   assert.equal(items.some((item) => /skip trace|document image/i.test(item.title + item.description)), false);
-  assert.equal(whatsNew.newestId(items), 'lender-directory');
+  assert.equal(whatsNew.newestId(items), 'lender-directory-private-lenders');
 });
 
 test('dismissal is per member and follows the newest item id', () => {
   const items = JSON.parse(read('assets/whats-new.json'));
   const storage = memoryStorage();
   assert.equal(whatsNew.isDismissed(storage, 'mem_a', items), false);
-  assert.equal(whatsNew.dismiss(storage, 'mem_a', items), 'lender-directory');
-  assert.equal(storage.dump()[whatsNew.memberKey('mem_a')], 'lender-directory');
+  assert.equal(whatsNew.dismiss(storage, 'mem_a', items), 'lender-directory-private-lenders');
+  assert.equal(storage.dump()[whatsNew.memberKey('mem_a')], 'lender-directory-private-lenders');
   assert.equal(whatsNew.isDismissed(storage, 'mem_a', items), true);
   assert.equal(whatsNew.isDismissed(storage, 'mem_b', items), false);
 
@@ -122,7 +122,7 @@ test('mount shows the panel, dismisses it for that member, and wires upgrade', (
   grid._fn({ target: { closest: function () { return {}; } } });
   assert.deepEqual(clicks, ['upgrade']);
   button._fn();
-  dismissed = section.hidden === true && storage.dump()[whatsNew.memberKey('mem_foundation')] === 'lender-directory';
+  dismissed = section.hidden === true && storage.dump()[whatsNew.memberKey('mem_foundation')] === 'lender-directory-private-lenders';
   assert.equal(dismissed, true);
   const again = whatsNew.mount({
     section: { hidden: false, style: { display: '' } },
