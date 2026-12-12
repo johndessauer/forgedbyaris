@@ -49,10 +49,20 @@ function initAnnouncementBar() {
   var webinarText = document.getElementById('webinarAnnouncementText');
   var schedule = window.ForgeWebinarSchedule;
   if (!webinarText || !schedule) return;
+  var pinnedDate = null;
   function apply(pinned) {
-    webinarText.textContent = schedule.bannerText(new Date(), pinned || null);
+    if (arguments.length) pinnedDate = pinned || null;
+    var narrow = false;
+    try { narrow = window.matchMedia('(max-width: 640px)').matches; } catch (e) {}
+    webinarText.textContent = schedule.bannerText(new Date(), pinnedDate, narrow);
   }
   apply(null);
+  try {
+    var mq = window.matchMedia('(max-width: 640px)');
+    var onNarrowChange = function () { apply(); };
+    if (mq.addEventListener) mq.addEventListener('change', onNarrowChange);
+    else if (mq.addListener) mq.addListener(onNarrowChange);
+  } catch (e) {}
   var webinarCta = document.getElementById('webinarAnnouncementCta');
   if (webinarCta) {
     webinarCta.addEventListener('click', function () {

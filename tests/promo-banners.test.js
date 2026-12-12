@@ -44,23 +44,23 @@ test('registration default date and time come from the same schedule', () => {
 });
 
 test('banner names the Nov 17 start, then December 8 after that session ends', () => {
-  const start = 'The Foundry — Live with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.';
+  const start = 'The Foundry — a free live training for non-members with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.';
   assert.equal(schedule.bannerText(new Date('2026-11-06T16:00:00Z')), start);
   assert.equal(schedule.bannerText(new Date('2026-11-18T01:59:00Z')), start);
   assert.equal(
     schedule.bannerText(new Date('2026-11-18T02:30:00Z')),
-    'The Foundry — Live with John Dessauer is live: Tuesday, November 17, 2026 at 8:00 PM CT.'
+    'The Foundry — a free live training for non-members with John Dessauer is live: Tuesday, November 17, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-11-25T04:00:00Z')),
-    'The Foundry — Live with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
+    'The Foundry — a free live training for non-members with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-12-01T04:00:00Z')),
-    'The Foundry — Live with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
+    'The Foundry — a free live training for non-members with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
   );
   const afterSeries = schedule.bannerText(new Date('2027-07-01T04:00:00Z'));
-  assert.equal(afterSeries, 'The Foundry — Live with John Dessauer, Tuesdays at 8:00 PM CT.');
+  assert.equal(afterSeries, 'The Foundry — a free live training for non-members with John Dessauer, Tuesdays at 8:00 PM CT.');
   assert.equal(/\d{4}/.test(afterSeries), false);
 });
 
@@ -110,15 +110,15 @@ test('a registration pin is used only when it is an approved date that has not e
   const early = new Date('2026-11-06T16:00:00Z');
   assert.equal(
     schedule.bannerText(early, '2026-11-30'),
-    'The Foundry — Live with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.'
+    'The Foundry — a free live training for non-members with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(new Date('2026-12-01T04:00:00Z'), '2026-11-17'),
-    'The Foundry — Live with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
+    'The Foundry — a free live training for non-members with John Dessauer. Next session: Tuesday, December 8, 2026 at 8:00 PM CT.'
   );
   assert.equal(
     schedule.bannerText(early, '2026-12-01'),
-    'The Foundry — Live with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.'
+    'The Foundry — a free live training for non-members with John Dessauer starts Tuesday, November 17, 2026 at 8:00 PM CT.'
   );
 });
 
@@ -126,9 +126,10 @@ test('homepage banners use evergreen coaching copy and the registration page, no
   const index = read('index.html');
   const site = read('assets/site.js');
   assert.match(index, /LIVE Group Coaching every week\./);
-  assert.match(index, /href="\/education\.html#group-coaching"/);
+  assert.match(index, /id="coachingAnnouncementCta" href="\/group-coaching\.html"/);
+  assert.doesNotMatch(index, /href="\/education\.html#group-coaching"/);
   assert.match(index, /Watch Replays/);
-  assert.match(index, /The Foundry — Live with John Dessauer, Tuesdays at 8:00 PM CT\./);
+  assert.match(index, /The Foundry — a free live training for non-members with John Dessauer, Tuesdays at 8:00 PM CT\./);
   assert.match(index, /THE FOUNDRY &mdash; RESERVE YOUR SPOT/);
   assert.match(index, /href="\/webinar\/register\?src=banner"/);
   assert.match(index, /Reserve Your Spot/);
@@ -144,6 +145,67 @@ test('homepage banners use evergreen coaching copy and the registration page, no
   assert.doesNotMatch(site, /group-coaching-oct15/);
   assert.doesNotMatch(site, /#webinar-link-pending/);
   assert.match(site, /WEBINAR_URL: '\/webinar\/register\?src=site'/);
+  assert.match(site, /bannerText\(new Date\(\), pinnedDate, narrow\)/);
+  assert.match(site, /max-width: 640px/);
+});
+
+test('narrow screens shorten the Foundry lead and keep the same session', () => {
+  const now = new Date('2026-12-10T16:00:00Z');
+  const full = schedule.bannerText(now);
+  const short = schedule.bannerText(now, null, true);
+  assert.equal(
+    full,
+    'The Foundry — a free live training for non-members with John Dessauer. Next session: Tuesday, December 15, 2026 at 8:00 PM CT.'
+  );
+  assert.equal(
+    short,
+    'The Foundry — free live training for non-members. Next session: Tuesday, December 15, 2026 at 8:00 PM CT.'
+  );
+  assert.ok(short.length < full.length);
+  // An ended pin is ignored, so the short banner still names December 15.
+  assert.equal(schedule.bannerText(now, '2026-12-08', true), short);
+  // A stale pin still rolls forward, on the short lead too.
+  assert.equal(
+    schedule.bannerText(new Date('2026-12-16T04:00:00Z'), '2026-12-15', true),
+    'The Foundry — free live training for non-members. Next session: Tuesday, December 22, 2026 at 8:00 PM CT.'
+  );
+});
+
+test('group coaching preview is public and sends members to the replays', () => {
+  const page = read('group-coaching.html');
+  const education = read('education.html');
+  const login = read('login.html');
+  const titles = [
+    'Talking to Sellers: The BOOST Framework, Seller Scripts & ARIS Role-Play',
+    'Strategic Networking, Pattern Interrupts & Follow-Up',
+    'Build Your Deal Pipeline & Follow-Up System: FORGE CRM + ARIS',
+    'Finding Motivated Sellers: Distressed Property Leads & Negotiation',
+    'How to Comp a Property: Sales Comparison, ARV & MAO',
+  ];
+  for (const title of titles) {
+    assert.ok(education.includes(title), title);
+    assert.ok(page.includes(title.replace(/&/g, '&amp;')), title);
+  }
+  assert.match(education, /youtubeId: 'q4DItzpMOv4'/);
+  assert.match(page, /youtube\.com\/embed\/q4DItzpMOv4\?cc_load_policy=0/);
+  assert.equal(page.includes('cc_load_policy=1'), false);
+  assert.match(page, /href="\/book\?src=coaching-preview"/);
+  assert.match(page, /Book a call with a FORGE advisor/);
+  assert.match(page, /href="\/founding-member\.html"/);
+  assert.match(page, /Join FORGE/);
+  assert.match(page, /Already a member\?/);
+  assert.match(page, /href="\/login\.html\?next=%2Feducation\.html%23group-coaching"/);
+  assert.match(page, /education\.html#group-coaching/);
+  assert.match(page, /getCurrentMember/);
+  assert.match(page, /<title>LIVE Group Coaching \| FORGE<\/title>/);
+  assert.match(page, /rel="canonical" href="https:\/\/forgedbyaris\.com\/group-coaching\.html"/);
+  assert.match(page, /property="og:title"/);
+  assert.match(page, /property="og:image"/);
+  assert.match(read('sitemap.xml'), /https:\/\/forgedbyaris\.com\/group-coaching\.html/);
+  assert.match(education, /window\.location\.replace\('\/group-coaching\.html'\)/);
+  assert.match(education, /window\.location\.href = 'login\.html'/);
+  assert.match(login, /requested === '\/education\.html#group-coaching'/);
+  assert.match(login, /window\.location\.href = 'dashboard\.html'/);
 });
 
 test('public pages no longer advertise the expired Oct 1 webinar', () => {

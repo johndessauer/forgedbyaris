@@ -43,11 +43,33 @@ function bootstrapHtml() {
       })();
     });
   }
+  // education.html#group-coaching is a public preview for someone with no
+  // session. The hash is only visible here, in the browser. forge_coaching_gate
+  // stops a loop if the preview page sends a member straight back.
+  function sendToCoachingPreview() {
+    var onEducation = /\/education(?:\.html)?$/.test(location.pathname);
+    var coachingHash = /^#group-coaching(\/|$)/.test(location.hash);
+    if (!onEducation || !coachingHash) return false;
+    try {
+      if (sessionStorage.getItem('forge_coaching_gate') === '1') {
+        sessionStorage.removeItem('forge_coaching_gate');
+        return false;
+      }
+      sessionStorage.setItem('forge_coaching_gate', '1');
+    } catch (err) {}
+    location.replace('/group-coaching.html');
+    return true;
+  }
   try {
     var ms = await wait(6000);
     var memberRes = await ms.getCurrentMember();
     var member = memberRes && memberRes.data;
-    if (!member) { location.replace('/login.html'); return; }
+    if (!member) {
+      if (sendToCoachingPreview()) return;
+      location.replace('/login.html');
+      return;
+    }
+    try { sessionStorage.removeItem('forge_coaching_gate'); } catch (err) {}
     var token = await ms.getMemberCookie();
     if (!token) { location.replace('/login.html'); return; }
     var secure = location.protocol === 'https:' ? '; Secure' : '';
@@ -73,6 +95,7 @@ function bootstrapHtml() {
     sessionStorage.setItem(reloadKey, location.pathname + '|' + Date.now());
     location.reload();
   } catch (e) {
+    if (sendToCoachingPreview()) return;
     location.replace('/login.html');
   }
 })();

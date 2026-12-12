@@ -157,10 +157,17 @@
     return session.weekday + ', ' + session.longDate + ' at ' + TIME_LABEL;
   }
 
-  function bannerText(now, pinnedDate) {
+  // compact is the narrow-screen banner: same session, shorter lead.
+  function bannerLead(compact) {
+    return compact
+      ? 'The Foundry — free live training for non-members'
+      : 'The Foundry — a free live training for non-members with John Dessauer';
+  }
+
+  function bannerText(now, pinnedDate, compact) {
     var list = sessions();
     var session = featuredSession(now, pinnedDate);
-    var name = 'The Foundry — Live with John Dessauer';
+    var name = bannerLead(!!compact);
     if (!session) return name + ', Tuesdays at ' + TIME_LABEL + '.';
     var when = whenLabel(session);
     var t = now instanceof Date ? now.getTime() : new Date(now).getTime();

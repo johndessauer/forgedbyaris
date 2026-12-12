@@ -2392,7 +2392,25 @@ async function initEducationPage() {
     await waitForMemberstack();
     const memberstack = window.$memberstackDom;
     const { data: member } = await memberstack.getCurrentMember();
-    if (!member) { window.location.href = 'login.html'; return; }
+    if (!member) {
+      // A Group Coaching deep link is a public preview for visitors, not a
+      // login wall. forge_coaching_gate stops a bounce back from that page.
+      if (/^#group-coaching(\/|$)/.test(window.location.hash)) {
+        var coachingBounced = false;
+        try { coachingBounced = sessionStorage.getItem('forge_coaching_gate') === '1'; } catch (e) {}
+        if (coachingBounced) {
+          try { sessionStorage.removeItem('forge_coaching_gate'); } catch (e) {}
+          window.location.replace('login.html');
+          return;
+        }
+        try { sessionStorage.setItem('forge_coaching_gate', '1'); } catch (e) {}
+        window.location.replace('/group-coaching.html');
+        return;
+      }
+      window.location.href = 'login.html';
+      return;
+    }
+    try { sessionStorage.removeItem('forge_coaching_gate'); } catch (e) {}
 
     const FOUNDING_MEMBER_PRICE_IDS = ['prc_497-97-3m13d01j8', 'prc_247-97-ne13e01d6', 'prc_997-97-5fmt0nr5', 'prc_-97-direct-ka9b0lq3'];
     const FOUNDING_MEMBER_PLAN_ID = 'pln_founding-member-a1p70rff';
