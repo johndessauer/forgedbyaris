@@ -938,6 +938,300 @@ test('a private lender card escapes terms and keeps the apply link sponsored', (
   assert.equal(html.includes('phoneNote'), false);
 });
 
+function officeListHtml(html) {
+  const match = String(html || '').match(/<ul class="ld-offices">([\s\S]*?)<\/ul>/);
+  return match ? match[1] : '';
+}
+
+function liCount(html) {
+  return (officeListHtml(html).match(/<li>/g) || []).length;
+}
+
+test('lendsOn lists only verified balances, programs, and badges', () => {
+  const multi = core.searchLenders(version, { state: 'IN', asset: 'multifamily' });
+  const bank = multi.cards.find((card) => card.id === 'fdic:100');
+  assert.equal(bank.lendsOn, 'Multifamily (5+ units), Commercial real estate, Construction & land, SBA 7(a), SBA 504');
+  assert.equal(bank.lendsOn.includes('1\u20134'), false);
+  const hoosier = multi.cards.find((card) => card.name === 'Hoosier Community');
+  assert.equal(hoosier.lendsOn, 'Multifamily (5+ units), Commercial real estate, Construction & land');
+  assert.equal(hoosier.lendsOn.includes('SBA'), false);
+
+  assert.equal(core.lendsOn({
+    types: ['bank'],
+    metrics: { multifamily: 0, cre: 0, construction: 0, res14: 0, res14First: 0, cons14: 0 },
+  }), '');
+  assert.equal(core.lendsOn({
+    types: ['bank'],
+    metrics: { multifamily: 0, cre: 10, construction: null, res14: '', cons14: 0, res14First: 0 },
+  }), 'Commercial real estate');
+  assert.equal(core.lendsOn({
+    types: ['bank'],
+    metrics: { multifamily: 1, cre: 2, construction: 3, res14: 4, cons14: 5 },
+  }), 'Multifamily (5+ units), Commercial real estate, Construction & land, 1\u20134 unit residential, 1\u20134 unit construction');
+  assert.equal(core.lendsOn({
+    types: ['bank', 'sba_7a', 'sba_504', 'hud_map', 'fannie_dus', 'freddie_optigo'],
+    metrics: { multifamily: 1, cre: 0, construction: 0, res14: 0, res14First: 80, cons14: 0 },
+  }), 'Multifamily (5+ units), 1\u20134 unit residential, SBA 7(a), SBA 504, HUD / FHA Multifamily, Fannie Mae DUS, Freddie Mac Optigo');
+  assert.equal(core.lendsOn({ types: ['bank'] }), '');
+  assert.equal(core.lendsOn({
+    types: ['credit_union'],
+    metrics: { multifamily: 0, cre: 0, construction: 0, res14: 500, cons14: 500 },
+  }), '');
+  assert.equal(core.lendsOn({
+    types: ['credit_union'],
+    metrics: { multifamily: 2000000, cre: 0, construction: 0 },
+  }), 'Multifamily (5+ units)');
+  assert.equal(core.lendsOn({
+    types: ['credit_union', 'sba_7a', 'sba_504'],
+    metrics: { multifamily: 0, cre: 0, construction: 0 },
+  }), 'SBA 7(a), SBA 504');
+
+  const agency = core.searchLenders(version, { state: 'IN', asset: 'multifamily', type: 'agency' });
+  assert.equal(agency.cards.find((card) => card.name === 'Adroc Capital, LLC').lendsOn, 'HUD / FHA multifamily');
+  assert.equal(agency.cards.find((card) => card.id === 'fannie:arbor-commercial-funding-i-llc').lendsOn, 'Fannie Mae DUS multifamily');
+  assert.equal(agency.cards.find((card) => card.name === 'Arbor Agency Lending LLC').lendsOn, 'Freddie Mac Optigo multifamily');
+
+  const sba = core.searchLenders(version, { state: 'IN', asset: 'sba_commercial', limit: 100 });
+  assert.equal(sba.cards.find((card) => card.name === 'Specialty Storage Capital').lendsOn, 'SBA 7(a) business & commercial real estate');
+  assert.equal(sba.cards.find((card) => card.name === 'Midwest Development Company').lendsOn, 'SBA 504 owner-occupied commercial real estate');
+
+  const directory = privateDirectory();
+  const flip = core.searchLenders(directory, { state: 'IN', asset: 'fix_and_flip', limit: 100 });
+  const lima = flip.cards.find((card) => card.name === 'Lima One Capital');
+  assert.equal(lima.lendsOn, 'Fix & Flip / Rehab, DSCR Long-Term Rentals, Rental Portfolio, Ground-Up Construction, Bridge ($100K\u2013$5M)');
+  const dscr = core.searchLenders(directory, { state: 'IN', asset: 'dscr_rental', type: 'private', limit: 100 });
+  const visio = dscr.cards.find((card) => card.name === 'Visio Lending');
+  assert.equal(visio.lendsOn, 'DSCR Long-Term Rentals');
+  assert.equal(visio.lendsOn.includes('$'), false);
+
+  assert.equal(core.lendsOn({
+    types: ['private_lender'],
+    privateLender: true,
+    private: {
+      programs: ['fix_and_flip', 'made_up'],
+      programTerms: [{ program: 'bridge', label: 'Mystery Bridge', minLoan: 75000, maxLoan: 2000000 }],
+      minLoan: null,
+      maxLoan: null,
+    },
+  }), 'Fix & Flip / Rehab, Bridge');
+  assert.equal(core.lendsOn({
+    types: ['private_lender'],
+    private: { programs: ['dscr_rental'], programTerms: [], minLoan: null, maxLoan: 3000000 },
+  }), 'DSCR Long-Term Rentals (up to $3M)');
+  assert.equal(core.lendsOn({
+    types: ['private_lender'],
+    private: { programs: ['rental_portfolio'], programTerms: [], minLoan: 100000, maxLoan: null },
+  }), 'Rental Portfolio ($100K+)');
+  assert.equal(core.lendsOn({
+    types: ['private_lender'],
+    private: { programs: [], programTerms: [], minLoan: 100000, maxLoan: 5000000 },
+  }), '');
+
+  const shown = client.renderCard({
+    id: 'fdic:100',
+    name: 'First Bank',
+    badges: ['Bank'],
+    why: 'Holds loans',
+    lendsOn: 'Multifamily (5+ units), SBA 7(a)',
+    localOffices: [],
+    sources: [],
+    askAris: '',
+  });
+  assert.ok(shown.indexOf('ld-lends') < shown.indexOf('ld-why'));
+  assert.match(shown, /<span class="ld-lends-label">Lends on:<\/span> Multifamily \(5\+ units\), SBA 7\(a\)/);
+  const escaped = client.renderCard({
+    id: 'x',
+    name: 'A',
+    why: 'Because',
+    lendsOn: 'A & B <script>',
+    localOffices: [],
+    sources: [],
+    askAris: '',
+  });
+  assert.match(escaped, /A &amp; B &lt;script&gt;/);
+  assert.equal(escaped.includes('<script>'), false);
+});
+
+test('results summary header explains the selected financing and lender type', () => {
+  const multi = core.searchLenders(version, { state: 'IN', asset: 'multifamily', type: 'credit_union' });
+  assert.equal(multi.dataAsOf.quarter, 'Q3 2026');
+  assert.equal(multi.stateName, 'Indiana');
+  assert.equal(multi.assetLabel, 'Apartments / Multifamily (5+ units)');
+  const unions = client.resultsSummary({
+    stateName: multi.stateName,
+    asset: multi.asset,
+    assetLabel: multi.assetLabel,
+    type: 'credit_union',
+    quarter: multi.dataAsOf.quarter,
+  });
+  assert.equal(unions.title, 'Indiana · Apartments / Multifamily (5+ units) · Credit Unions');
+  assert.equal(unions.text, 'Local credit unions actively holding 5+ unit multifamily loans on their own books, ranked by federal Q3 2026 call-report balances.');
+
+  const commercial = core.searchLenders(version, { state: 'IN', asset: 'commercial', type: 'bank' });
+  const banks = client.resultsSummary({
+    stateName: commercial.stateName,
+    asset: commercial.asset,
+    assetLabel: commercial.assetLabel,
+    type: 'bank',
+    quarter: commercial.dataAsOf.quarter,
+  });
+  assert.equal(banks.title, 'Indiana · Commercial / Retail / Industrial · Banks');
+  assert.equal(banks.text, 'Local FDIC banks actively holding commercial real estate loans on their own books, ranked by federal Q3 2026 call-report balances.');
+  assert.equal(banks.text.includes('multifamily'), false);
+
+  const allMulti = client.resultsSummary({
+    stateName: 'Indiana',
+    asset: 'multifamily',
+    assetLabel: 'Apartments / Multifamily (5+ units)',
+    type: 'all',
+    quarter: 'Q3 2026',
+  });
+  assert.match(allMulti.text, /HUD, Fannie Mae, and Freddie Mac agency lenders/);
+  assert.match(allMulti.text, /local banks and credit unions actively holding 5\+ unit multifamily loans on their own books, ranked by federal Q3 2026 call-report balances/);
+
+  const flip = client.resultsSummary({
+    stateName: 'Indiana',
+    asset: 'fix_and_flip',
+    assetLabel: 'Fix & Flip / Rehab (1-4 units)',
+    type: 'all',
+    quarter: 'Q3 2026',
+  });
+  assert.equal(flip.title, 'Indiana · Fix & Flip / Rehab (1-4 units) · All lenders');
+  assert.equal(flip.text, 'National private investor lenders offering fix-and-flip rehab loans, alongside local FDIC banks with active 1\u20134 family real estate portfolios.');
+
+  const dscr = client.resultsSummary({
+    stateName: 'Texas',
+    asset: 'dscr_rental',
+    assetLabel: 'DSCR / Long-Term Rental (1-4 units)',
+    type: 'private',
+    quarter: '',
+  });
+  assert.equal(dscr.title, 'Texas · DSCR / Long-Term Rental (1-4 units) · Private / Investor Lenders');
+  assert.equal(dscr.text, 'National private investor lenders offering DSCR long-term rental loans.');
+  assert.equal(dscr.text.includes('FDIC'), false);
+
+  const sba = client.resultsSummary({
+    stateName: 'Indiana',
+    asset: 'sba_commercial',
+    assetLabel: 'SBA Commercial',
+    type: 'sba',
+    quarter: 'Q3 2026',
+  });
+  assert.match(sba.text, /SBA 7\(a\) and 504 lenders with approved small-business loans/);
+  const agency = client.resultsSummary({
+    stateName: 'Indiana',
+    asset: 'multifamily',
+    assetLabel: 'Apartments / Multifamily (5+ units)',
+    type: 'agency',
+    quarter: 'Q3 2026',
+  });
+  assert.match(agency.text, /HUD \/ FHA MAP, Fannie Mae DUS, and Freddie Mac Optigo/);
+
+  const undated = client.resultsSummary({
+    stateName: 'Indiana',
+    asset: 'multifamily',
+    assetLabel: 'Apartments / Multifamily (5+ units)',
+    type: 'bank',
+    quarter: '',
+  });
+  assert.equal(undated.text.includes('Q3'), false);
+  assert.match(undated.text, /ranked by federal call-report balances/);
+
+  const html = client.renderSummary({
+    stateName: 'Indiana <script>',
+    asset: 'multifamily',
+    assetLabel: 'Apartments / Multifamily (5+ units)',
+    type: 'credit_union',
+    quarter: 'Q3 2026',
+  });
+  assert.match(html, /class="ld-summary-title"/);
+  assert.match(html, /Indiana &lt;script&gt;/);
+  assert.equal(html.includes('<script>'), false);
+  assert.match(read('lender-directory.html'), /id="ld-summary"/);
+  assert.match(read('assets/js/lender-directory.js'), /showSummary/);
+});
+
+test('every card with more than 3 locations collapses to 3 until expanded', () => {
+  const branches = [];
+  for (let i = 0; i < 9; i++) {
+    branches.push({
+      name: 'Branch ' + i,
+      address: (i + 1) + ' Oak',
+      city: 'Indianapolis',
+      zip: '4620' + i,
+      main: i === 0,
+      hours: null,
+    });
+  }
+  const everwise = {
+    id: 'ncua:everwise',
+    name: 'Everwise Credit Union',
+    types: ['credit_union'],
+    partner: false,
+    hq: { address: '1 Oak', city: 'Indianapolis', state: 'IN', zip: '46204' },
+    metrics: { multifamily: 1000, cre: 0, construction: 0, res14: 0, res14First: 0, cons14: 0, reportDate: '2026-09-30' },
+    sba: { byState: {} },
+    sources: [],
+    officesByState: { IN: branches },
+  };
+  const dataset = core.assembleVersion({
+    lenders: [everwise],
+    quarterEnding: '2026-09-30',
+    builtAt: '2026-12-12T00:00:00Z',
+  });
+  const result = core.searchLenders(dataset, { state: 'IN', asset: 'multifamily', type: 'credit_union' });
+  assert.equal(result.cards.length, 1);
+  assert.equal(result.cards[0].localOfficeCount, 9);
+  assert.equal(result.cards[0].localOffices.length, core.OFFICE_PREVIEW);
+  const sliced = client.renderCard(result.cards[0]);
+  assert.equal(liCount(sliced), 3);
+  assert.match(sliced, /See all 9 locations/);
+  assert.equal(sliced.includes('Show fewer locations'), false);
+  assert.match(officeListHtml(sliced), /Branch 0/);
+  assert.equal(officeListHtml(sliced).includes('Branch 3'), false);
+
+  const fullPayload = Object.assign({}, result.cards[0], {
+    localOffices: branches.slice(),
+    localOfficeCount: branches.length,
+  });
+  const expandedByDefault = client.renderCard(fullPayload);
+  assert.equal(liCount(expandedByDefault), 3);
+  assert.match(expandedByDefault, /See all 9 locations/);
+  assert.equal(officeListHtml(expandedByDefault).includes('Branch 8'), false);
+  const opened = client.officeBlock(fullPayload, true);
+  assert.equal(liCount(opened), 9);
+  assert.match(opened, /Show fewer locations/);
+  assert.match(officeListHtml(opened), /Branch 8/);
+
+  const four = client.renderCard(Object.assign({}, fullPayload, {
+    localOffices: branches.slice(0, 4),
+    localOfficeCount: 4,
+  }));
+  assert.equal(liCount(four), 3);
+  assert.match(four, /See all 4 locations/);
+
+  const previewOnly = client.renderCard(Object.assign({}, result.cards[0], { localOfficeCount: 7 }));
+  assert.equal(liCount(previewOnly), 3);
+  assert.match(previewOnly, /See all 7 locations/);
+  assert.equal(previewOnly.includes('data-offices'), false);
+
+  const exact = client.renderCard(Object.assign({}, fullPayload, {
+    localOffices: branches.slice(0, 3),
+    localOfficeCount: 3,
+  }));
+  assert.equal(liCount(exact), 3);
+  assert.equal(exact.includes('ld-more'), false);
+
+  const shortList = client.renderCard(Object.assign({}, fullPayload, {
+    localOffices: branches.slice(0, 2),
+    localOfficeCount: 2,
+  }));
+  assert.equal(liCount(shortList), 2);
+  assert.equal(shortList.includes('ld-more'), false);
+  assert.equal(client.OFFICE_PREVIEW, 3);
+  assert.match(read('assets/js/lender-directory.js'), /Show fewer locations/);
+});
+
 function storedZip(name, data) {
   const crc = zlib.crc32(data);
   const nameBuf = Buffer.from(name);
