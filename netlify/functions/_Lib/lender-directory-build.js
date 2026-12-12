@@ -1,5 +1,5 @@
 // Downloads the public sources, writes a versioned Netlify Blobs dataset,
-// and switches current.json only after validation. The scheduled refresh
+// and switches current.json only after validation. The background refresh
 // and scripts/build-lender-directory.js both call runRefresh.
 
 const fs = require('fs');
@@ -15,6 +15,16 @@ const DEFAULT_URLS = {
   fannie: 'https://multifamily.fanniemae.com/about-multifamily/our-partners/dus-lenders',
   freddie: 'https://mf.freddiemac.com/borrowers/optigo-lenders',
 };
+
+// Fannie Mae's DUS page returns 403 to the default Node user agent.
+// These three agency pages are fetched with a browser User-Agent.
+const AGENCY_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
+};
+
+const WRITE_BATCH = 10;
 
 function repdte(iso) {
   return core.reportDate(iso).replace(/-/g, '');
@@ -225,7 +235,7 @@ async function loadAgency(deps, previousLenders) {
       ? deps.hudText
       : deps.hudPdf
         ? await pdfText(deps.hudPdf)
-        : await pdfText(await readBody(await fetchOk(fetchImpl, deps.hudUrl || DEFAULT_URLS.hud)));
+        : await pdfText(await readBody(await fetchOk(fetchImpl, deps.hudUrl || DEFAULT_URLS.hud, { headers: AGENCY_HEADERS })));
     const hud = core.parseHudText(hudSource);
     if (!hud.ok) throw new Error(hud.error || 'HUD parse failed');
     lenders.push.apply(lenders, hud.lenders);
@@ -236,7 +246,7 @@ async function loadAgency(deps, previousLenders) {
   }
 
   try {
-    const html = deps.fannieHtml || await (await fetchOk(fetchImpl, deps.fannieUrl || DEFAULT_URLS.fannie)).text();
+    const html = deps.fannieHtml || await (await fetchOk(fetchImpl, deps.fannieUrl || DEFAULT_URLS.fannie, { headers: AGENCY_HEADERS })).text();
     const fannie = core.parseFannieHtml(html);
     if (!fannie.ok) throw new Error(fannie.error || 'Fannie parse failed');
     lenders.push.apply(lenders, fannie.lenders);
@@ -247,7 +257,7 @@ async function loadAgency(deps, previousLenders) {
   }
 
   try {
-    const html = deps.freddieHtml || await (await fetchOk(fetchImpl, deps.freddieUrl || DEFAULT_URLS.freddie)).text();
+    const html = deps.freddieHtml || await (await fetchOk(fetchImpl, deps.freddieUrl || DEFAULT_URLS.freddie, { headers: AGENCY_HEADERS })).text();
     const freddie = core.parseFreddieHtml(html);
     if (!freddie.ok) throw new Error(freddie.error || 'Freddie parse failed');
     lenders.push.apply(lenders, freddie.lenders);
@@ -288,50 +298,84 @@ function loadPartnerFile(filePath) {
   return (parsed && parsed.partners) || [];
 }
 
+async function stage(log, step, source, fn) {
+  const started = Date.now();
+  if (typeof log === 'function') log(step, { phase: 'start', source: source });
+  try {
+    const value = await fn();
+    if (typeof log === 'function') log(step, { phase: 'done', source: source, ms: Date.now() - started });
+    return value;
+  } catch (err) {
+    const message = err && err.message ? err.message : 'failed';
+    if (typeof log === 'function') log(step, { phase: 'error', source: source, ms: Date.now() - started, error: message });
+    console.error('[lender-directory-refresh] ' + step + ' ' + (source || '') + ' failed', message);
+    throw err;
+  }
+}
+
 async function buildDataset(deps) {
   const fetchImpl = deps.fetch || fetch;
-  const periods = deps.periods || await probeSources({ fetch: fetchImpl, now: deps.now, ...deps });
+  const log = deps.log;
+  const periods = deps.periods
+    ? deps.periods
+    : await stage(log, 'download', 'probe', () => probeSources({ fetch: fetchImpl, now: deps.now, ...deps }));
   const fdicPeriod = periods.fdic;
-  const [institutions, locations, financials] = await Promise.all([
+  const downloaded = await stage(log, 'download', 'fdic', () => Promise.all([
     fetchFdicCollection(fetchImpl, 'institutions', { filters: 'ACTIVE:1', fields: FDIC_INSTITUTION_FIELDS }),
     fetchFdicCollection(fetchImpl, 'locations', { fields: FDIC_LOCATION_FIELDS }),
     fetchFdicCollection(fetchImpl, 'financials', { filters: 'REPDTE:' + repdte(fdicPeriod), fields: FDIC_FINANCIAL_FIELDS }),
-  ]);
-  const fdic = core.normalizeFdic({ institutions: institutions, locations: locations, financials: financials, reportDate: fdicPeriod });
-  const ncua = await loadNcua(fetchImpl, periods.ncuaUrl);
-  const sba7a = await loadSba(fetchImpl, periods.sba7Url, '7a', periods.sba);
-  const sba504 = await loadSba(fetchImpl, periods.sba504Url, '504', periods.sba);
-  const agency = await loadAgency(Object.assign({ fetch: fetchImpl }, deps, periods), deps.previousLenders);
-  const partners = deps.partners || loadPartnerFile(deps.partnersPath);
-  const privateLenders = deps.privateLenders || loadPrivateLenders(deps.privateLendersPath).lenders;
-  let version = core.assembleVersion({
-    fdic: fdic,
-    ncua: ncua,
-    sba7a: sba7a,
-    sba504: sba504,
-    agency: agency.lenders,
-    partners: partners,
-    privateLenders: privateLenders,
-    builtAt: (deps.now ? deps.now() : new Date()).toISOString(),
-    quarterEnding: periods.fdic,
-    hudUpdated: agency.hudUpdated,
-    fannieAsOf: agency.fannieAsOf,
-    freddieAsOf: agency.freddieAsOf,
-    sbaWindowStart: sba7a.windowStart,
-    sba7aLoans: sba7a.loans,
-    sba504Loans: sba504.loans,
-    periods: {
-      fdic: periods.fdic,
-      ncua: periods.ncua,
-      sba: periods.sba,
-      hud: agency.hudUpdated,
-      fannie: agency.fannieAsOf,
-      freddie: agency.freddieAsOf,
-    },
-    flags: agency.flags,
+  ]));
+  const institutions = downloaded[0];
+  const locations = downloaded[1];
+  const financials = downloaded[2];
+  const fdic = await stage(log, 'normalize', 'fdic', async () => core.normalizeFdic({
+    institutions: institutions,
+    locations: locations,
+    financials: financials,
+    reportDate: fdicPeriod,
+  }));
+  const ncua = await stage(log, 'parse', 'ncua', () => loadNcua(fetchImpl, periods.ncuaUrl));
+  const sba = await stage(log, 'parse', 'sba', async () => {
+    const sba7a = await loadSba(fetchImpl, periods.sba7Url, '7a', periods.sba);
+    const sba504 = await loadSba(fetchImpl, periods.sba504Url, '504', periods.sba);
+    return { sba7a: sba7a, sba504: sba504 };
   });
-  version = core.keepPreviousAgency(version, deps.previousLenders || []);
-  return version;
+  const sba7a = sba.sba7a;
+  const sba504 = sba.sba504;
+  const agency = await stage(log, 'download', 'agency', () => {
+    return loadAgency(Object.assign({ fetch: fetchImpl }, deps, periods), deps.previousLenders);
+  });
+  return stage(log, 'normalize', 'assemble', async () => {
+    const partners = deps.partners || loadPartnerFile(deps.partnersPath);
+    const privateLenders = deps.privateLenders || loadPrivateLenders(deps.privateLendersPath).lenders;
+    const assembled = core.assembleVersion({
+      fdic: fdic,
+      ncua: ncua,
+      sba7a: sba7a,
+      sba504: sba504,
+      agency: agency.lenders,
+      partners: partners,
+      privateLenders: privateLenders,
+      builtAt: (deps.now ? deps.now() : new Date()).toISOString(),
+      quarterEnding: periods.fdic,
+      hudUpdated: agency.hudUpdated,
+      fannieAsOf: agency.fannieAsOf,
+      freddieAsOf: agency.freddieAsOf,
+      sbaWindowStart: sba7a.windowStart,
+      sba7aLoans: sba7a.loans,
+      sba504Loans: sba504.loans,
+      periods: {
+        fdic: periods.fdic,
+        ncua: periods.ncua,
+        sba: periods.sba,
+        hud: agency.hudUpdated,
+        fannie: agency.fannieAsOf,
+        freddie: agency.freddieAsOf,
+      },
+      flags: agency.flags,
+    });
+    return core.keepPreviousAgency(assembled, deps.previousLenders || []);
+  });
 }
 
 async function readJson(store, key) {
@@ -353,11 +397,17 @@ async function writeJson(store, key, value) {
 
 async function writeVersion(store, version) {
   const base = 'v/' + version.version;
-  await writeJson(store, base + '/meta.json', version.meta);
-  await writeJson(store, base + '/lenders.json', version.lenders);
+  const jobs = [
+    function () { return writeJson(store, base + '/meta.json', version.meta); },
+    function () { return writeJson(store, base + '/lenders.json', version.lenders); },
+  ];
   for (const st of core.STATES) {
-    await writeJson(store, base + '/presence/' + st + '.json', version.presence[st] || []);
-    await writeJson(store, base + '/sba/' + st + '.json', version.sba[st] || {});
+    jobs.push(function () { return writeJson(store, base + '/presence/' + st + '.json', version.presence[st] || []); });
+    jobs.push(function () { return writeJson(store, base + '/sba/' + st + '.json', version.sba[st] || {}); });
+  }
+  for (let i = 0; i < jobs.length; i += WRITE_BATCH) {
+    const batch = jobs.slice(i, i + WRITE_BATCH);
+    await Promise.all(batch.map(function (job) { return job(); }));
   }
 }
 
@@ -376,35 +426,75 @@ async function readVersion(store, versionId) {
 async function appendLog(store, entry) {
   const stamped = Object.assign({ at: new Date().toISOString() }, entry);
   const key = 'logs/' + stamped.at.replace(/[:.]/g, '-') + '.json';
-  await writeJson(store, key, stamped);
-  await writeJson(store, 'logs/latest.json', stamped);
+  try {
+    await writeJson(store, key, stamped);
+  } catch (err) {
+    console.error('[lender-directory-refresh] log write failed', err && err.message ? err.message : err);
+  }
+  try {
+    await writeJson(store, 'logs/latest.json', stamped);
+  } catch (err) {
+    console.error('[lender-directory-refresh] latest log write failed', err && err.message ? err.message : err);
+  }
   return stamped;
 }
 
 async function runRefresh(deps) {
   const store = deps.store;
   if (!store) throw new Error('Lender directory storage is not configured');
+  const startedAt = Date.now();
+  const steps = [];
+  function log(step, extra) {
+    const row = Object.assign({ step: step, at: new Date().toISOString() }, extra || {});
+    steps.push(row);
+    const line = '[lender-directory-refresh] ' + JSON.stringify(row);
+    if (row.phase === 'error' || row.error) console.error(line);
+    else console.log(line);
+  }
+  function record(status, extra) {
+    return appendLog(store, Object.assign({
+      status: status,
+      steps: steps.slice(),
+      ms: Date.now() - startedAt,
+    }, extra || {}));
+  }
+
   const current = await readCurrent(store);
   const currentVersion = current ? await readVersion(store, current.version) : null;
   let periods = deps.periods || null;
   const schemaStale = !!(currentVersion && ((currentVersion.meta && currentVersion.meta.schema) || 1) < core.SCHEMA_VERSION);
   if (!deps.force && currentVersion) {
     if (!periods && deps.probe) {
-      const probed = await deps.probe(currentVersion.meta);
-      if (probed && probed.newer === false && !schemaStale) {
-        const log = await appendLog(store, { status: 'unchanged', version: current.version });
-        return { updated: false, reason: 'unchanged', version: current.version, log: log };
+      const probeStarted = Date.now();
+      log('download', { phase: 'start', source: 'probe' });
+      try {
+        const probed = await deps.probe(currentVersion.meta);
+        log('download', { phase: 'done', source: 'probe', ms: Date.now() - probeStarted });
+        if (probed && probed.newer === false && !schemaStale) {
+          const entry = await record('unchanged', { version: current.version });
+          return { updated: false, reason: 'unchanged', version: current.version, log: entry };
+        }
+        if (probed && probed.periods) periods = probed.periods;
+      } catch (err) {
+        const message = err && err.message ? err.message : 'probe failed';
+        log('download', { phase: 'error', source: 'probe', ms: Date.now() - probeStarted, error: message });
+        console.error('[lender-directory-refresh] probe failed', message);
+        const entry = await record('failed', { version: current && current.version, error: message });
+        return { updated: false, reason: 'failed', error: message, log: entry };
       }
-      if (probed && probed.periods) periods = probed.periods;
     } else if (periods && !core.periodsAreNewer(periods, currentVersion.meta) && !schemaStale) {
-      const log = await appendLog(store, { status: 'unchanged', version: current.version });
-      return { updated: false, reason: 'unchanged', version: current.version, log: log };
+      const entry = await record('unchanged', { version: current.version });
+      return { updated: false, reason: 'unchanged', version: current.version, log: entry };
     }
   }
   let version;
+  const buildStarted = Date.now();
   try {
-    if (deps.build) version = await deps.build(currentVersion);
-    else {
+    if (deps.build) {
+      log('normalize', { phase: 'start', source: 'build' });
+      version = await deps.build(currentVersion);
+      log('normalize', { phase: 'done', source: 'build', ms: Date.now() - buildStarted });
+    } else {
       version = await buildDataset({
         fetch: deps.fetch || fetch,
         now: deps.now,
@@ -417,42 +507,71 @@ async function runRefresh(deps) {
         hudText: deps.hudText,
         fannieHtml: deps.fannieHtml,
         freddieHtml: deps.freddieHtml,
+        log: log,
       });
     }
   } catch (err) {
-    const log = await appendLog(store, {
-      status: 'failed',
+    const message = err && err.message ? err.message : 'build failed';
+    if (deps.build) log('normalize', { phase: 'error', source: 'build', ms: Date.now() - buildStarted, error: message });
+    console.error('[lender-directory-refresh] build failed', message);
+    const entry = await record('failed', {
       version: current && current.version,
-      error: err && err.message ? err.message : 'build failed',
+      error: message,
     });
-    return { updated: false, reason: 'failed', error: err && err.message, log: log };
+    return { updated: false, reason: 'failed', error: message, log: entry };
   }
-  const validation = core.validateVersion(version, currentVersion && currentVersion.meta);
+  const validationStarted = Date.now();
+  log('validate', { phase: 'start' });
+  let validation;
+  try {
+    validation = core.validateVersion(version, currentVersion && currentVersion.meta);
+  } catch (err) {
+    const message = err && err.message ? err.message : 'validate failed';
+    log('validate', { phase: 'error', ms: Date.now() - validationStarted, error: message });
+    console.error('[lender-directory-refresh] validate failed', message);
+    const entry = await record('failed', { version: current && current.version, error: message });
+    return { updated: false, reason: 'failed', error: message, log: entry };
+  }
+  log('validate', { phase: 'done', ms: Date.now() - validationStarted, ok: !!validation.ok });
   if (!validation.ok) {
-    const log = await appendLog(store, {
-      status: 'validation_failed',
+    const entry = await record('validation_failed', {
       version: current && current.version,
       errors: validation.errors,
     });
-    return { updated: false, reason: 'validation_failed', validation: validation, version: current && current.version, log: log };
+    return { updated: false, reason: 'validation_failed', validation: validation, version: current && current.version, log: entry };
   }
-  await writeVersion(store, version);
+  const writeStarted = Date.now();
+  log('writeVersion', { phase: 'start' });
   const pointer = {
     version: version.version,
     previousVersion: current && current.version ? current.version : null,
     dataAsOf: version.meta.dataAsOf,
     updatedAt: version.meta.builtAt,
   };
-  await writeJson(store, 'current.json', pointer);
-  const log = await appendLog(store, {
-    status: 'published',
+  try {
+    await writeVersion(store, version);
+    log('writeVersion', { phase: 'done', ms: Date.now() - writeStarted });
+    await writeJson(store, 'current.json', pointer);
+  } catch (err) {
+    const message = err && err.message ? err.message : 'write failed';
+    log('writeVersion', { phase: 'error', ms: Date.now() - writeStarted, error: message });
+    console.error('[lender-directory-refresh] writeVersion failed', message);
+    const entry = await record('failed', {
+      version: current && current.version,
+      step: 'writeVersion',
+      error: message,
+    });
+    return { updated: false, reason: 'failed', error: message, log: entry };
+  }
+  const entry = await record('published', {
     version: version.version,
     previousVersion: pointer.previousVersion,
     counts: version.meta.counts,
     flags: version.meta.flags,
     dataAsOf: version.meta.dataAsOf,
   });
-  return { updated: true, version: version.version, dataAsOf: version.meta.dataAsOf, counts: version.meta.counts, flags: version.meta.flags, log: log };
+  console.log('[lender-directory-refresh] published ' + version.version + ' ' + (Date.now() - startedAt) + 'ms');
+  return { updated: true, version: version.version, dataAsOf: version.meta.dataAsOf, counts: version.meta.counts, flags: version.meta.flags, log: entry };
 }
 
 function openBlobStore(event) {
@@ -474,12 +593,15 @@ function openCliStore() {
 }
 
 module.exports = {
+  AGENCY_HEADERS,
   DEFAULT_URLS,
+  WRITE_BATCH,
   appendLog,
   buildDataset,
   fetchFdicCollection,
   forEachCsv,
   FDIC_FINANCIAL_FIELDS,
+  loadAgency,
   loadPartnerFile,
   loadPrivateLenders,
   ncuaZipUrl,

@@ -1,71 +1,90 @@
-// Monthly check for a new FDIC, NCUA, or SBA quarter.
-// Runs on the 15th at 09:00 UTC. The SBA FOIA files are large, so this
-// function is a background function (15 minute limit). A scheduled
-// function would stop at 30 seconds.
-//
-// Nothing is switched live until record counts stay within 20 percent of
-// the previous version and every state file is present. A failed agency
-// page keeps that agency's previous list.
+// Scheduled trigger for the lender directory refresh.
+// Netlify runs this on the 15th at 09:00 UTC, and when someone clicks
+// Run now. Both send a JSON body with next_run. This function only signs
+// a short request to the background function and returns. The download
+// and Blobs write happen there.
 
-const { runRefresh, openBlobStore, probeSources } = require('./_Lib/lender-directory-build');
-const { periodsAreNewer } = require('./_Lib/lender-directory-core');
+const { authorize, signHeaders } = require('./_Lib/lender-directory-refresh-auth');
 
-function isScheduler(event) {
+function parseBody(event) {
   let body = event && event.body;
   if (event && event.isBase64Encoded && body) {
     body = Buffer.from(body, 'base64').toString('utf8');
   }
+  if (body && typeof body === 'object') return body;
   try {
-    const parsed = typeof body === 'string' ? JSON.parse(body || '{}') : (body || {});
-    return !!(parsed && typeof parsed.next_run === 'string' && parsed.next_run);
+    return JSON.parse(body || '{}');
   } catch (err) {
-    return false;
+    return {};
   }
-}
-
-function authorized(event, env) {
-  if (isScheduler(event)) return true;
-  const expected = env && (env.LENDER_DIRECTORY_REFRESH_TOKEN || env.NETLIFY_AUTH_TOKEN);
-  if (!expected) return false;
-  const header = (event && event.headers) || {};
-  const auth = header.authorization || header.Authorization || '';
-  return auth === 'Bearer ' + expected;
 }
 
 function createHandler(deps) {
   const options = deps || {};
   return async function handler(event) {
     const env = options.env || process.env;
-    if (!options.allow && !authorized(event || {}, env)) {
-      return { statusCode: 401, body: JSON.stringify({ error: 'Not authorized' }) };
-    }
-    const store = options.store || options.getStore && options.getStore(event) || openBlobStore(event);
-    const fetchImpl = options.fetch || fetch;
-    const now = options.now || (() => new Date());
-    try {
-      const result = await runRefresh({
-        store: store,
-        fetch: fetchImpl,
-        now: now,
-        force: !!options.force,
-        build: options.build,
-        periods: options.periods,
-        probe: options.probe || (async (meta) => {
-          const periods = await probeSources({ fetch: fetchImpl, now: now });
-          return { newer: periodsAreNewer(periods, meta), periods: periods };
-        }),
-        periods: options.periods,
-      });
-      return { statusCode: 200, body: JSON.stringify(result) };
-    } catch (err) {
+    const parsed = parseBody(event);
+    const scheduler = !!(parsed && typeof parsed.next_run === 'string' && parsed.next_run);
+    const nowMs = typeof options.clock === 'function' ? Number(options.clock()) : Date.now();
+    const auth = authorize(event || {}, env, nowMs);
+    if (!scheduler && !auth.ok) {
+      console.error('[lender-directory-refresh] rejected', auth.status || 401, auth.error || 'Not authorized');
       return {
-        statusCode: 500,
-        body: JSON.stringify({ updated: false, error: err && err.message ? err.message : 'Refresh failed' }),
+        statusCode: auth.status || 401,
+        body: JSON.stringify({ error: auth.error || 'Not authorized' }),
       };
     }
+
+    const signed = signHeaders(env, nowMs);
+    if (!signed) {
+      console.error('[lender-directory-refresh] signing secret is not configured');
+      return {
+        statusCode: 500,
+        body: JSON.stringify({ triggered: false, error: 'Refresh signing secret is not configured' }),
+      };
+    }
+
+    const base = String(env.URL || 'https://forgedbyaris.com').replace(/\/$/, '');
+    const url = base + '/.netlify/functions/lender-directory-refresh-background';
+    console.log('[lender-directory-refresh] POST ' + url);
+    const fetchImpl = options.fetch || fetch;
+    const init = {
+      method: 'POST',
+      headers: Object.assign({ 'content-type': 'application/json' }, signed),
+      body: JSON.stringify({
+        source: scheduler ? 'schedule' : auth.via,
+        next_run: parsed.next_run || null,
+      }),
+    };
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      init.signal = AbortSignal.timeout(8000);
+    }
+
+    let res;
+    try {
+      res = await fetchImpl(url, init);
+    } catch (err) {
+      console.error('[lender-directory-refresh] trigger failed', err && err.message ? err.message : err);
+      return {
+        statusCode: 502,
+        body: JSON.stringify({ triggered: false, error: 'Background trigger failed' }),
+      };
+    }
+
+    const status = res && res.status ? res.status : 0;
+    console.log('[lender-directory-refresh] background responded ' + status);
+    if (status === 202) {
+      return { statusCode: 202, body: JSON.stringify({ triggered: true, status: status }) };
+    }
+    if (status >= 200 && status < 300) {
+      return { statusCode: 200, body: JSON.stringify({ triggered: true, status: status }) };
+    }
+    return {
+      statusCode: 502,
+      body: JSON.stringify({ triggered: false, status: status, error: 'Background trigger failed' }),
+    };
   };
 }
 
-exports.config = { background: true };
 exports.createHandler = createHandler;
 exports.handler = (event) => createHandler()(event);
