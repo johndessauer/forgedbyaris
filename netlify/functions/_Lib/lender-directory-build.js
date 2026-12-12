@@ -8,7 +8,7 @@ const core = require('./lender-directory-core');
 
 const FDIC_INSTITUTION_FIELDS = 'CERT,NAME,WEBADDR,ADDRESS,CITY,STALP,ZIP,ACTIVE';
 const FDIC_LOCATION_FIELDS = 'CERT,NAME,OFFNAME,ADDRESS,CITY,STALP,ZIP,COUNTY,MAINOFF';
-const FDIC_FINANCIAL_FIELDS = 'CERT,REPDTE,ASSET,LNRECONS,LNRENRES,LNREMULT';
+const FDIC_FINANCIAL_FIELDS = 'CERT,REPDTE,ASSET,LNRECONS,LNRENRES,LNREMULT,LNRERES,LNRERSFM,LNRECNFM';
 
 const DEFAULT_URLS = {
   hud: 'https://www.hud.gov/sites/dfiles/Housing/documents/Approved-MAP-Lenders.pdf',
@@ -260,6 +260,20 @@ async function loadAgency(deps, previousLenders) {
   return { lenders: lenders, flags: flags, hudUpdated: hudUpdated, fannieAsOf: fannieAsOf, freddieAsOf: freddieAsOf, previousLenders: previousLenders || [] };
 }
 
+function loadPrivateLenders(filePath) {
+  if (filePath) {
+    if (!fs.existsSync(filePath)) return { lenders: [] };
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (Array.isArray(parsed)) return { lenders: parsed };
+    return parsed && parsed.lenders ? parsed : { lenders: [] };
+  }
+  // require() is what the function bundler includes. A runtime fs read of
+  // data/ would be missing from the deployed function.
+  const parsed = require('../../../data/private-lenders.json');
+  if (Array.isArray(parsed)) return { lenders: parsed };
+  return parsed || { lenders: [] };
+}
+
 function loadPartnerFile(filePath) {
   if (filePath) {
     if (!fs.existsSync(filePath)) return [];
@@ -289,6 +303,7 @@ async function buildDataset(deps) {
   const sba504 = await loadSba(fetchImpl, periods.sba504Url, '504', periods.sba);
   const agency = await loadAgency(Object.assign({ fetch: fetchImpl }, deps, periods), deps.previousLenders);
   const partners = deps.partners || loadPartnerFile(deps.partnersPath);
+  const privateLenders = deps.privateLenders || loadPrivateLenders(deps.privateLendersPath).lenders;
   let version = core.assembleVersion({
     fdic: fdic,
     ncua: ncua,
@@ -296,6 +311,7 @@ async function buildDataset(deps) {
     sba504: sba504,
     agency: agency.lenders,
     partners: partners,
+    privateLenders: privateLenders,
     builtAt: (deps.now ? deps.now() : new Date()).toISOString(),
     quarterEnding: periods.fdic,
     hudUpdated: agency.hudUpdated,
@@ -371,15 +387,16 @@ async function runRefresh(deps) {
   const current = await readCurrent(store);
   const currentVersion = current ? await readVersion(store, current.version) : null;
   let periods = deps.periods || null;
+  const schemaStale = !!(currentVersion && ((currentVersion.meta && currentVersion.meta.schema) || 1) < core.SCHEMA_VERSION);
   if (!deps.force && currentVersion) {
     if (!periods && deps.probe) {
       const probed = await deps.probe(currentVersion.meta);
-      if (probed && probed.newer === false) {
+      if (probed && probed.newer === false && !schemaStale) {
         const log = await appendLog(store, { status: 'unchanged', version: current.version });
         return { updated: false, reason: 'unchanged', version: current.version, log: log };
       }
       if (probed && probed.periods) periods = probed.periods;
-    } else if (periods && !core.periodsAreNewer(periods, currentVersion.meta)) {
+    } else if (periods && !core.periodsAreNewer(periods, currentVersion.meta) && !schemaStale) {
       const log = await appendLog(store, { status: 'unchanged', version: current.version });
       return { updated: false, reason: 'unchanged', version: current.version, log: log };
     }
@@ -395,6 +412,8 @@ async function runRefresh(deps) {
         previousLenders: currentVersion ? currentVersion.lenders : [],
         partners: deps.partners,
         partnersPath: deps.partnersPath,
+        privateLenders: deps.privateLenders,
+        privateLendersPath: deps.privateLendersPath,
         hudText: deps.hudText,
         fannieHtml: deps.fannieHtml,
         freddieHtml: deps.freddieHtml,
@@ -460,7 +479,9 @@ module.exports = {
   buildDataset,
   fetchFdicCollection,
   forEachCsv,
+  FDIC_FINANCIAL_FIELDS,
   loadPartnerFile,
+  loadPrivateLenders,
   ncuaZipUrl,
   openBlobStore,
   openCliStore,

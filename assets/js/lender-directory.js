@@ -14,7 +14,16 @@
     ['construction', 'Construction & Development'],
     ['sba_commercial', 'SBA Commercial'],
     ['mh_rv', 'Mobile Home / RV Parks'],
+    ['fix_and_flip', 'Fix & Flip / Rehab (1-4 units)'],
+    ['dscr_rental', 'DSCR / Long-Term Rental (1-4 units)'],
+    ['construction_1_4', 'Residential Construction (1-4 units)'],
   ];
+
+  var RESIDENTIAL = {
+    fix_and_flip: true,
+    dscr_rental: true,
+    construction_1_4: true,
+  };
 
   var STATES = [
     ['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'],
@@ -65,11 +74,24 @@
     return [parts.address, parts.city, parts.state, parts.zip].filter(Boolean).join(', ');
   }
 
+  function formatVerified(iso) {
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    if (!match) return String(iso || '');
+    return months[Number(match[2]) - 1] + ' ' + Number(match[3]) + ', ' + match[1];
+  }
+
   function renderCard(card) {
     var badges = (card.badges || []).map(function (badge) {
       var partner = badge === 'FORGE Partner' ? ' ld-badge-partner' : '';
       return '<span class="ld-badge' + partner + '">' + escapeHtml(badge) + '</span>';
     }).join('');
+    var programs = (card.programs || []).map(function (label) {
+      return '<span class="ld-badge ld-badge-program">' + escapeHtml(label) + '</span>';
+    }).join('');
+    if (card.partnerBadge) {
+      badges += '<span class="ld-badge ld-badge-partner">' + escapeHtml(card.partnerBadge) + '</span>';
+    }
     var contact = '';
     if (card.contact && (card.contact.name || card.contact.title)) {
       contact += '<div class="ld-contact"><strong>' + escapeHtml(card.contact.name || '') + '</strong>';
@@ -85,6 +107,9 @@
     if (card.website) {
       contact += '<a class="ld-link" href="' + escapeHtml(card.website) + '" target="_blank" rel="noopener noreferrer">Website</a>';
     }
+    if (card.featured && card.referralUrl) {
+      contact += '<a class="ld-link" href="' + escapeHtml(card.referralUrl) + '" target="_blank" rel="sponsored noopener noreferrer">Apply</a>';
+    }
     var hq = card.hq && (card.hq.address || card.hq.city) ? '<div class="ld-hq">Headquarters: ' + escapeHtml(addressLine(card.hq)) + '</div>' : '';
     var offices = (card.localOffices || []).map(function (office) {
       var hours = office.hours ? '<span class="ld-hours">' + escapeHtml(office.hours) + '</span>' : '';
@@ -95,14 +120,29 @@
       more = '<button type="button" class="ld-more" data-lender="' + escapeHtml(card.id) + '">See all ' + card.localOfficeCount + ' locations</button>';
     }
     var sources = (card.sources || []).map(function (source) {
-      return '<a href="' + escapeHtml(source.url) + '" target="_blank" rel="noopener noreferrer">Source: ' + escapeHtml(source.label) + '</a>';
+      var label = source.id === 'lender-site' ? 'Lender website' : source.label;
+      return '<a href="' + escapeHtml(source.url) + '" target="_blank" rel="noopener noreferrer">Source: ' + escapeHtml(label) + '</a>';
     }).join('');
+    var terms = '';
+    if (card.loanRange || card.ltvNote) {
+      var bits = [];
+      if (card.loanRange) bits.push('Loan size ' + card.loanRange);
+      if (card.ltvNote) bits.push(card.ltvNote);
+      terms = '<p class="ld-terms">' + escapeHtml(bits.join(' · ')) + '</p>';
+    }
+    var verified = card.verifiedAt
+      ? '<p class="ld-verified">Details from the lender\'s website, verified ' + escapeHtml(formatVerified(card.verifiedAt)) + '; terms change, confirm with the lender</p>'
+      : '';
+    var statesNote = card.statesNote ? '<p class="ld-states">' + escapeHtml(card.statesNote) + '</p>' : '';
     var disclosure = card.partner && card.partnerDisclosure
       ? '<p class="ld-disclosure">' + escapeHtml(card.partnerDisclosure) + '</p>'
       : '';
     return '<article class="ld-card" data-id="' + escapeHtml(card.id) + '">' +
-      '<header><h3>' + escapeHtml(card.name) + '</h3><div class="ld-badges">' + badges + '</div></header>' +
+      '<header><h3>' + escapeHtml(card.name) + '</h3><div class="ld-badges">' + badges + programs + '</div></header>' +
       '<p class="ld-why">' + escapeHtml(card.why) + '</p>' +
+      terms +
+      statesNote +
+      verified +
       hq +
       (offices ? '<ul class="ld-offices">' + offices + '</ul>' : '') +
       more +
@@ -124,12 +164,24 @@
     var offset = 0;
     var lastSection = '';
 
+    function residentialSelected() {
+      return !!RESIDENTIAL[assetSelect.value];
+    }
+
+    function syncAssetChrome() {
+      var minLabel = doc.getElementById('ld-min-label');
+      var notice = doc.getElementById('ld-private-notice');
+      var residential = residentialSelected();
+      if (minLabel) minLabel.hidden = residential;
+      if (notice) notice.hidden = !residential;
+    }
+
     function params(nextOffset) {
       return new URLSearchParams({
         state: stateSelect.value,
         asset: assetSelect.value,
         type: doc.getElementById('ld-type').value || 'all',
-        min: doc.getElementById('ld-min').value || '0',
+        min: residentialSelected() ? '0' : (doc.getElementById('ld-min').value || '0'),
         q: doc.getElementById('ld-q').value || '',
         offset: String(nextOffset || 0),
         limit: String(PAGE_SIZE),
@@ -192,6 +244,8 @@
       more.hidden = !body.hasMore;
     }
 
+    assetSelect.addEventListener('change', syncAssetChrome);
+    syncAssetChrome();
     doc.getElementById('ld-search').addEventListener('click', function () { search(false); });
     doc.getElementById('ld-show-more').addEventListener('click', function () { search(true); });
     doc.getElementById('ld-results').addEventListener('click', async function (event) {
@@ -219,5 +273,5 @@
     });
   }
 
-  return { ASSETS: ASSETS, STATES: STATES, askAris: askAris, start: start, escapeHtml: escapeHtml };
+  return { ASSETS: ASSETS, STATES: STATES, askAris: askAris, renderCard: renderCard, start: start, escapeHtml: escapeHtml };
 });
