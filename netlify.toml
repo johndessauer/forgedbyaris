@@ -313,9 +313,8 @@
 [functions.aris-talk-pack-webhook]
   timeout = 26
 
-# Monthly check for a new FDIC, NCUA, or SBA quarter. The function is a
-# background function so the SBA download can finish; a plain schedule
-# stops at 30 seconds.
+# Monthly check for a new FDIC, NCUA, or SBA quarter. The 15th at 09:00 UTC.
+# This handler only starts lender-directory-refresh-background.
 [functions.lender-directory-refresh]
   schedule = "0 9 15 * *"
 

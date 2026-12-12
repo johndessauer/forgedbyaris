@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -7,6 +8,7 @@ const core = require('../netlify/functions/_Lib/lender-directory-core');
 const build = require('../netlify/functions/_Lib/lender-directory-build');
 const api = require('../netlify/functions/lender-directory');
 const refresh = require('../netlify/functions/lender-directory-refresh');
+const background = require('../netlify/functions/lender-directory-refresh-background');
 const client = require('../assets/js/lender-directory');
 
 const ROOT = path.join(__dirname, '..');
@@ -469,7 +471,10 @@ test('refresh publishes only after validation and leaves the current version whe
   assert.equal(current.previousVersion, older.version);
   assert.ok(store.files.has('v/' + version.version + '/presence/IN.json'));
   assert.ok(store.files.has('v/' + version.version + '/sba/TX.json'));
-  assert.equal(store.files.get('logs/latest.json').status, 'published');
+  const latest = store.files.get('logs/latest.json');
+  assert.equal(latest.status, 'published');
+  assert.equal(latest.steps.some((step) => step.step === 'validate' && step.phase === 'done'), true);
+  assert.equal(latest.steps.some((step) => step.step === 'writeVersion' && step.phase === 'done'), true);
 });
 
 test('the search API requires an active membership and does not serve a missing dataset', async () => {
@@ -504,17 +509,315 @@ test('the search API requires an active membership and does not serve a missing 
   assert.equal(empty.statusCode, 503);
 });
 
-test('the scheduled refresh rejects a public caller and accepts the scheduler', async () => {
-  const closed = await refresh.createHandler({ store: memoryStore() })({ httpMethod: 'POST', body: '{}' });
-  assert.equal(closed.statusCode, 401);
-  const opened = await refresh.createHandler({
-    allow: true,
+const FIXED_TS = 1700000000000;
+const MEMBER_SECRET = 'memberstack-test-secret';
+const REFRESH_SECRET = 'refresh-test-secret';
+
+function refreshSig(secret, ts) {
+  return crypto.createHmac('sha256', secret).update('forge-lender-directory-refresh-v1:' + ts).digest('hex');
+}
+
+function backgroundHandler(env, extra) {
+  return background.createHandler(Object.assign({
+    env: env,
+    clock: () => FIXED_TS,
     store: memoryStore(),
+    now: () => new Date('2026-12-12T00:00:00Z'),
     periods: { fdic: '2026-09-30', ncua: '2026-09-30', sba: '2026-09-30' },
     build: async () => version,
-  })({ httpMethod: 'POST', body: JSON.stringify({ next_run: '2027-01-15T09:00:00Z' }) });
-  assert.equal(opened.statusCode, 200);
-  assert.equal(JSON.parse(opened.body).updated, true);
+  }, extra || {}));
+}
+
+test('the scheduled refresh dispatches a signed background POST', async () => {
+  const env = { MEMBERSTACK_SECRET_KEY: MEMBER_SECRET, URL: 'https://forgedbyaris.com/' };
+  let unexpected = false;
+  const closed = await refresh.createHandler({
+    env: env,
+    fetch: async () => { unexpected = true; return { status: 202 }; },
+  })({ httpMethod: 'POST', body: '{}' });
+  assert.equal(closed.statusCode, 401);
+  assert.equal(unexpected, false);
+
+  let captured;
+  const opened = await refresh.createHandler({
+    env: env,
+    clock: () => FIXED_TS,
+    fetch: async (url, init) => {
+      captured = { url: url, init: init };
+      return { status: 202, ok: true };
+    },
+  })({ httpMethod: 'POST', body: JSON.stringify({ next_run: '2027-01-15T09:00:00.000Z' }) });
+  assert.equal(opened.statusCode, 202);
+  assert.deepEqual(JSON.parse(opened.body), { triggered: true, status: 202 });
+  assert.equal(captured.url, 'https://forgedbyaris.com/.netlify/functions/lender-directory-refresh-background');
+  assert.equal(captured.init.method, 'POST');
+  assert.equal(captured.init.headers['x-forge-refresh-ts'], String(FIXED_TS));
+  assert.equal(captured.init.headers['x-forge-refresh-sig'], refreshSig(MEMBER_SECRET, FIXED_TS));
+  assert.equal(JSON.stringify(captured.init).includes(MEMBER_SECRET), false);
+
+  const ran = await backgroundHandler({ MEMBERSTACK_SECRET_KEY: MEMBER_SECRET })({
+    httpMethod: 'POST',
+    headers: captured.init.headers,
+    body: captured.init.body,
+  });
+  assert.equal(ran.statusCode, 200);
+  assert.equal(JSON.parse(ran.body).updated, true);
+
+  const encoded = Buffer.from(JSON.stringify({ next_run: '2027-01-15T09:00:00.000Z' })).toString('base64');
+  let decoded = false;
+  const fromB64 = await refresh.createHandler({
+    env: env,
+    clock: () => FIXED_TS,
+    fetch: async () => { decoded = true; return { status: 202 }; },
+  })({ httpMethod: 'POST', isBase64Encoded: true, body: encoded });
+  assert.equal(fromB64.statusCode, 202);
+  assert.equal(decoded, true);
+
+  let bearerCalled = false;
+  const manual = await refresh.createHandler({
+    env: { LENDER_DIRECTORY_REFRESH_TOKEN: REFRESH_SECRET, URL: 'https://forgedbyaris.com' },
+    clock: () => FIXED_TS,
+    fetch: async (url, init) => {
+      bearerCalled = true;
+      assert.equal(init.headers['x-forge-refresh-sig'], refreshSig(REFRESH_SECRET, FIXED_TS));
+      return { status: 200, ok: true };
+    },
+  })({
+    httpMethod: 'POST',
+    headers: { Authorization: 'Bearer ' + REFRESH_SECRET },
+    body: '{}',
+  });
+  assert.equal(bearerCalled, true);
+  assert.equal(manual.statusCode, 200);
+  assert.deepEqual(JSON.parse(manual.body), { triggered: true, status: 200 });
+
+  let fetched = false;
+  const denied = await refresh.createHandler({
+    env: { LENDER_DIRECTORY_REFRESH_TOKEN: REFRESH_SECRET },
+    fetch: async () => { fetched = true; return { status: 202 }; },
+  })({ httpMethod: 'POST', headers: { Authorization: 'Bearer wrong' }, body: '{}' });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(fetched, false);
+
+  assert.equal(refresh.config, undefined);
+  assert.equal(background.config, undefined);
+  const triggerSrc = read('netlify/functions/lender-directory-refresh.js');
+  const workerSrc = read('netlify/functions/lender-directory-refresh-background.js');
+  assert.equal(/exports\.config\s*=/.test(triggerSrc), false);
+  assert.equal(triggerSrc.includes('runRefresh'), false);
+  assert.equal(triggerSrc.includes('15 minute'), false);
+  assert.match(triggerSrc, /lender-directory-refresh-background/);
+  assert.equal(/exports\.config\s*=/.test(workerSrc), false);
+  assert.match(workerSrc, /runRefresh/);
+  assert.match(workerSrc, /probeSources/);
+  assert.equal(read('netlify.toml').includes('15 minute'), false);
+  assert.match(read('netlify/functions/_Lib/lender-directory-refresh-auth.js'), /timingSafeEqual/);
+  assert.match(read('netlify/functions/_Lib/lender-directory-refresh-auth.js'), /forge-lender-directory-refresh-v1/);
+});
+
+test('the background refresh accepts bearer and HMAC and rejects bad signatures', async () => {
+  let builds = 0;
+  const missing = await background.createHandler({
+    env: { MEMBERSTACK_SECRET_KEY: MEMBER_SECRET },
+    clock: () => FIXED_TS,
+    store: memoryStore(),
+    build: async () => { builds += 1; return version; },
+  })({ httpMethod: 'POST', body: '{}' });
+  assert.equal(missing.statusCode, 401);
+  assert.equal(builds, 0);
+
+  const invalid = await backgroundHandler({ MEMBERSTACK_SECRET_KEY: MEMBER_SECRET })({
+    httpMethod: 'POST',
+    headers: { 'x-forge-refresh-ts': String(FIXED_TS), 'x-forge-refresh-sig': 'deadbeef' },
+    body: '{}',
+  });
+  assert.equal(invalid.statusCode, 403);
+  assert.equal(JSON.parse(invalid.body).error, 'Invalid signature');
+
+  const shortSig = await backgroundHandler({ MEMBERSTACK_SECRET_KEY: MEMBER_SECRET })({
+    httpMethod: 'POST',
+    headers: { 'x-forge-refresh-ts': String(FIXED_TS), 'x-forge-refresh-sig': 'abc' },
+    body: '{}',
+  });
+  assert.equal(shortSig.statusCode, 403);
+
+  const old = FIXED_TS - (5 * 60 * 1000) - 1;
+  const expired = await backgroundHandler({ MEMBERSTACK_SECRET_KEY: MEMBER_SECRET })({
+    httpMethod: 'POST',
+    headers: {
+      'X-Forge-Refresh-Ts': String(old),
+      'X-Forge-Refresh-Sig': refreshSig(MEMBER_SECRET, old),
+    },
+    body: '{}',
+  });
+  assert.equal(expired.statusCode, 403);
+  assert.equal(JSON.parse(expired.body).error, 'Expired signature');
+
+  const edge = FIXED_TS - (5 * 60 * 1000);
+  const withinWindow = await backgroundHandler({ MEMBERSTACK_SECRET_KEY: MEMBER_SECRET })({
+    httpMethod: 'POST',
+    headers: {
+      'x-forge-refresh-ts': String(edge),
+      'x-forge-refresh-sig': refreshSig(MEMBER_SECRET, edge),
+    },
+    body: '{}',
+  });
+  assert.equal(withinWindow.statusCode, 200);
+  assert.equal(JSON.parse(withinWindow.body).updated, true);
+
+  const wrongKey = await backgroundHandler({
+    LENDER_DIRECTORY_REFRESH_TOKEN: REFRESH_SECRET,
+    MEMBERSTACK_SECRET_KEY: MEMBER_SECRET,
+  })({
+    httpMethod: 'POST',
+    headers: {
+      'x-forge-refresh-ts': String(FIXED_TS),
+      'x-forge-refresh-sig': refreshSig(MEMBER_SECRET, FIXED_TS),
+    },
+    body: '{}',
+  });
+  assert.equal(wrongKey.statusCode, 403);
+
+  const rightKey = await backgroundHandler({
+    LENDER_DIRECTORY_REFRESH_TOKEN: REFRESH_SECRET,
+    MEMBERSTACK_SECRET_KEY: MEMBER_SECRET,
+  })({
+    httpMethod: 'POST',
+    headers: {
+      'x-forge-refresh-ts': String(FIXED_TS),
+      'x-forge-refresh-sig': refreshSig(REFRESH_SECRET, FIXED_TS),
+    },
+    body: '{}',
+  });
+  assert.equal(rightKey.statusCode, 200);
+  assert.equal(JSON.parse(rightKey.body).updated, true);
+
+  const bearer = await backgroundHandler({ LENDER_DIRECTORY_REFRESH_TOKEN: REFRESH_SECRET })({
+    httpMethod: 'POST',
+    headers: { Authorization: 'Bearer ' + REFRESH_SECRET },
+    body: '{}',
+  });
+  assert.equal(bearer.statusCode, 200);
+  assert.equal(JSON.parse(bearer.body).updated, true);
+
+  const badBearer = await backgroundHandler({ LENDER_DIRECTORY_REFRESH_TOKEN: REFRESH_SECRET })({
+    httpMethod: 'POST',
+    headers: { Authorization: 'Bearer nope' },
+    body: '{}',
+  });
+  assert.equal(badBearer.statusCode, 403);
+  assert.equal(JSON.parse(badBearer.body).error, 'Invalid token');
+
+  const netlifyBearer = await backgroundHandler({ NETLIFY_AUTH_TOKEN: 'netlify-test-token' })({
+    httpMethod: 'POST',
+    headers: { authorization: 'Bearer netlify-test-token' },
+    body: '{}',
+  });
+  assert.equal(netlifyBearer.statusCode, 200);
+  const netlifyLog = JSON.parse(netlifyBearer.body).log;
+  assert.equal(netlifyLog.status, 'published');
+  assert.equal(netlifyLog.steps.some((step) => step.step === 'writeVersion' && step.phase === 'done'), true);
+});
+
+test('writeVersion writes blob files in batches of 10', async () => {
+  assert.equal(build.WRITE_BATCH, 10);
+  const store = memoryStore();
+  let active = 0;
+  let maxActive = 0;
+  const realSet = store.setJSON.bind(store);
+  store.setJSON = async function (key, value) {
+    active += 1;
+    if (active > maxActive) maxActive = active;
+    await new Promise((resolve) => setImmediate(resolve));
+    active -= 1;
+    return realSet(key, value);
+  };
+  await build.writeVersion(store, version);
+  assert.equal(maxActive, 10);
+  assert.equal(active, 0);
+  const prefix = 'v/' + version.version + '/';
+  const written = Array.from(store.files.keys()).filter((key) => key.indexOf(prefix) === 0);
+  assert.equal(written.length, 2 + (core.STATES.length * 2));
+  assert.deepEqual(store.files.get(prefix + 'presence/IN.json'), version.presence.IN || []);
+  assert.deepEqual(store.files.get(prefix + 'sba/TX.json'), version.sba.TX || {});
+  assert.deepEqual(store.files.get(prefix + 'meta.json'), version.meta);
+});
+
+test('Fannie Mae fetch sends a browser User-Agent', async () => {
+  const seen = [];
+  const fetchImpl = async (url, options) => {
+    seen.push({ url: String(url), headers: (options && options.headers) || {} });
+    return {
+      ok: true,
+      status: 200,
+      text: async () => '<h2>Example Lender LLC</h2><p>Pat Lee</p> pat@example.com',
+      arrayBuffer: async () => new ArrayBuffer(0),
+    };
+  };
+  await build.loadAgency({
+    fetch: fetchImpl,
+    now: () => new Date('2026-12-12T00:00:00Z'),
+  });
+  const fannie = seen.find((call) => call.url.indexOf('fanniemae.com') !== -1);
+  const hud = seen.find((call) => call.url.indexOf('hud.gov') !== -1);
+  const freddie = seen.find((call) => call.url.indexOf('freddiemac.com') !== -1);
+  assert.ok(fannie);
+  assert.ok(hud);
+  assert.ok(freddie);
+  for (const call of [fannie, hud, freddie]) {
+    assert.match(call.headers['User-Agent'], /Mozilla\/5.0/);
+    assert.equal(call.headers['User-Agent'], build.AGENCY_HEADERS['User-Agent']);
+    assert.match(call.headers.Accept, /text\/html/);
+    assert.match(call.headers.Accept, /application\/xhtml\+xml/);
+    assert.equal(call.headers.Accept, build.AGENCY_HEADERS.Accept);
+  }
+});
+
+test('refresh failures are stored and a log error does not hide a published version', async () => {
+  const failedStore = memoryStore();
+  const failed = await build.runRefresh({
+    store: failedStore,
+    force: true,
+    build: async () => { throw new Error('download exploded'); },
+  });
+  assert.equal(failed.updated, false);
+  assert.equal(failed.reason, 'failed');
+  assert.match(failedStore.files.get('logs/latest.json').error, /download exploded/);
+  assert.equal(failedStore.files.get('logs/latest.json').status, 'failed');
+
+  const writeStore = memoryStore();
+  const realWrite = writeStore.setJSON.bind(writeStore);
+  writeStore.setJSON = async function (key, value) {
+    if (String(key).indexOf('/presence/') !== -1) throw new Error('blob write failed');
+    return realWrite(key, value);
+  };
+  const writeFailed = await build.runRefresh({
+    store: writeStore,
+    force: true,
+    build: async () => version,
+  });
+  assert.equal(writeFailed.updated, false);
+  assert.equal(writeFailed.reason, 'failed');
+  assert.match(writeFailed.error, /blob write failed/);
+  assert.equal(writeStore.files.get('logs/latest.json').status, 'failed');
+  assert.equal(writeStore.files.get('logs/latest.json').step, 'writeVersion');
+  assert.equal(await build.readCurrent(writeStore), null);
+
+  const quiet = memoryStore();
+  const realQuiet = quiet.setJSON.bind(quiet);
+  quiet.setJSON = async function (key, value) {
+    if (String(key).indexOf('logs/') === 0) throw new Error('log blob failed');
+    return realQuiet(key, value);
+  };
+  const published = await build.runRefresh({
+    store: quiet,
+    force: true,
+    build: async () => version,
+  });
+  assert.equal(published.updated, true);
+  assert.equal(published.version, version.version);
+  const current = await build.readCurrent(quiet);
+  assert.equal(current.version, version.version);
 });
 
 test('CSV and ZIP readers keep quoted fields and deflated entries', () => {
