@@ -6,6 +6,17 @@
   if (root) root.ForgeLenderDirectory = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   var PAGE_SIZE = 25;
+  var OFFICE_PREVIEW = 3;
+
+  var TYPE_LABELS = {
+    all: 'All lenders',
+    bank: 'Banks',
+    credit_union: 'Credit Unions',
+    sba: 'SBA 7(a)/504 Lenders',
+    agency: 'Agency Multifamily',
+    private: 'Private / Investor Lenders',
+    partner: 'FORGE Partners',
+  };
 
   var ASSETS = [
     ['multifamily', 'Apartments / Multifamily (5+ units)'],
@@ -81,6 +92,131 @@
     return months[Number(match[2]) - 1] + ' ' + Number(match[3]) + ', ' + match[1];
   }
 
+  function rankedBy(quarter) {
+    return quarter
+      ? 'ranked by federal ' + quarter + ' call-report balances'
+      : 'ranked by federal call-report balances';
+  }
+
+  function depositoryWho(type, capital) {
+    var who = type === 'bank'
+      ? 'local FDIC banks'
+      : type === 'credit_union'
+        ? 'local credit unions'
+        : 'local banks and credit unions';
+    if (capital === false) return who;
+    return who.charAt(0).toUpperCase() + who.slice(1);
+  }
+
+  function onBooks(type, holding, quarter, capital) {
+    return depositoryWho(type, capital) + ' actively holding ' + holding + ' on their own books, ' + rankedBy(quarter);
+  }
+
+  function resultsExplainer(asset, type, quarter, assetLabel) {
+    if (type === 'partner') {
+      return 'FORGE Partners included for ' + (assetLabel || 'this financing type') + '.';
+    }
+    if (asset === 'multifamily') {
+      if (type === 'agency') return 'HUD / FHA MAP, Fannie Mae DUS, and Freddie Mac Optigo lenders approved to finance multifamily properties of 5 or more units.';
+      if (type === 'sba') return 'SBA 7(a) and 504 programs finance small-business and owner-occupied commercial real estate; multifamily (5+ unit) listings here come from call reports and HUD, Fannie Mae, and Freddie Mac approvals.';
+      if (type === 'private') return 'Private investor lenders are not ranked on multifamily call-report balances; 5+ unit results come from FDIC, NCUA, HUD, Fannie Mae, and Freddie Mac records.';
+      if (type === 'all') return 'HUD, Fannie Mae, and Freddie Mac agency lenders, plus ' + onBooks('all', '5+ unit multifamily loans', quarter, false) + '.';
+      return onBooks(type, '5+ unit multifamily loans', quarter) + '.';
+    }
+    if (asset === 'commercial') {
+      if (type === 'sba') return 'SBA lenders with approved commercial real estate loans in this state, from SBA 7(a) and 504 FOIA records.';
+      if (type === 'agency') return 'Commercial matches come from call-report commercial real estate balances and SBA commercial real estate loans, not from HUD, Fannie Mae, or Freddie Mac multifamily programs.';
+      if (type === 'private') return 'Private investor lenders are not ranked on commercial call-report balances; commercial results come from FDIC, NCUA, and SBA records.';
+      if (type === 'all') return onBooks('all', 'commercial real estate loans', quarter) + ', plus SBA lenders with commercial real estate loans in this state.';
+      return onBooks(type, 'commercial real estate loans', quarter) + '.';
+    }
+    if (asset === 'construction') {
+      if (type === 'sba' || type === 'agency' || type === 'private') return 'Construction and development matches are institutions holding construction and land development loans on their own books in federal call reports.';
+      return onBooks(type, 'construction and land development loans', quarter) + '.';
+    }
+    if (asset === 'self_storage') {
+      if (type === 'sba') return 'SBA lenders that funded self-storage loans in this state, from SBA FOIA records.';
+      if (type === 'bank') return 'FDIC banks holding commercial real estate loans, listed for self-storage when no self-storage-coded SBA loan is on file for that bank.';
+      if (type === 'credit_union' || type === 'agency' || type === 'private') return 'Self-storage matches are SBA lenders with self-storage loans in this state, with FDIC banks holding commercial real estate loans used only as a backfill.';
+      return 'SBA lenders that funded self-storage loans in this state, with FDIC banks that hold commercial real estate loans included when no self-storage-coded SBA loan is on file.';
+    }
+    if (asset === 'sba_commercial') {
+      return 'SBA 7(a) and 504 lenders with approved small-business loans in this state, ranked by approval count in SBA FOIA records.';
+    }
+    if (asset === 'mh_rv') {
+      if (type === 'agency') return 'HUD / FHA MAP, Fannie Mae DUS, and Freddie Mac Optigo multifamily lenders, with Freddie Mac describing its Conventional lenders as covering manufactured housing communities; confirm park lending directly.';
+      if (type === 'sba') return 'SBA lenders that funded RV park and campground loans in this state, from SBA FOIA records; confirm park lending directly.';
+      if (type === 'bank' || type === 'credit_union') return onBooks(type, 'multifamily or commercial real estate loans', quarter) + ', listed for mobile-home and RV parks; confirm park lending directly.';
+      return 'Agency multifamily lenders, SBA lenders with RV park and campground loans in this state, and local banks and credit unions holding multifamily or commercial real estate loans; confirm park lending directly.';
+    }
+    if (asset === 'fix_and_flip' || asset === 'dscr_rental' || asset === 'construction_1_4') {
+      var product = asset === 'dscr_rental'
+        ? 'DSCR long-term rental'
+        : asset === 'construction_1_4'
+          ? 'ground-up construction'
+          : 'fix-and-flip rehab';
+      var bankBook = asset === 'construction_1_4'
+        ? 'active 1\u20134 family construction portfolios'
+        : 'active 1\u20134 family real estate portfolios';
+      if (type === 'private') return 'National private investor lenders offering ' + product + ' loans.';
+      if (type === 'bank') {
+        var confirm = asset === 'dscr_rental'
+          ? 'confirm DSCR rental lending directly'
+          : asset === 'construction_1_4'
+            ? 'confirm investor construction lending directly'
+            : 'confirm investor and rehab lending directly';
+        return 'Local FDIC banks with ' + bankBook + ', ' + rankedBy(quarter) + '; ' + confirm + '.';
+      }
+      if (type === 'credit_union' || type === 'sba' || type === 'agency') {
+        return 'This search lists national private investor lenders offering ' + product + ' loans and local FDIC banks with ' + bankBook + '.';
+      }
+      return 'National private investor lenders offering ' + product + ' loans, alongside local FDIC banks with ' + bankBook + '.';
+    }
+    return 'Lenders matched from public federal records and lender websites for ' + (assetLabel || 'this financing type') + '.';
+  }
+
+  function resultsSummary(input) {
+    var query = input || {};
+    var type = query.type || 'all';
+    var typeLabel = TYPE_LABELS[type] || '';
+    var title = [query.stateName, query.assetLabel, typeLabel].filter(Boolean).join(' \u00b7 ');
+    return {
+      title: title,
+      text: resultsExplainer(query.asset || '', type, query.quarter || '', query.assetLabel || ''),
+    };
+  }
+
+  function renderSummary(input) {
+    var summary = input && input.title != null ? input : resultsSummary(input);
+    return '<h2 class="ld-summary-title">' + escapeHtml(summary.title) + '</h2>' +
+      '<p class="ld-summary-text">' + escapeHtml(summary.text) + '</p>';
+  }
+
+  function renderOfficeItem(office) {
+    var hours = office.hours ? '<span class="ld-hours">' + escapeHtml(office.hours) + '</span>' : '';
+    return '<li>' + escapeHtml(office.name ? office.name + ' \u2014 ' : '') + escapeHtml(addressLine(office)) + hours + '</li>';
+  }
+
+  function officeCount(card, offices) {
+    var count = Number(card && card.localOfficeCount);
+    if (!isFinite(count) || count < offices.length) count = offices.length;
+    return count;
+  }
+
+  function officeBlock(card, expanded) {
+    var offices = (card && card.localOffices) || [];
+    var total = officeCount(card, offices);
+    var shown = expanded ? offices : offices.slice(0, OFFICE_PREVIEW);
+    var list = shown.length ? '<ul class="ld-offices">' + shown.map(renderOfficeItem).join('') + '</ul>' : '';
+    if (total <= OFFICE_PREVIEW) return list;
+    var label = expanded ? 'Show fewer locations' : ('See all ' + total + ' locations');
+    var embedded = offices.length >= total
+      ? ' data-offices="' + escapeHtml(JSON.stringify(offices)) + '"'
+      : '';
+    return list +
+      '<button type="button" class="ld-more" data-lender="' + escapeHtml((card && card.id) || '') + '" data-count="' + total + '"' + embedded + ' aria-expanded="' + (expanded ? 'true' : 'false') + '">' + label + '</button>';
+  }
+
   function renderCard(card) {
     var badges = (card.badges || []).map(function (badge) {
       var partner = badge === 'FORGE Partner' ? ' ld-badge-partner' : '';
@@ -111,14 +247,9 @@
       contact += '<a class="ld-link" href="' + escapeHtml(card.referralUrl) + '" target="_blank" rel="sponsored noopener noreferrer">Apply</a>';
     }
     var hq = card.hq && (card.hq.address || card.hq.city) ? '<div class="ld-hq">Headquarters: ' + escapeHtml(addressLine(card.hq)) + '</div>' : '';
-    var offices = (card.localOffices || []).map(function (office) {
-      var hours = office.hours ? '<span class="ld-hours">' + escapeHtml(office.hours) + '</span>' : '';
-      return '<li>' + escapeHtml(office.name ? office.name + ' — ' : '') + escapeHtml(addressLine(office)) + hours + '</li>';
-    }).join('');
-    var more = '';
-    if (card.localOfficeCount > (card.localOffices || []).length) {
-      more = '<button type="button" class="ld-more" data-lender="' + escapeHtml(card.id) + '">See all ' + card.localOfficeCount + ' locations</button>';
-    }
+    var lends = card.lendsOn
+      ? '<p class="ld-lends"><span class="ld-lends-label">Lends on:</span> ' + escapeHtml(card.lendsOn) + '</p>'
+      : '';
     var sources = (card.sources || []).map(function (source) {
       var label = source.id === 'lender-site' ? 'Lender website' : source.label;
       return '<a href="' + escapeHtml(source.url) + '" target="_blank" rel="noopener noreferrer">Source: ' + escapeHtml(label) + '</a>';
@@ -139,13 +270,13 @@
       : '';
     return '<article class="ld-card" data-id="' + escapeHtml(card.id) + '">' +
       '<header><h3>' + escapeHtml(card.name) + '</h3><div class="ld-badges">' + badges + programs + '</div></header>' +
+      lends +
       '<p class="ld-why">' + escapeHtml(card.why) + '</p>' +
       terms +
       statesNote +
       verified +
       hq +
-      (offices ? '<ul class="ld-offices">' + offices + '</ul>' : '') +
-      more +
+      officeBlock(card, false) +
       '<div class="ld-contact-row">' + contact + '</div>' +
       disclosure +
       '<footer><div class="ld-sources">' + sources + '</div>' +
@@ -163,6 +294,54 @@
     fillSelect(assetSelect, ASSETS, 'What are you financing?');
     var offset = 0;
     var lastSection = '';
+
+    function summaryQuery(body) {
+      var dataAsOf = (body && body.dataAsOf) || {};
+      return {
+        stateName: (body && body.stateName) || '',
+        asset: (body && body.asset) || assetSelect.value,
+        assetLabel: (body && body.assetLabel) || '',
+        type: doc.getElementById('ld-type').value || 'all',
+        quarter: dataAsOf.quarter || '',
+      };
+    }
+
+    function clearSummary() {
+      var el = doc.getElementById('ld-summary');
+      if (!el) return;
+      el.hidden = true;
+      el.innerHTML = '';
+    }
+
+    function showSummary(body) {
+      var el = doc.getElementById('ld-summary');
+      if (!el) return;
+      el.innerHTML = renderSummary(summaryQuery(body));
+      el.hidden = false;
+    }
+
+    function paintOffices(cardEl, button, offices, expanded, total) {
+      var html = officeBlock({
+        id: button.getAttribute('data-lender'),
+        localOffices: offices,
+        localOfficeCount: total,
+      }, expanded);
+      var list = cardEl.querySelector('.ld-offices');
+      if (list) list.remove();
+      button.insertAdjacentHTML('beforebegin', html);
+      button.remove();
+    }
+
+    function storedOffices(button) {
+      var raw = button.getAttribute('data-offices');
+      if (!raw) return null;
+      try {
+        var parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : null;
+      } catch (err) {
+        return null;
+      }
+    }
 
     function residentialSelected() {
       return !!RESIDENTIAL[assetSelect.value];
@@ -194,6 +373,7 @@
       var more = doc.getElementById('ld-show-more');
       if (!stateSelect.value || !assetSelect.value) {
         status.textContent = 'Choose a state and what you are financing.';
+        clearSummary();
         return;
       }
       status.textContent = 'Searching public lender records…';
@@ -201,6 +381,7 @@
         offset = 0;
         lastSection = '';
         results.innerHTML = '';
+        clearSummary();
       }
       var res = await fetch('/api/lender-directory?' + params(offset).toString(), {
         headers: { Authorization: 'Bearer ' + token },
@@ -219,6 +400,7 @@
         status.textContent = body.error || 'The lender directory could not be loaded.';
         return;
       }
+      showSummary(body);
       var stamp = doc.getElementById('ld-as-of');
       if (stamp) stamp.textContent = body.dataAsOf && body.dataAsOf.label ? body.dataAsOf.label : '';
       var partner = doc.querySelector('[data-partner-hook="reserved"]');
@@ -255,23 +437,45 @@
         return;
       }
       var button = event.target.closest('.ld-more');
-      if (!button) return;
+      if (!button || button.disabled) return;
+      var cardEl = button.closest('.ld-card');
+      var total = Number(button.getAttribute('data-count')) || 0;
+      var expanded = button.getAttribute('aria-expanded') === 'true';
+      var known = storedOffices(button);
+      if (expanded) {
+        paintOffices(cardEl, button, known || [], false, total);
+        return;
+      }
+      if (known && known.length >= total && known.length > OFFICE_PREVIEW) {
+        paintOffices(cardEl, button, known, true, total);
+        return;
+      }
+      button.disabled = true;
       var id = button.getAttribute('data-lender');
-      var res = await fetch('/api/lender-directory?lender=' + encodeURIComponent(id) + '&state=' + encodeURIComponent(stateSelect.value), {
-        headers: { Authorization: 'Bearer ' + token },
-      });
-      var body = await res.json();
-      if (!res.ok) return;
-      var list = (body.offices || []).map(function (office) {
-        var hours = office.hours ? '<span class="ld-hours">' + escapeHtml(office.hours) + '</span>' : '';
-        return '<li>' + escapeHtml(office.name ? office.name + ' — ' : '') + escapeHtml(addressLine(office)) + hours + '</li>';
-      }).join('');
-      var card = button.closest('.ld-card');
-      var existing = card.querySelector('.ld-offices');
-      if (existing) existing.innerHTML = list;
-      button.remove();
+      try {
+        var res = await fetch('/api/lender-directory?lender=' + encodeURIComponent(id) + '&state=' + encodeURIComponent(stateSelect.value), {
+          headers: { Authorization: 'Bearer ' + token },
+        });
+        var body = {};
+        try { body = await res.json(); } catch (err) { body = {}; }
+        if (!res.ok) return;
+        paintOffices(cardEl, button, body.offices || [], true, total);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
     });
   }
 
-  return { ASSETS: ASSETS, STATES: STATES, askAris: askAris, renderCard: renderCard, start: start, escapeHtml: escapeHtml };
+  return {
+    ASSETS: ASSETS,
+    STATES: STATES,
+    OFFICE_PREVIEW: OFFICE_PREVIEW,
+    askAris: askAris,
+    officeBlock: officeBlock,
+    renderCard: renderCard,
+    renderSummary: renderSummary,
+    resultsSummary: resultsSummary,
+    start: start,
+    escapeHtml: escapeHtml,
+  };
 });

@@ -25,6 +25,8 @@ const EMPTY_MESSAGE = 'No lenders matched these filters. Try All lender types or
 
 const PAGE_SIZE = 25;
 
+const OFFICE_PREVIEW = 3;
+
 const STORE_NAME = 'forge-lender-directory';
 
 const COUNT_KEYS = ['fdic', 'ncua', 'sba7a', 'sba504', 'hud', 'fannie', 'freddie'];
@@ -1568,6 +1570,134 @@ function askArisPrompt(card, asset, state) {
   return "I'm looking at financing for a " + assetLabel + ' deal in ' + stateName(state) + '. The FORGE Lender Directory matched ' + card.name + ' (' + typeLabel + ') because ' + card.why + '. Help me prepare to contact them: what to ask, what documents to have ready, and a short intro email I can send.';
 }
 
+const BANK_BALANCE_LABELS = [
+  ['multifamily', 'Multifamily (5+ units)'],
+  ['cre', 'Commercial real estate'],
+  ['construction', 'Construction & land'],
+];
+
+const DEPOSITORY_PROGRAMS = [
+  ['sba_7a', 'SBA 7(a)'],
+  ['sba_504', 'SBA 504'],
+  ['sba_504_cdc', 'SBA 504'],
+  ['hud_map', 'HUD / FHA Multifamily'],
+  ['fannie_dus', 'Fannie Mae DUS'],
+  ['freddie_optigo', 'Freddie Mac Optigo'],
+];
+
+const PROGRAM_ONLY_LABELS = [
+  ['sba_7a', 'SBA 7(a) business & commercial real estate'],
+  ['sba_504', 'SBA 504 owner-occupied commercial real estate'],
+  ['sba_504_cdc', 'SBA 504 owner-occupied commercial real estate'],
+  ['hud_map', 'HUD / FHA multifamily'],
+  ['fannie_dus', 'Fannie Mae DUS multifamily'],
+  ['freddie_optigo', 'Freddie Mac Optigo multifamily'],
+];
+
+const PRIVATE_LENDS_ON = [
+  ['fix_and_flip', 'Fix & Flip / Rehab'],
+  ['dscr_rental', 'DSCR Long-Term Rentals'],
+  ['rental_portfolio', 'Rental Portfolio'],
+  ['ground_up_construction', 'Ground-Up Construction'],
+  ['bridge', 'Bridge'],
+  ['multifamily_5plus', 'Multifamily (5+ units)'],
+];
+
+function positiveBalance(metrics, key) {
+  if (!metrics || metrics[key] == null || metrics[key] === '') return false;
+  const n = Number(metrics[key]);
+  return Number.isFinite(n) && n > 0;
+}
+
+function pushUnique(list, label) {
+  if (label && list.indexOf(label) === -1) list.push(label);
+}
+
+function labelsForTypes(types, rows) {
+  const out = [];
+  for (const row of rows) {
+    if (types.indexOf(row[0]) !== -1) pushUnique(out, row[1]);
+  }
+  return out;
+}
+
+function publishedAmount(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function compactMoney(value) {
+  const n = Math.abs(Number(value) || 0);
+  if (n >= 1e6) {
+    const scaled = Math.round((n / 1e6) * 10) / 10;
+    return '$' + String(scaled).replace(/\.0$/, '') + 'M';
+  }
+  if (n >= 1e3) {
+    const scaled = Math.round((n / 1e3) * 10) / 10;
+    return '$' + String(scaled).replace(/\.0$/, '') + 'K';
+  }
+  return '$' + Math.round(n).toLocaleString('en-US');
+}
+
+function formatPublishedRange(minLoan, maxLoan) {
+  const min = publishedAmount(minLoan);
+  const max = publishedAmount(maxLoan);
+  if (min == null && max == null) return '';
+  if (min != null && max != null) return '(' + compactMoney(min) + '\u2013' + compactMoney(max) + ')';
+  if (max != null) return '(up to ' + compactMoney(max) + ')';
+  return '(' + compactMoney(min) + '+)';
+}
+
+function privateLendsOn(lender) {
+  const priv = lender.private || {};
+  const offered = new Set();
+  for (const program of priv.programs || []) {
+    if (program) offered.add(program);
+  }
+  for (const term of priv.programTerms || []) {
+    if (term && term.program) offered.add(term.program);
+  }
+  const labels = [];
+  for (const row of PRIVATE_LENDS_ON) {
+    if (offered.has(row[0])) pushUnique(labels, row[1]);
+  }
+  if (!labels.length) return '';
+  const range = formatPublishedRange(priv.minLoan, priv.maxLoan);
+  return range ? labels.join(', ') + ' ' + range : labels.join(', ');
+}
+
+function bankLendsOn(lender) {
+  const metrics = lender.metrics || {};
+  const labels = [];
+  for (const row of BANK_BALANCE_LABELS) {
+    if (positiveBalance(metrics, row[0])) pushUnique(labels, row[1]);
+  }
+  if (positiveBalance(metrics, 'res14') || positiveBalance(metrics, 'res14First')) {
+    pushUnique(labels, '1\u20134 unit residential');
+  }
+  if (positiveBalance(metrics, 'cons14')) pushUnique(labels, '1\u20134 unit construction');
+  return labels.concat(labelsForTypes(lender.types || [], DEPOSITORY_PROGRAMS)).join(', ');
+}
+
+function creditUnionLendsOn(lender) {
+  const metrics = lender.metrics || {};
+  const labels = [];
+  for (const row of BANK_BALANCE_LABELS) {
+    if (positiveBalance(metrics, row[0])) pushUnique(labels, row[1]);
+  }
+  return labels.concat(labelsForTypes(lender.types || [], DEPOSITORY_PROGRAMS)).join(', ');
+}
+
+function lendsOn(lender) {
+  if (!lender) return '';
+  const types = lender.types || [];
+  if (lender.privateLender === true || types.indexOf('private_lender') !== -1) return privateLendsOn(lender);
+  if (types.indexOf('bank') !== -1) return bankLendsOn(lender);
+  if (types.indexOf('credit_union') !== -1) return creditUnionLendsOn(lender);
+  return labelsForTypes(types, PROGRAM_ONLY_LABELS).join(', ');
+}
+
 function toCard(lender, scored, state, asset, meta) {
   const offices = officesInState(lender, state);
   const card = {
@@ -1578,12 +1708,13 @@ function toCard(lender, scored, state, asset, meta) {
     section: (SECTION_LABEL[asset] && SECTION_LABEL[asset][scored.group]) || scored.group,
     group: scored.group,
     why: scored.why,
+    lendsOn: lendsOn(lender),
     hq: lender.hq,
     website: lender.website || null,
     phone: lender.phone || null,
     email: lender.email || null,
     contact: lender.contact || null,
-    localOffices: offices.slice(0, 3),
+    localOffices: offices.slice(0, OFFICE_PREVIEW),
     localOfficeCount: offices.length,
     sources: lender.sources || [],
     partner: lender.partner === true,
@@ -1805,6 +1936,7 @@ module.exports = {
   GROUP_ORDER,
   LENDER_TYPES,
   MIN_PORTFOLIOS,
+  OFFICE_PREVIEW,
   PAGE_SIZE,
   PROGRAM_LABELS,
   SCHEMA_VERSION,
@@ -1830,6 +1962,7 @@ module.exports = {
   indexDataset,
   keepPreviousAgency,
   lenderLocations,
+  lendsOn,
   nameKey,
   normalizeFdic,
   normalizeNcua,

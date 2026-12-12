@@ -54,6 +54,9 @@ button { font: inherit; cursor: pointer; }
 .ld-notice, .ld-disclaimer { background: var(--navy-light); border-left: 3px solid var(--gold); border-radius: 8px; padding: 12px 14px; color: var(--grey-light); font-size: 13px; line-height: 1.55; }
 .ld-notice { margin: 16px 0; }
 .ld-status { min-height: 1.2em; color: var(--gold); font-size: 13px; }
+.ld-summary { margin: 4px 0 16px; padding: 14px 16px; background: var(--navy); border: 1px solid var(--border-sub); border-left: 3px solid var(--gold); border-radius: 10px; }
+.ld-summary-title { margin: 0 0 6px; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; letter-spacing: 0.2px; line-height: 1.4; color: var(--white); }
+.ld-summary-text { margin: 0; color: var(--grey-light); font-size: 13px; line-height: 1.55; }
 .ld-section { margin: 22px 0 10px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); }
 .ld-card { background: var(--navy); border: 1px solid var(--border-sub); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
 .ld-card h3 { margin: 0; font-size: 18px; }
@@ -61,6 +64,8 @@ button { font: inherit; cursor: pointer; }
 .ld-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .ld-badge { font-size: 10px; letter-spacing: 0.4px; text-transform: uppercase; border: 1px solid rgba(200,155,60,0.4); color: var(--gold); border-radius: 99px; padding: 3px 8px; }
 .ld-badge-partner { color: var(--orange); border-color: rgba(255,107,43,0.5); }
+.ld-lends { margin: 10px 0 0; color: var(--white); font-size: 14px; line-height: 1.5; }
+.ld-lends-label { color: var(--gold); font-weight: 700; }
 .ld-why { color: var(--white); font-size: 14px; line-height: 1.5; }
 .ld-terms { color: var(--white); font-size: 14px; line-height: 1.5; margin: 8px 0; }
 .ld-verified, .ld-states { color: var(--grey-light); font-size: 12px; line-height: 1.5; margin: 8px 0; }
@@ -165,6 +170,7 @@ button { font: inherit; cursor: pointer; }
       <p class="ld-notice">Informational only. FORGE is not a lender or loan broker and does not guarantee any loan, rate, or terms. Data from public federal records and lender websites; verify details directly with each lender.</p>
       <p class="ld-notice" id="ld-private-notice" hidden>These listings are for business-purpose, non-owner-occupied investment loans. Private and investor lender terms are published by each lender and can change. Active in 1–4 family lending; confirm they finance investor/rehab loans.</p>
       <p class="ld-status" id="ld-status"></p>
+      <div id="ld-summary" class="ld-summary" hidden></div>
       <div id="ld-results"></div>
       <button type="button" id="ld-show-more" hidden>Show more</button>
       <section class="ld-disclaimer">
