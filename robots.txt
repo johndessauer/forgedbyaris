@@ -12,6 +12,8 @@ Disallow: /fwn-webinar.html
 Disallow: /fwn-webinar
 Disallow: /fwn/
 Disallow: /webinar/
+Disallow: /foundry
+Disallow: /foundry.html
 Disallow: /founding-member.html
 Disallow: /profile.html
 Disallow: /logged-in-elsewhere.html

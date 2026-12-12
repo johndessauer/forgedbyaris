@@ -283,6 +283,22 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
+# /foundry is the unlisted Foundry live-training offer page (foundry.html).
+[[headers]]
+  for = "/foundry"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/foundry/"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/foundry.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [functions.fwn-checkout]
   timeout = 26
 
@@ -541,4 +557,20 @@
   from = "/fwn/"
   to = "/fwn-webinar"
   status = 302
+  force = true
+
+# /foundry and /foundry/ both serve foundry.html with HTTP 200. A trailing
+# slash must not 404, and the query string (including src) stays on the URL.
+# Pretty URLs also serve /foundry from foundry.html. These rewrites keep
+# both shapes on 200 when a slash is present.
+[[redirects]]
+  from = "/foundry"
+  to = "/foundry.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/foundry/"
+  to = "/foundry.html"
+  status = 200
   force = true
