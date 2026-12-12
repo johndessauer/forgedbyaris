@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Lender Directory | FORGE</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://static.memberstack.com/scripts/v1/memberstack.js" data-memberstack-app="app_cmr41qq5500q80tsx94pj61rc" defer></script>
+<style>
+:root {
+  --black: #0D1B2A;
+  --navy: #0f2035;
+  --navy-light: #162840;
+  --orange: #FF6B2B;
+  --orange-dim: rgba(255,107,43,0.12);
+  --gold: #C89B3C;
+  --white: #FFFFFF;
+  --grey: #6B7280;
+  --grey-light: #9CA3AF;
+  --border-sub: rgba(255,255,255,0.06);
+  --sidebar-w: 260px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--black); color: var(--white); font-family: Inter, sans-serif; }
+.app { display: flex; min-height: 100vh; }
+.sidebar { width: var(--sidebar-w); min-width: var(--sidebar-w); background: var(--navy); border-right: 1px solid var(--border-sub); display: flex; flex-direction: column; }
+.sidebar-logo { padding: 24px 20px 20px; border-bottom: 1px solid var(--border-sub); }
+.sidebar-logo img { width: 160px; height: auto; display: block; }
+.sidebar-section { padding: 20px 14px 8px; }
+.sidebar-section-label { font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--grey); padding: 0 6px; margin-bottom: 6px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--grey-light); text-decoration: none; }
+.nav-item:hover { background: var(--border-sub); color: var(--white); }
+.nav-item.active { background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(255,107,43,0.2); }
+.sidebar-footer { margin-top: auto; padding: 16px 14px; border-top: 1px solid var(--border-sub); }
+.user-chip { display: flex; align-items: center; gap: 10px; }
+.user-avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--gold), #a07820); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--black); }
+.user-name { font-size: 12px; font-weight: 600; }
+.user-tier { font-size: 10px; color: var(--gold); letter-spacing: 1px; text-transform: uppercase; }
+.main { flex: 1; min-width: 0; }
+.topbar { display: flex; justify-content: space-between; gap: 16px; padding: 20px 28px; border-bottom: 1px solid var(--border-sub); }
+.topbar-name { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 2px; }
+.topbar-sub, .ld-as-of { color: var(--grey-light); font-size: 13px; }
+.wrap { padding: 22px 28px 48px; max-width: 980px; }
+.ld-cross { color: var(--grey-light); font-size: 13px; margin: 0 0 16px; }
+.ld-cross a { color: var(--gold); }
+.filters { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 12px; }
+.filters label, .ld-row label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--grey-light); letter-spacing: 0.4px; }
+select, input { background: var(--navy-light); color: var(--white); border: 1px solid var(--border-sub); border-radius: 6px; padding: 10px 12px; font: inherit; font-size: 14px; }
+.ld-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; margin-top: 12px; align-items: end; }
+button { font: inherit; cursor: pointer; }
+#ld-search, .ld-ask { background: var(--orange); color: white; border: 0; border-radius: 8px; padding: 11px 16px; font-weight: 700; }
+.ld-notice, .ld-disclaimer { background: var(--navy-light); border-left: 3px solid var(--gold); border-radius: 8px; padding: 12px 14px; color: var(--grey-light); font-size: 13px; line-height: 1.55; }
+.ld-notice { margin: 16px 0; }
+.ld-status { min-height: 1.2em; color: var(--gold); font-size: 13px; }
+.ld-section { margin: 22px 0 10px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); }
+.ld-card { background: var(--navy); border: 1px solid var(--border-sub); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+.ld-card h3 { margin: 0; font-size: 18px; }
+.ld-card header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.ld-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.ld-badge { font-size: 10px; letter-spacing: 0.4px; text-transform: uppercase; border: 1px solid rgba(200,155,60,0.4); color: var(--gold); border-radius: 99px; padding: 3px 8px; }
+.ld-badge-partner { color: var(--orange); border-color: rgba(255,107,43,0.5); }
+.ld-why { color: var(--white); font-size: 14px; line-height: 1.5; }
+.ld-hq, .ld-offices, .ld-hours { color: var(--grey-light); font-size: 13px; }
+.ld-offices { margin: 8px 0; padding-left: 18px; }
+.ld-hours { display: block; }
+.ld-contact-row, .ld-sources { display: flex; flex-wrap: wrap; gap: 10px; }
+.ld-link, .ld-sources a, .ld-contact strong { color: var(--white); }
+.ld-contact span { display: block; color: var(--grey-light); font-weight: 400; font-size: 12px; }
+.ld-card footer { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 12px; }
+.ld-more, #ld-show-more { background: transparent; color: var(--gold); border: 1px solid rgba(200,155,60,0.4); border-radius: 8px; padding: 8px 12px; }
+#ld-show-more { margin: 8px 0 20px; }
+.ld-disclosure { color: var(--orange); font-size: 13px; }
+.ld-empty { color: var(--grey-light); }
+.ld-disclaimer { margin-top: 28px; }
+.ld-disclaimer h2 { margin: 0 0 8px; font-size: 16px; color: var(--white); }
+.ld-disclaimer p { margin: 0 0 10px; }
+.ld-hook { margin-top: 8px; color: var(--grey); }
+@media (max-width: 800px) {
+  .app { flex-direction: column; }
+  .sidebar { width: 100%; min-width: 0; }
+  .filters, .ld-row, .ld-card header, .ld-card footer { grid-template-columns: 1fr; display: grid; }
+  .wrap, .topbar { padding-left: 16px; padding-right: 16px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <a href="dashboard.html"><img src="/assets/forge-logo-wide.png" alt="FORGE"></a>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Navigation</div>
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon">🏠</span>Dashboard</a>
+      <a class="nav-item" href="aris-coach.html"><span class="nav-icon">⚡</span>ARIS AI Coach</a>
+      <a class="nav-item" href="deal-analyzer.html"><span class="nav-icon">🔍</span>Deal Analyzer</a>
+      <a class="nav-item" href="property-search.html"><span class="nav-icon">📍</span>Property Search</a>
+      <a class="nav-item" href="crm.html"><span class="nav-icon">📋</span>Deal CRM</a>
+      <a class="nav-item" href="deal-network.html"><span class="nav-icon">🤝</span>Deal Network</a>
+      <a class="nav-item" href="capital-radar.html"><span class="nav-icon">🎯</span>Capital Radar</a>
+      <a class="nav-item active" href="lender-directory.html"><span class="nav-icon">🏦</span>Lender Directory</a>
+      <a class="nav-item" href="market-oracle.html"><span class="nav-icon">🔮</span>Market Oracle</a>
+      <a class="nav-item" href="document-vault.html"><span class="nav-icon">📂</span>Document Vault</a>
+      <a class="nav-item" href="education.html"><span class="nav-icon">🏛</span>Education</a>
+      <a class="nav-item" href="real-estate-lab.html"><span class="nav-icon">🎭</span>Real Estate Lab</a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="sidebar-initials">JD</div>
+        <div>
+          <div class="user-name" id="sidebar-name">Member</div>
+          <div class="user-tier" id="sidebar-tier">Member</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-name">Lender Directory</div>
+        <div class="topbar-sub">Banks, credit unions, SBA lenders, and agency multifamily lenders</div>
+      </div>
+      <div class="ld-as-of" id="ld-as-of"></div>
+    </div>
+    <div class="wrap">
+      <p class="ld-cross">Ask ARIS on a lender card to prepare the outreach. Need help choosing a lender type or writing the pitch? <a href="capital-radar.html">Open Capital Radar</a>.</p>
+      <div class="filters">
+        <label>State
+          <select id="ld-state"></select>
+        </label>
+        <label>What are you financing?
+          <select id="ld-asset"></select>
+        </label>
+        <label>Lender type
+          <select id="ld-type">
+            <option value="all">All</option>
+            <option value="bank">Banks</option>
+            <option value="credit_union">Credit Unions</option>
+            <option value="sba">SBA 7(a)/504 Lenders</option>
+            <option value="agency">Agency Multifamily (HUD MAP, Fannie DUS, Freddie Optigo)</option>
+            <option value="partner" hidden data-partner-hook="reserved">FORGE Vetted Partners</option>
+          </select>
+        </label>
+      </div>
+      <div class="ld-row">
+        <label>Minimum portfolio
+          <select id="ld-min">
+            <option value="0">Any</option>
+            <option value="10000000">$10M+</option>
+            <option value="50000000">$50M+</option>
+            <option value="250000000">$250M+</option>
+          </select>
+        </label>
+        <label>Lender name contains
+          <input id="ld-q" type="search" placeholder="Optional">
+        </label>
+        <button type="button" id="ld-search">Search</button>
+      </div>
+      <p class="ld-notice">Informational only. FORGE is not a lender or loan broker and does not guarantee any loan, rate, or terms. Data from public federal records; verify details directly with each lender.</p>
+      <p class="ld-status" id="ld-status"></p>
+      <div id="ld-results"></div>
+      <button type="button" id="ld-show-more" hidden>Show more</button>
+      <section class="ld-disclaimer">
+        <h2>FORGE Lender Directory: please read.</h2>
+        <p>FORGE and Dessauer Group II LLC are an educational and research platform. We are not a bank, lender, loan broker, mortgage broker, or financial advisor, and we do not originate, underwrite, arrange, negotiate, or recommend loans.</p>
+        <p>Directory listings are for informational purposes only. A listing is not an endorsement, a referral, a pre-qualification, or a guarantee that any lender will approve a loan or offer any particular rate, term, or loan amount. Rankings reflect publicly reported lending activity and are not a measure of lender quality.</p>
+        <p>Lender information comes from public records published by the FDIC, NCUA, U.S. Small Business Administration, HUD, Fannie Mae, and Freddie Mac, as of the date shown. Records can be incomplete, delayed, or out of date. Before contacting or working with any lender, verify its licensing, current programs, and terms directly with the lender, and consider advice from your own attorney or financial professional.</p>
+        <p>FORGE receives no compensation from lenders listed in this directory.</p>
+        <p class="ld-hook">A later release can mark a listing FORGE Partner and show that partner's compensation disclosure on the card. Public-record listings are not paid placements. Any referral-fee arrangement has to be reviewed before it is turned on, especially where a loan is secured by residential property.</p>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="/assets/js/lender-directory.js"></script>
+<script>
+function waitForMemberstack(maxWaitMs) {
+  return new Promise(function (resolve) {
+    var start = Date.now();
+    (function poll() {
+      if (window.$memberstackDom && window.$memberstackDom.getCurrentMember) resolve(window.$memberstackDom);
+      else if (Date.now() - start >= (maxWaitMs || 6000)) resolve(null);
+      else setTimeout(poll, 100);
+    })();
+  });
+}
+window.onload = async function () {
+  var ms = await waitForMemberstack();
+  if (!ms) { window.location.href = 'login.html'; return; }
+  var memberRes = await ms.getCurrentMember();
+  var member = memberRes && memberRes.data;
+  if (!member) { window.location.href = 'login.html'; return; }
+  var token = await ms.getMemberCookie();
+  if (!token) { window.location.href = 'login.html'; return; }
+  var fields = member.customFields || {};
+  var fullName = fields['full-name'] || ((fields['first-name'] || '') + ' ' + (fields['last-name'] || '')).trim() || (member.auth && member.auth.email) || 'Member';
+  var initials = fullName.split(' ').filter(Boolean).map(function (part) { return part[0]; }).join('').slice(0, 2).toUpperCase() || 'JD';
+  document.getElementById('sidebar-name').textContent = fullName;
+  document.getElementById('sidebar-initials').textContent = initials;
+  window.ForgeLenderDirectory.start({ token: token });
+};
+</script>
+</body>
+</html>

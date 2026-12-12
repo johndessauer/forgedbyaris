@@ -17,6 +17,8 @@ Disallow: /profile.html
 Disallow: /logged-in-elsewhere.html
 Disallow: /aris-coach.html
 Disallow: /capital-radar.html
+Disallow: /lender-directory.html
+Disallow: /lender-directory
 Disallow: /crm.html
 Disallow: /deal-analyzer.html
 Disallow: /deal-network.html
