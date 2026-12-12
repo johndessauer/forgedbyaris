@@ -1229,14 +1229,70 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
 
   // ── RENDER HELPERS ──
   function escapeHtml(text) {
-    return text
+    return String(text == null ? '' : text)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   }
 
+  // Chat links. ARIS often writes Property Search links as markdown,
+  // [Open in Property Search](/property-search.html?location=44301&plays=prefore),
+  // sometimes inside a markdown table. The old renderer only turned
+  // [text](https://...) and a bare /property-search.html?... into <a> tags,
+  // so those markdown links showed up as plain text the member could not click.
+  // Only http(s) links and same-site paths starting with a single "/" become
+  // links; anything else (javascript:, data:, //other-site) stays plain text.
+  function chatLinkHref(url) {
+    let href = String(url || '').trim();
+    // Drop trailing sentence punctuation and an unbalanced closing paren.
+    for (;;) {
+      const stripped = href.replace(/[.,;:!?]+$/, '');
+      if (stripped !== href) { href = stripped; continue; }
+      if (href.endsWith(')') && (href.match(/\(/g) || []).length < (href.match(/\)/g) || []).length) {
+        href = href.slice(0, -1);
+        continue;
+      }
+      break;
+    }
+    if (/^https?:\/\/[^\s/]+/i.test(href)) return href;
+    if (/^\/(?!\/)/.test(href)) return href;
+    return '';
+  }
+
+  function chatAnchor(href, label) {
+    const external = /^https?:\/\//i.test(href) && !/^https?:\/\/(www\.)?forgedbyaris\.com(\/|$)/i.test(href);
+    return '<a href="' + href + '"' + (external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + label + '</a>';
+  }
+
+  const CHAT_URL_CHARS = '[^\\s<>"\']';
+  const CHAT_LINK_PLACEHOLDER = /\u0000(\d+)\u0000/g;
+
   function formatMarkdown(text) {
-    return escapeHtml(text)
+    // Build anchors first and park them behind placeholders so the bold,
+    // italic, and bare-URL passes below never rewrite a finished link.
+    const links = [];
+    const park = (html) => {
+      links.push(html);
+      return '\u0000' + (links.length - 1) + '\u0000';
+    };
+    let html = escapeHtml(text).replace(/\u0000/g, '');
+
+    // Markdown links: [label](url) and [label](<url>)
+    html = html.replace(/\[([^\]\n]+)\]\(<?((?:https?:\/\/|\/)[^\s<>)]*(?:\([^\s<>)]*\)[^\s<>)]*)*)>?\)/g, function (whole, label, url) {
+      const href = chatLinkHref(url);
+      return href ? park(chatAnchor(href, label)) : whole;
+    });
+
+    // Bare full URLs, e.g. https://forgedbyaris.com/property-search.html?...
+    html = html.replace(new RegExp('(^|[\\s(>])(https?:\\/\\/' + CHAT_URL_CHARS + '+)', 'g'), function (whole, pre, url) {
+      const href = chatLinkHref(url);
+      if (!href) return whole;
+      const tail = url.slice(href.length);
+      const label = href.replace(/^https?:\/\/(www\.)?forgedbyaris\.com\/property-search\.html\?.*$/i, 'Open these filters in Property Search');
+      return pre + park(chatAnchor(href, label)) + tail;
+    });
+
+    html = html
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(/\n\n/g, '</p><p>')
@@ -1244,13 +1300,18 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       .replace(/^/, '<p>')
       .replace(/$/, '</p>')
       .replace(/<p><\/p>/g, '')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s"'<>)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
       // convert markdown bullets
       .replace(/<br>- (.*?)(?=<br>|<\/p>)/g, '<br>• $1')
-      .replace(/<p>- (.*?)<\/p>/g, '<p>• $1</p>')
-      .replace(/(^|[\s>])(\/property-search\.html\?[^\s<]+)/g, function (_, pre, url) {
-        return pre + '<a href="' + url + '">Open these filters in Property Search</a>';
-      });
+      .replace(/<p>- (.*?)<\/p>/g, '<p>• $1</p>');
+
+    // Bare same-site Property Search paths, e.g. /property-search.html?...
+    html = html.replace(/(^|[\s(>:|])(\/property-search(?:\.html)?\?[Mr&;=%\w.,:+\/-]*)/g, function (whole, pre, url) {
+      const href = chatLinkHref(url);
+      if (!href) return whole;
+      return pre + park(chatAnchor(href, 'Open these filters in Property Search')) + url.slice(href.length);
+    });
+
+    return html.replace(CHAT_LINK_PLACEHOLDER, function (_, i) { return links[Number(i)] || ''; });
   }
 
   function getTime() {
@@ -1678,7 +1739,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   const CRM_TOOLS = [
     {
       name: 'search_leads',
-      description: "Count Property Search leads for a US location and lead type. Returns a match count and a link that opens Property Search with those filters filled in. Does not return individual properties. Call this when a member asks for leads, motivated sellers, absentee owners, pre-foreclosures, free-and-clear owners, cash buyers, or a similar list in a ZIP, city, or state. Never mention data vendors. Put the returned link in your reply unchanged.",
+      description: "Count Property Search leads for a US location and lead type. Returns a match count and a link that opens Property Search with those filters filled in. Does not return individual properties. Call this when a member asks for leads, motivated sellers, absentee owners, pre-foreclosures, free-and-clear owners, cash buyers, or a similar list in a ZIP, city, or state. Never mention data vendors. Put the returned link in your reply unchanged, as the plain path, not inside a markdown table.",
       input_schema: {
         type: 'object',
         properties: {
@@ -1859,7 +1920,10 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
 
   // Executes a READ tool immediately and returns its result as a plain object
   // (to be JSON.stringify'd into a tool_result block).
-  let pendingLeadLink = '';
+  // Every Property Search link the search_leads tool returned this turn, in
+  // order. Several searches in one turn (e.g. pre-foreclosure, absentee, and
+  // tax delinquent for one ZIP) each get their own link.
+  let pendingLeadLinks = [];
 
   async function executeReadTool(name, input) {
     switch (name) {
@@ -1879,7 +1943,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
           if (input.equity_min != null && input.equity_min !== '') params.set('emin', String(input.equity_min));
           if (input.equity_max != null && input.equity_max !== '') params.set('emax', String(input.equity_max));
           const data = await apiCallCRM('property-search?' + params.toString());
-          if (data.link) pendingLeadLink = data.link;
+          if (data.link && !pendingLeadLinks.includes(data.link)) pendingLeadLinks.push(data.link);
           return {
             count: data.count,
             location: data.location || input.location,
@@ -2333,10 +2397,11 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
         try { dealData = JSON.parse(dealMatch[1]); } catch (e) { dealData = null; }
         reply = reply.replace(/<<<DEAL_DATA[\s\S]*?DEAL_DATA>>>/g, '').trim();
       }
-      if (pendingLeadLink && reply.indexOf('property-search.html') === -1) {
-        reply = reply.trim() + '\n\n' + pendingLeadLink;
+      const missingLeadLinks = pendingLeadLinks.filter((link) => reply.indexOf(link) === -1);
+      if (missingLeadLinks.length) {
+        reply = reply.trim() + '\n\n' + missingLeadLinks.join('\n');
       }
-      pendingLeadLink = '';
+      pendingLeadLinks = [];
       streamHandle.finalize(reply);
       conversationHistory.push({ role: 'assistant', content: reply });
       saveHistory();
@@ -2405,6 +2470,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   // ── SEND ──
   async function sendMessage() {
     if (isLoading) return;
+    pendingLeadLinks = [];
     const fromTalk = talkSendFromMode;
     if (!fromTalk) talkHook('onTypedSend');
     userTookOver = true;
