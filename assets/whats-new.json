@@ -1,5 +1,12 @@
 [
   {
+    "id": "lender-directory-private-lenders",
+    "date": "2026-12-12",
+    "title": "Fix & Flip and DSCR Lenders",
+    "description": "The Lender Directory now lists private investor lenders for fix-and-flip, DSCR rental, and 1-4 unit construction, plus banks active in 1-4 family lending. Private listings are alphabetical and come from each lender's website.",
+    "link": "lender-directory.html"
+  },
+  {
     "id": "lender-directory",
     "date": "2026-12-12",
     "title": "Lender Directory",

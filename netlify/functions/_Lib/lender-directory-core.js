@@ -1,21 +1,23 @@
 // FORGE Lender Directory — normalization, ranking, and search.
 //
-// Public federal records only. FDIC Call Report balances are published in
-// thousands of dollars and converted to dollars here. NCUA balances are
-// already in dollars. SBA rows are reduced to lender/state/asset counts;
-// borrower names and addresses are never copied onto a lender record.
+// FDIC Call Report balances are published in thousands of dollars and
+// converted to dollars here. NCUA balances are already in dollars. SBA rows
+// are reduced to lender/state/asset counts; borrower names and addresses are
+// never copied onto a lender record. Private investor lenders are a separate
+// bundled list. They are alphabetical, not ranked.
 //
 // Ranking stays inside one source at a time. A bank that also makes SBA
 // loans stays one card and gains an SBA badge. Agency offices are national:
 // they are not dropped because the member picked a state.
 
-const SHORT_NOTICE = 'Informational only. FORGE is not a lender or loan broker and does not guarantee any loan, rate, or terms. Data from public federal records; verify details directly with each lender.';
+const SHORT_NOTICE = 'Informational only. FORGE is not a lender or loan broker and does not guarantee any loan, rate, or terms. Data from public federal records and lender websites; verify details directly with each lender.';
 
 const FULL_DISCLAIMER = [
   'FORGE Lender Directory: please read.',
   'FORGE and Dessauer Group II LLC are an educational and research platform. We are not a bank, lender, loan broker, mortgage broker, or financial advisor, and we do not originate, underwrite, arrange, negotiate, or recommend loans.',
   'Directory listings are for informational purposes only. A listing is not an endorsement, a referral, a pre-qualification, or a guarantee that any lender will approve a loan or offer any particular rate, term, or loan amount. Rankings reflect publicly reported lending activity and are not a measure of lender quality.',
   'Lender information comes from public records published by the FDIC, NCUA, U.S. Small Business Administration, HUD, Fannie Mae, and Freddie Mac, as of the date shown. Records can be incomplete, delayed, or out of date. Before contacting or working with any lender, verify its licensing, current programs, and terms directly with the lender, and consider advice from your own attorney or financial professional.',
+  "Private and investor lender listings (fix-and-flip, DSCR, and rental lenders) show information each lender publishes on its own website, as of the verified date on the card. Loan sizes, leverage, and states are the lender's marketing terms ('up to', 'as low as') and can change or exclude your property or entity type. Listings are alphabetical and are not ranked, rated, endorsed, or pre-qualified. Confirm eligibility, licensing in your state, rates, fees, and terms directly with the lender.",
   'FORGE receives no compensation from lenders listed in this directory.',
 ].join('\n');
 
@@ -27,6 +29,8 @@ const STORE_NAME = 'forge-lender-directory';
 
 const COUNT_KEYS = ['fdic', 'ncua', 'sba7a', 'sba504', 'hud', 'fannie', 'freddie'];
 
+const SCHEMA_VERSION = 2;
+
 const MIN_PORTFOLIOS = [0, 10000000, 50000000, 250000000];
 
 const ASSETS = {
@@ -36,9 +40,46 @@ const ASSETS = {
   construction: 'Construction & Development',
   sba_commercial: 'SBA Commercial',
   mh_rv: 'Mobile Home / RV Parks',
+  fix_and_flip: 'Fix & Flip / Rehab (1-4 units)',
+  dscr_rental: 'DSCR / Long-Term Rental (1-4 units)',
+  construction_1_4: 'Residential Construction (1-4 units)',
 };
 
-const LENDER_TYPES = ['all', 'bank', 'credit_union', 'sba', 'agency', 'partner'];
+const LENDER_TYPES = ['all', 'bank', 'credit_union', 'sba', 'agency', 'partner', 'private'];
+
+const ASSET_PROGRAMS = {
+  fix_and_flip: ['fix_and_flip'],
+  dscr_rental: ['dscr_rental', 'rental_portfolio'],
+  construction_1_4: ['ground_up_construction'],
+};
+
+const PROGRAM_LABELS = {
+  fix_and_flip: 'Fix & Flip',
+  dscr_rental: 'DSCR Rental',
+  rental_portfolio: 'Rental Portfolio',
+  ground_up_construction: 'Ground-Up Construction',
+  bridge: 'Bridge',
+  multifamily_5plus: 'Multifamily (5+)',
+};
+
+const RESIDENTIAL_METRIC = {
+  fix_and_flip: 'res14',
+  dscr_rental: 'res14First',
+  construction_1_4: 'cons14',
+};
+
+const RESIDENTIAL_GROUPS = ['featured', 'private', 'private_confirm', 'bank', 'credit_union', 'partner'];
+
+const RESIDENTIAL_SECTIONS = {
+  featured: 'Featured lenders',
+  private: 'National private & investor lenders (state coverage per lender website)',
+  private_confirm: 'Private & investor lenders — confirm state availability',
+  bank: 'Banks active in 1–4 family lending',
+  credit_union: 'Credit unions',
+  partner: 'FORGE Partners',
+};
+
+const PRIVATE_CONFIRM_NOTE = 'State availability not verified, confirm with the lender';
 
 // Asset-specific bucket order. Self-storage and SBA Commercial lead with the
 // SBA matches those filters are defined by, so a commercial-real-estate
@@ -51,6 +92,9 @@ const GROUP_ORDER = {
   construction: ['bank', 'credit_union', 'partner'],
   sba_commercial: ['sba', 'partner'],
   mh_rv: ['agency', 'sba', 'bank', 'credit_union', 'partner'],
+  fix_and_flip: RESIDENTIAL_GROUPS,
+  dscr_rental: RESIDENTIAL_GROUPS,
+  construction_1_4: RESIDENTIAL_GROUPS,
 };
 
 const SECTION_LABEL = {
@@ -87,6 +131,9 @@ const SECTION_LABEL = {
     credit_union: 'Credit unions matched on multifamily and commercial real estate',
     partner: 'FORGE Partners',
   },
+  fix_and_flip: RESIDENTIAL_SECTIONS,
+  dscr_rental: RESIDENTIAL_SECTIONS,
+  construction_1_4: RESIDENTIAL_SECTIONS,
 };
 
 const BADGE = {
@@ -98,6 +145,7 @@ const BADGE = {
   hud_map: 'HUD MAP',
   fannie_dus: 'Fannie Mae DUS',
   freddie_optigo: 'Freddie Mac Optigo',
+  private_lender: 'Private / Investor Lender',
 };
 
 const SOURCE = {
@@ -305,7 +353,7 @@ function blankLender(id, name) {
     fdicCert: null,
     ncuaNumber: null,
     officesByState: {},
-    metrics: { multifamily: 0, cre: 0, construction: 0, assets: 0, reportDate: '' },
+    metrics: { multifamily: 0, cre: 0, construction: 0, assets: 0, reportDate: '', res14: 0, res14First: 0, cons14: 0 },
     sba: { byState: {} },
     agency: null,
     sources: [],
@@ -394,6 +442,9 @@ function normalizeFdic(parts) {
       construction: num(fin && fin.LNRECONS) * 1000,
       assets: num(fin && fin.ASSET) * 1000,
       reportDate: reportDate(fin && fin.REPDTE) || reportDate(input.reportDate),
+      res14: num(fin && fin.LNRERES) * 1000,
+      res14First: num(fin && fin.LNRERSFM) * 1000,
+      cons14: num(fin && fin.LNRECNFM) * 1000,
     };
     for (const office of offices.get(cert) || []) {
       addOffice(lender, office.STALP, {
@@ -488,6 +539,9 @@ function normalizeNcua(parts) {
       construction: metric.construction,
       assets: 0,
       reportDate: metric.reportDate || reportDate(input.reportDate),
+      res14: 0,
+      res14First: 0,
+      cons14: 0,
     };
     let mainPhone = '';
     for (const branch of branches.get(id) || []) {
@@ -854,6 +908,79 @@ function parseFannieHtml(html) {
   return { ok: lenders.length > 0, lenders: lenders, error: lenders.length ? '' : 'Fannie Mae DUS list could not be parsed' };
 }
 
+function copyStateMap(value) {
+  if (value == null) return null;
+  const out = {};
+  for (const key of Object.keys(value)) out[key] = value[key];
+  return out;
+}
+
+function copyStatesByProgram(value) {
+  if (value == null) return null;
+  const out = {};
+  for (const key of Object.keys(value)) {
+    const list = value[key];
+    out[key] = Array.isArray(list) ? list.slice() : list == null ? null : list;
+  }
+  return out;
+}
+
+function normalizePrivateLenders(list) {
+  const out = [];
+  for (const raw of list || []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const name = String(raw.name || '').trim();
+    const website = normalizeWebsite(raw.website);
+    const verifiedAt = String(raw.verifiedAt || '').trim();
+    if (!name || !website || !verifiedAt) continue;
+    const id = raw.id && String(raw.id).indexOf('private:') === 0 ? String(raw.id) : ('private:' + slug(name));
+    const lender = blankLender(id, name);
+    lender.types = ['private_lender'];
+    lender.privateLender = true;
+    lender.website = website;
+    lender.phone = raw.phone == null || raw.phone === '' ? null : formatPhone(raw.phone);
+    lender.hq = {
+      address: '',
+      city: raw.hqCity || '',
+      state: raw.hqState || '',
+      zip: '',
+    };
+    const sourceUrl = Array.isArray(raw.sourceUrls) && raw.sourceUrls[0] ? raw.sourceUrls[0] : website;
+    lender.sources = [{
+      id: 'lender-site',
+      label: 'Lender website (verified ' + verifiedAt + ')',
+      url: sourceUrl,
+    }];
+    lender.partner = false;
+    lender.partnerDisclosure = raw.partnerDisclosure ? String(raw.partnerDisclosure).trim() : null;
+    lender.featured = raw.featured === true;
+    lender.private = {
+      programs: Array.isArray(raw.programs) ? raw.programs.slice() : [],
+      programTerms: Array.isArray(raw.programTerms) ? raw.programTerms.map((term) => Object.assign({}, term)) : [],
+      states: Array.isArray(raw.states) ? raw.states.slice() : raw.states == null ? null : raw.states,
+      statesByProgram: copyStatesByProgram(raw.statesByProgram),
+      statesConditional: copyStateMap(raw.statesConditional),
+      statesUnconfirmed: copyStateMap(raw.statesUnconfirmed),
+      cityExclusions: Array.isArray(raw.cityExclusions) ? raw.cityExclusions.slice() : raw.cityExclusions == null ? null : raw.cityExclusions,
+      statesNote: raw.statesNote == null ? null : raw.statesNote,
+      statesSourceUrl: raw.statesSourceUrl || null,
+      minLoan: raw.minLoan == null ? null : raw.minLoan,
+      maxLoan: raw.maxLoan == null ? null : raw.maxLoan,
+      loanRangeNote: raw.loanRangeNote == null ? null : raw.loanRangeNote,
+      maxLtvNote: raw.maxLtvNote == null ? null : raw.maxLtvNote,
+      hqNote: raw.hqNote == null ? null : raw.hqNote,
+      phoneNote: raw.phoneNote == null ? null : raw.phoneNote,
+      sourceUrls: Array.isArray(raw.sourceUrls) ? raw.sourceUrls.slice() : [],
+      verifiedAt: verifiedAt,
+      featured: raw.featured === true,
+      partnerBadge: raw.partnerBadge == null ? null : raw.partnerBadge,
+      referralUrl: raw.referralUrl == null ? null : raw.referralUrl,
+    };
+    out.push(lender);
+  }
+  return out;
+}
+
 function normalizePartners(list) {
   const out = [];
   for (const raw of list || []) {
@@ -902,6 +1029,15 @@ function assembleLenders(parts) {
   for (const lender of normalizePartners(input.partners)) {
     if (!byId.has(lender.id)) byId.set(lender.id, lender);
   }
+  const readyPrivate = [];
+  const rawPrivate = [];
+  for (const item of input.privateLenders || []) {
+    if (item && item.privateLender === true && item.private) readyPrivate.push(item);
+    else rawPrivate.push(item);
+  }
+  for (const lender of readyPrivate.concat(normalizePrivateLenders(rawPrivate))) {
+    if (!byId.has(lender.id)) byId.set(lender.id, lender);
+  }
   return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
@@ -948,7 +1084,7 @@ function buildDataAsOf(meta) {
 }
 
 function countSources(lenders, sba7aLoans, sba504Loans) {
-  const counts = { fdic: 0, ncua: 0, sba7a: 0, sba504: 0, hud: 0, fannie: 0, freddie: 0, lenders: (lenders || []).length };
+  const counts = { fdic: 0, ncua: 0, sba7a: 0, sba504: 0, hud: 0, fannie: 0, freddie: 0, private: 0, lenders: (lenders || []).length };
   for (const lender of lenders || []) {
     if (lender.fdicCert) counts.fdic += 1;
     if (lender.ncuaNumber && lender.types.indexOf('credit_union') !== -1) counts.ncua += 1;
@@ -957,6 +1093,7 @@ function countSources(lenders, sba7aLoans, sba504Loans) {
     if (lender.types.indexOf('hud_map') !== -1) counts.hud += 1;
     if (lender.types.indexOf('fannie_dus') !== -1) counts.fannie += 1;
     if (lender.types.indexOf('freddie_optigo') !== -1) counts.freddie += 1;
+    if (lender.privateLender === true || (lender.types && lender.types.indexOf('private_lender') !== -1)) counts.private += 1;
   }
   counts.sba7aLoans = sba7aLoans || 0;
   counts.sba504Loans = sba504Loans || 0;
@@ -971,6 +1108,7 @@ function assembleVersion(parts) {
   const quarterEnding = reportDate(input.quarterEnding);
   const counts = input.counts || countSources(lenders, input.sba7aLoans, input.sba504Loans);
   const meta = {
+    schema: SCHEMA_VERSION,
     builtAt: builtAt,
     quarterEnding: quarterEnding,
     hudUpdated: input.hudUpdated || '',
@@ -1020,6 +1158,8 @@ function validateVersion(version, previous) {
     }
     if (typeof lender.partner !== 'boolean') errors.push(lender.id + ' is missing the partner flag');
     if (lender.partner === true && !lender.partnerDisclosure) errors.push(lender.id + ' is missing a partner disclosure');
+    const featured = lender.featured === true || (lender.private && lender.private.featured === true);
+    if (featured && !lender.partnerDisclosure) errors.push(lender.id + ' is featured without a partner disclosure');
     if (!lender.hq) errors.push(lender.id + ' is missing headquarters');
     const dumped = JSON.stringify(lender);
     if (/"BorrName"|"BorrStreet"|"Borrower"/.test(dumped)) errors.push(lender.id + ' stored a borrower field');
@@ -1088,6 +1228,7 @@ function passesType(lender, type) {
     return lender.types.some((item) => item === 'sba_7a' || item === 'sba_504' || item === 'sba_504_cdc');
   }
   if (type === 'agency') return lender.types.some(isAgencyType);
+  if (type === 'private') return lender.types.indexOf('private_lender') !== -1;
   return false;
 }
 
@@ -1116,6 +1257,104 @@ function partnerAllowed(lender, asset) {
   if (lender.partner !== true) return false;
   if (!Array.isArray(lender.assets) || !lender.assets.length) return true;
   return lender.assets.indexOf(asset) !== -1;
+}
+
+function formatWholeDollars(value) {
+  return '$' + Math.round(Number(value)).toLocaleString('en-US');
+}
+
+function formatLoanRange(minLoan, maxLoan) {
+  const hasMin = minLoan != null && minLoan !== '' && Number.isFinite(Number(minLoan));
+  const hasMax = maxLoan != null && maxLoan !== '' && Number.isFinite(Number(maxLoan));
+  if (!hasMin && !hasMax) return '';
+  if (hasMin && hasMax) return formatWholeDollars(minLoan) + '\u2013' + formatWholeDollars(maxLoan);
+  if (hasMax) return 'up to ' + formatWholeDollars(maxLoan);
+  return formatWholeDollars(minLoan) + '+';
+}
+
+function coverageList(priv, program) {
+  const byProgram = priv && priv.statesByProgram;
+  if (byProgram && byProgram[program] !== undefined) return byProgram[program];
+  return priv ? priv.states : null;
+}
+
+function cityExclusionNote(priv, state) {
+  const list = priv && priv.cityExclusions;
+  if (!Array.isArray(list) || !list.length || !state) return '';
+  const suffix = ', ' + state;
+  const hits = list.filter((item) => String(item || '').toUpperCase().endsWith(suffix));
+  if (!hits.length) return '';
+  return 'Not offered in: ' + hits.join('; ');
+}
+
+function termForProgram(priv, program) {
+  const terms = ((priv && priv.programTerms) || []).filter((term) => term && term.program === program);
+  return terms.find((term) => term.minLoan != null && term.maxLoan != null)
+    || terms.find((term) => term.minLoan != null || term.maxLoan != null || term.ltvNote)
+    || terms[0]
+    || null;
+}
+
+function privateWhy(lender, state, program, term) {
+  const priv = lender.private || {};
+  const label = (term && term.label) || PROGRAM_LABELS[program] || 'loans';
+  const range = term ? formatLoanRange(term.minLoan, term.maxLoan) : '';
+  const ltv = term && term.ltvNote ? String(term.ltvNote) : '';
+  const parts = [];
+  if (range) parts.push(range);
+  if (ltv) parts.push(ltv);
+  const detail = parts.length ? ': ' + parts.join(', ') : '';
+  const verified = formatLongDate(priv.verifiedAt);
+  const stamp = verified ? ', verified ' + verified : '';
+  return 'Publishes ' + label + ' for ' + stateName(state) + detail + " (from the lender's website" + stamp + ')';
+}
+
+function scorePrivateLender(lender, asset, state) {
+  const wanted = ASSET_PROGRAMS[asset];
+  if (!wanted || lender.privateLender !== true) return null;
+  const priv = lender.private || {};
+  const offered = new Set(priv.programs || []);
+  let confirmed = null;
+  let confirm = null;
+  for (const program of wanted) {
+    if (!offered.has(program)) continue;
+    const list = coverageList(priv, program);
+    const unconfirmed = priv.statesUnconfirmed && priv.statesUnconfirmed[state];
+    const conditional = priv.statesConditional && priv.statesConditional[state] ? String(priv.statesConditional[state]) : '';
+    if (unconfirmed) {
+      if (!confirm) confirm = { program: program, note: String(unconfirmed) };
+      continue;
+    }
+    if (Array.isArray(list) && list.indexOf(state) !== -1) {
+      confirmed = { program: program, condition: conditional };
+      break;
+    }
+    if (conditional) {
+      confirmed = { program: program, condition: conditional };
+      break;
+    }
+    if (list == null) {
+      if (!confirm) confirm = { program: program, note: PRIVATE_CONFIRM_NOTE };
+    }
+  }
+  const picked = confirmed || confirm;
+  if (!picked) return null;
+  const exclusion = cityExclusionNote(priv, state);
+  let statesNote = confirmed ? (confirmed.condition || '') : (confirm.note || PRIVATE_CONFIRM_NOTE);
+  if (exclusion) statesNote = statesNote ? statesNote + ' ' + exclusion : exclusion;
+  const disclosure = String(lender.partnerDisclosure || '').trim();
+  const featured = priv.featured === true && !!disclosure;
+  const term = termForProgram(priv, picked.program);
+  return {
+    group: featured ? 'featured' : (confirmed ? 'private' : 'private_confirm'),
+    kind: 'private',
+    dollars: 0,
+    count: 0,
+    program: picked.program,
+    term: term,
+    statesNote: statesNote,
+    why: privateWhy(lender, state, picked.program, term),
+  };
 }
 
 function scoreLender(lender, asset, state, meta) {
@@ -1260,6 +1499,22 @@ function scoreLender(lender, asset, state, meta) {
     }
   }
 
+  if (RESIDENTIAL_METRIC[asset]) {
+    const matched = scorePrivateLender(lender, asset, state);
+    if (matched) return matched;
+    const metricKey = RESIDENTIAL_METRIC[asset];
+    const dollars = metrics[metricKey] || 0;
+    if (lender.types.indexOf('bank') !== -1 && hasOffice(lender, state) && dollars > 0) {
+      return {
+        group: 'bank',
+        kind: 'balance',
+        dollars: dollars,
+        count: 0,
+        why: balanceWhy('1-4 family residential loans', dollars, lender, quarter) + ' Confirm investor and rehab lending directly.',
+      };
+    }
+  }
+
   if (partnerAllowed(lender, asset)) {
     return {
       group: 'partner',
@@ -1273,6 +1528,7 @@ function scoreLender(lender, asset, state, meta) {
 }
 
 function compareScore(a, b) {
+  if (a.kind === 'private' && b.kind === 'private') return 0;
   if (a.kind === 'agency' || b.kind === 'agency') {
     const ar = AGENCY_PROGRAM_RANK[a.program] == null ? 9 : AGENCY_PROGRAM_RANK[a.program];
     const br = AGENCY_PROGRAM_RANK[b.program] == null ? 9 : AGENCY_PROGRAM_RANK[b.program];
@@ -1304,6 +1560,10 @@ function officesInState(lender, state) {
 
 function askArisPrompt(card, asset, state) {
   const assetLabel = ASSETS[asset] || asset;
+  if (card.types && card.types.indexOf('private_lender') !== -1) {
+    const program = card.programLabel || assetLabel;
+    return "I'm looking at financing for a " + assetLabel + ' deal in ' + stateName(state) + '. The FORGE Lender Directory matched ' + card.name + ', and I asked about ' + program + ' financing. Help me prepare questions, the documents I will need, and a short intro email. Do not quote rates.';
+  }
   const typeLabel = (card.badges || []).filter((badge) => badge !== 'FORGE Partner').join(', ') || 'lender';
   return "I'm looking at financing for a " + assetLabel + ' deal in ' + stateName(state) + '. The FORGE Lender Directory matched ' + card.name + ' (' + typeLabel + ') because ' + card.why + '. Help me prepare to contact them: what to ask, what documents to have ready, and a short intro email I can send.';
 }
@@ -1329,6 +1589,20 @@ function toCard(lender, scored, state, asset, meta) {
     partner: lender.partner === true,
     partnerDisclosure: lender.partner === true ? lender.partnerDisclosure : null,
   };
+  if (lender.privateLender === true && lender.private) {
+    const priv = lender.private;
+    const term = scored.term || null;
+    const featured = scored.group === 'featured';
+    card.programs = (priv.programs || []).map((program) => PROGRAM_LABELS[program] || program);
+    card.loanRange = term ? formatLoanRange(term.minLoan, term.maxLoan) : '';
+    card.ltvNote = term && term.ltvNote ? term.ltvNote : null;
+    card.statesNote = scored.statesNote || null;
+    card.verifiedAt = priv.verifiedAt || null;
+    card.featured = featured;
+    card.partnerBadge = featured ? (priv.partnerBadge || null) : null;
+    card.referralUrl = featured ? (priv.referralUrl || null) : null;
+    card.programLabel = (term && term.label) || PROGRAM_LABELS[scored.program] || '';
+  }
   card.askAris = askArisPrompt(card, asset, state);
   return card;
 }
@@ -1357,7 +1631,7 @@ function searchLenders(dataset, query) {
     if (keyword && lender.name.toLowerCase().indexOf(keyword) === -1) continue;
     const scored = scoreLender(lender, asset, state, meta);
     if (!scored) continue;
-    if (min > 0 && scored.dollars < min) continue;
+    if (min > 0 && scored.kind !== 'private' && scored.dollars < min) continue;
     matches.push({ lender: lender, scored: scored });
   }
   matches.sort((a, b) => {
@@ -1521,6 +1795,7 @@ function quarterEndsBefore(now, count) {
 }
 
 module.exports = {
+  ASSET_PROGRAMS,
   ASSETS,
   BADGE,
   COUNT_KEYS,
@@ -1531,6 +1806,8 @@ module.exports = {
   LENDER_TYPES,
   MIN_PORTFOLIOS,
   PAGE_SIZE,
+  PROGRAM_LABELS,
+  SCHEMA_VERSION,
   SHORT_NOTICE,
   SOURCE,
   STATES,
@@ -1557,6 +1834,7 @@ module.exports = {
   normalizeFdic,
   normalizeNcua,
   normalizePartners,
+  normalizePrivateLenders,
   normalizeWebsite,
   parseCsv,
   parseFannieHtml,
