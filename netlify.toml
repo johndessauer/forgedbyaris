@@ -240,6 +240,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/lender-directory"
+  to = "/.netlify/functions/lender-directory"
+  status = 200
+
+[[redirects]]
   from = "/api/skip-trace-credits"
   to = "/.netlify/functions/skip-trace-credits"
   status = 200
@@ -307,6 +312,12 @@
 
 [functions.aris-talk-pack-webhook]
   timeout = 26
+
+# Monthly check for a new FDIC, NCUA, or SBA quarter. The function is a
+# background function so the SBA download can finish; a plain schedule
+# stops at 30 seconds.
+[functions.lender-directory-refresh]
+  schedule = "0 9 15 * *"
 
 # Forced 404s for source and other non-web files. These rules are below
 # every /api/* rewrite. A splat matches only at the end of a segment, so

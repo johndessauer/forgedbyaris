@@ -1,5 +1,12 @@
 [
   {
+    "id": "lender-directory",
+    "date": "2026-12-12",
+    "title": "Lender Directory",
+    "description": "Find banks, credit unions, SBA lenders, and agency multifamily lenders active in your state, then ask ARIS to prepare the outreach.",
+    "link": "lender-directory.html"
+  },
+  {
     "id": "aris-member-memory",
     "date": "2026-11-25",
     "title": "ARIS Remembers Your Chats",
