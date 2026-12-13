@@ -180,6 +180,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/property-watches"
+  to = "/.netlify/functions/property-watches"
+  status = 200
+
+[[redirects]]
   from = "/api/marketing-access"
   to = "/.netlify/functions/marketing-access"
   status = 200
@@ -299,6 +304,17 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
+# Example watches for deploy-preview review. No member data.
+[[headers]]
+  for = "/property-watch-preview"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/property-watch-preview.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [functions.fwn-checkout]
   timeout = 26
 
@@ -333,6 +349,11 @@
 # This handler only starts lender-directory-refresh-background.
 [functions.lender-directory-refresh]
   schedule = "0 9 15 * *"
+
+# Hourly property-watch trigger. The handler returns immediately unless
+# PROPERTY_WATCH_RUN=1, then it starts property-watch-run-background.
+[functions.property-watch-run]
+  schedule = "15 * * * *"
 
 # Forced 404s for source and other non-web files. These rules are below
 # every /api/* rewrite. A splat matches only at the end of a segment, so
@@ -499,6 +520,12 @@
 
 [[redirects]]
   from = "/add-property-search-saves-table.sql"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/add-property-watches.sql"
   to = "/404.html"
   status = 404
   force = true
