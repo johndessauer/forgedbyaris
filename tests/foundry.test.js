@@ -267,10 +267,9 @@ test('Empire is the first plan card and Foundation is the second', () => {
   assert.ok(rowStart >= 0);
   assert.ok(empireAt > rowStart);
   assert.ok(foundationAt > empireAt);
-  assert.match(empire, /class="most-popular"/);
-  assert.match(empire, />Most popular</);
+  assert.match(empire, /class="offer-standout">Most popular</);
   assert.equal(foundation.includes('Most popular'), false);
-  assert.equal(foundation.includes('most-popular'), false);
+  assert.equal(foundation.includes('offer-standout'), false);
 });
 
 test('Empire fast-action adds three coaching calls with John Dessauer', () => {
@@ -328,6 +327,19 @@ test('the webinar thank-you page offers the launch call only for Foundry buyers'
     src: 'weekly-webinar',
     memberJson: { webinar: { lead_source: 'foundry' } },
   }), true);
+});
+
+test('Empire is the featured tier and Foundation checkout is the quieter button', () => {
+  assert.match(empire, /class="offer offer--empire"/);
+  assert.match(empire, /class="offer-standout">Most popular</);
+  assert.equal(foundation.includes('Most popular'), false);
+  assert.match(empire, /class="btn-primary"/);
+  assert.match(foundation, /class="btn-outline"/);
+  assert.equal(/class="btn-primary"/.test(foundation), false);
+  assert.match(foundation, /Continue to Checkout/);
+  assert.match(empire, /Continue to Checkout/);
+  assert.match(html, /offer--empire/);
+  assert.match(html, /a\.btn-outline/);
 });
 
 test('plan cards list the verified Foundation and Empire access', () => {

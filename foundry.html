@@ -148,37 +148,70 @@
     color: var(--orange);
   }
   .empire-fast-action strong { color: var(--gold); font-weight: 600; }
-  .offer-row { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .offer-row { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 22px; }
   .offer {
+    position: relative;
     background: var(--navy);
-    border: 1px solid var(--border);
+    border: 1px solid rgba(255,255,255,0.14);
     border-radius: 16px;
     padding: 20px 16px 16px;
     display: flex;
     flex-direction: column;
   }
-  .offer--empire {
-    border-color: rgba(200,155,60,0.72);
-    background:
-      linear-gradient(180deg, rgba(200,155,60,0.16), rgba(15,32,53,0) 128px),
-      var(--navy);
-    box-shadow: 0 0 0 1px rgba(200,155,60,0.22);
-    padding-top: 22px;
+  .offer--foundation .founding-badge {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.22);
+    color: #E5E7EB;
   }
-  .most-popular {
-    display: flex;
-    width: fit-content;
+  .offer--foundation .price { color: var(--white); }
+  .offer--foundation .includes { color: #D1D5DB; }
+  .offer--foundation .price-note {
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.12);
+  }
+  .offer--foundation li::marker { color: #9CA3AF; }
+  .offer--empire {
+    border: 2px solid var(--gold);
+    padding-top: 32px;
+    background:
+      radial-gradient(120% 90px at 50% 0%, rgba(232,197,106,0.42), transparent 72%),
+      linear-gradient(180deg, rgba(200,155,60,0.24), rgba(15,32,53,0) 190px),
+      var(--navy);
+    box-shadow:
+      0 18px 40px rgba(0,0,0,0.42),
+      0 0 0 1px rgba(232,197,106,0.28),
+      0 0 42px rgba(200,155,60,0.26);
+  }
+  .offer--empire .founding-badge {
+    background: rgba(200,155,60,0.16);
+    border-color: rgba(200,155,60,0.55);
+  }
+  .offer--empire .price-note {
+    background: rgba(200,155,60,0.12);
+    border-color: rgba(200,155,60,0.4);
+  }
+  .offer--empire li::marker { color: var(--gold); }
+  .offer-standout {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    display: inline-flex;
     align-items: center;
-    margin: 2px 0 12px;
-    padding: 5px 12px;
-    border-radius: 20px;
-    background: var(--orange);
-    color: #fff;
-    font-size: 10px;
+    justify-content: center;
+    max-width: calc(100% - 24px);
+    background: linear-gradient(180deg, #F0D48A 0%, var(--gold) 100%);
+    color: var(--black);
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 1.5px;
-    line-height: 1.2;
     text-transform: uppercase;
+    line-height: 1;
+    padding: 7px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 8px 18px rgba(200,155,60,0.38);
   }
   .offer h2 {
     font-family: 'Bebas Neue', sans-serif;
@@ -216,16 +249,46 @@
   .offer li { margin: 0 0 8px; }
   .offer li strong { color: var(--white); font-weight: 600; }
   .arv-note { font-size: 12px; color: var(--grey); line-height: 1.5; margin: -6px 0 14px; }
-  a.btn-primary {
+  a.btn-primary,
+  a.btn-outline {
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 100%;
     min-height: 52px;
     margin-top: auto;
+    margin-bottom: 0;
+    border-radius: 8px;
+    padding: 14px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 17px;
+    letter-spacing: 2px;
     text-align: center;
     text-decoration: none;
+    cursor: pointer;
+  }
+  .offer--empire a.btn-primary {
+    box-shadow: 0 8px 20px rgba(255,107,43,0.28);
+  }
+  .offer--empire a.btn-primary:hover {
+    background: #e55a1c;
+    box-shadow: 0 10px 24px rgba(255,107,43,0.42);
+  }
+  a.btn-outline {
+    background: transparent;
+    border: 1.5px solid rgba(255,255,255,0.78);
+    color: var(--white);
+  }
+  a.btn-outline:hover {
+    background: rgba(255,255,255,0.1);
+    border-color: var(--white);
+    color: var(--white);
+  }
+  a.btn-outline:active {
+    background: rgba(255,255,255,0.16);
   }
   a.btn-primary:focus-visible,
+  a.btn-outline:focus-visible,
   .safety a:focus-visible,
   .fine-print a:focus-visible {
     outline: 2px solid var(--gold);
@@ -240,11 +303,14 @@
     color: var(--white);
   }
   .safety a { color: var(--gold); font-weight: 600; }
+  @media (max-width: 380px) {
+    .offer-standout { letter-spacing: 1.1px; font-size: 10px; padding: 6px 12px; }
+  }
   @media (min-width: 840px) {
     .page { padding: 36px 24px 56px; }
-    .offer-row { grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+    .offer-row { grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; padding-top: 18px; }
     .offer { padding: 24px 22px 18px; }
-    .offer--empire { padding-top: 26px; }
+    .offer--empire { padding-top: 36px; }
     .bonus { padding: 18px 22px; }
   }
   @media (min-width: 520px) {
@@ -307,7 +373,7 @@
 
   <div class="offer-row">
     <article class="offer offer--empire" id="empire-plan">
-      <p class="most-popular">Most popular</p>
+      <p class="offer-standout">Most popular</p>
       <div class="founding-badge">Full residential + commercial</div>
       <h2>FORGE Empire</h2>
       <p class="price">$1,797 today, then $97/mo</p>
@@ -327,7 +393,7 @@
       <a class="btn-primary" data-checkout="1797" data-plan="pln_forge-webinar-1-797-uf10b07" data-price="prc_forge-webinar-1-797-97-s830bts" href="/webinar/1797?src=foundry" aria-label="Continue to checkout for FORGE Empire, $1,797 today, then $97 per month">Continue to Checkout</a>
     </article>
 
-    <article class="offer" id="foundation-plan">
+    <article class="offer offer--foundation" id="foundation-plan">
       <div class="founding-badge">Residential</div>
       <h2>FORGE Foundation</h2>
       <p class="price">$997 today, then $97/mo</p>
@@ -345,7 +411,7 @@
         <li>Weekly Group Coaching</li>
         <li>Lender Directory</li>
       </ul>
-      <a class="btn-primary" data-checkout="997-foundation" data-plan="pln_forge-webinar-997-foundation-ry00fq6" data-price="prc_forge-webinar-997-foundation-97-i910fkd" href="/webinar/997-foundation?src=foundry" aria-label="Continue to checkout for FORGE Foundation, $997 today, then $97 per month">Continue to Checkout</a>
+      <a class="btn-outline" data-checkout="997-foundation" data-plan="pln_forge-webinar-997-foundation-ry00fq6" data-price="prc_forge-webinar-997-foundation-97-i910fkd" href="/webinar/997-foundation?src=foundry" aria-label="Continue to checkout for FORGE Foundation, $997 today, then $97 per month">Continue to Checkout</a>
     </article>
   </div>
 
