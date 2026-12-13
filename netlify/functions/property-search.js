@@ -42,6 +42,7 @@ const { supabase } = require('./_Lib/supabase-client');
 const { json, preflight } = require('./_Lib/http');
 const { compileSearch, labelFor, LEAD_CRITERIA } = require('./_Lib/lead-criteria');
 const spend = require('./_Lib/property-search-spend');
+const watchShared = require('../../assets/js/property-watch-shared');
 const loanRecords = require('./_Lib/loan-records');
 
 // Fields requested from PropertyRadar on every live search. Names confirmed
@@ -300,8 +301,22 @@ function searchParams(params) {
 
 // Room left under the daily member cap and the monthly global cap.
 // A missing blob context (unit tests, local node) uses in-memory counters.
+// The monthly site cap stays 5,000. Alerts keep a reserve (default 2,000)
+// in their own counter. Search can only spend what is left, so a watch
+// run cannot eat the records Property Search still has, and a search
+// cannot eat the alert reserve. The per-member daily cap is unchanged.
+function searchCaps(env) {
+  const source = env || process.env;
+  const caps = spend.capsFromEnv(source);
+  const reserve = watchShared.alertReserveFromEnv(source);
+  return {
+    daily: caps.daily,
+    monthly: watchShared.searchMonthlyCap(caps.monthly, reserve),
+  };
+}
+
 async function openSpend(memberId) {
-  const caps = spend.capsFromEnv(process.env);
+  const caps = searchCaps(process.env);
   const now = new Date();
   let store = spend.openStore();
   try {
@@ -318,6 +333,7 @@ async function openSpend(memberId) {
 
 exports.mapRadarRecord = mapRadarRecord;
 exports.PROPERTYRADAR_FIELDS = PROPERTYRADAR_FIELDS;
+exports.searchCaps = searchCaps;
 exports.handler = async function (event, context) {
   if (event.httpMethod === 'OPTIONS') return preflight();
 

@@ -529,6 +529,9 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 <script src="/assets/js/property-search-paging.js"></script>
 <script src="/assets/js/property-search-state.js"></script>
 <script src="/assets/js/lead-filters.js"></script>
+<link rel="stylesheet" href="/assets/css/property-watches.css">
+<script src="/assets/js/property-watch-shared.js"></script>
+<script src="/assets/js/property-watches-ui.js"></script>
 <script src="/assets/js/marketing-catalog.js?v=20261122-knock"></script>
 <script src="/assets/js/marketing-entry.js?v=20261122-knock"></script>
 <script src="/assets/js/skip-trace-shared.js"></script>
@@ -590,6 +593,10 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       🔧 Our developers are updating this page — live property data is coming soon. Listings below are for preview only.
     </div>
 
+    <div class="ps-tabs" id="ps-tabs">
+      <button type="button" class="ps-tab active" id="ps-tab-search">Search</button>
+      <button type="button" class="ps-tab" id="ps-tab-watches">My Watches <span id="ps-watch-count" class="ps-tab-badge" hidden>0</span></button>
+    </div>
     <div class="ps-content">
       <div class="ps-filters">
         <div class="ps-search-box">
@@ -599,6 +606,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
             <button id="ps-search-btn" onclick="runPropertySearch()">Search</button>
             <button id="ps-clear-btn" class="ps-clear-btn" onclick="clearSearch()">Clear Search</button>
           </div>
+          <button type="button" id="ps-watch-btn" class="ps-watch-btn">Watch This Area</button>
         </div>
         <div class="ps-play-card">
           <h3>Lead Type</h3>
@@ -660,6 +668,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
         <div id="ps-load-more-wrap" class="ps-load-more-wrap"></div>
       </div>
     </div>
+    <div id="ps-watches-panel" hidden></div>
 
     <div style="text-align:center; padding: 16px 28px 12px; border-top: 1px solid rgba(200,155,60,0.15); margin-top: 28px;">
       <p style="color: #6B7280; font-size: 12px; font-family: 'Inter', sans-serif; margin: 0;">
@@ -1714,7 +1723,24 @@ function applySavedSearch(saved) {
   }
 }
 
+function bootPropertyWatches() {
+  if (window.ForgePropertyWatches && typeof window.ForgePropertyWatches.mount === 'function') {
+    window.ForgePropertyWatches.mount({
+      getToken: function () { return memberToken; },
+      getDraft: function () {
+        var input = document.getElementById('ps-location-input');
+        return {
+          market: input && input.value ? input.value.trim() : '',
+          strategies: Array.from(selectedPlays),
+          filters: currentFilters(),
+        };
+      },
+    });
+  }
+}
+
 function initPropertySearch() {
+  bootPropertyWatches();
   bindMarketingUi();
   bindSessionWatchers();
   if (window.__psCleared) window.__psSavedState = null;
