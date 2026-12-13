@@ -43,7 +43,112 @@
     margin: 0 0 8px;
   }
   .bonus p { font-size: 15px; line-height: 1.55; color: var(--white); margin: 0; }
-  .offer-row { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 16px; }
+  .bonus p.bonus-for {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 6px;
+  }
+  .bonus strong { color: var(--gold); font-weight: 600; }
+  .countdown {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 14px;
+  }
+  .countdown[hidden],
+  .countdown-expired[hidden] { display: none !important; }
+  .countdown-unit {
+    background: var(--navy);
+    border: 1px solid rgba(200,155,60,0.4);
+    border-radius: 10px;
+    padding: 10px 6px 8px;
+    text-align: center;
+    min-width: 0;
+  }
+  .countdown-unit span {
+    display: block;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(32px, 8vw, 42px);
+    letter-spacing: 0.5px;
+    line-height: 0.9;
+    color: var(--orange);
+  }
+  .countdown-unit small {
+    display: block;
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .bonus p.countdown-expired,
+  .countdown-expired {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--white);
+    background: var(--navy);
+    border: 1px solid rgba(255,107,43,0.55);
+  }
+  .bonus ul {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    color: var(--white);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .bonus li { margin: 0 0 6px; }
+  .empire-only {
+    margin-top: 14px;
+    padding: 12px 12px 10px;
+    border-radius: 12px;
+    background: rgba(15,32,53,0.55);
+    border: 1px solid rgba(255,107,43,0.5);
+  }
+  .bonus .empire-only p.empire-only-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--orange);
+    margin: 0 0 6px;
+  }
+  .bonus .empire-only p { font-size: 14px; line-height: 1.5; }
+  .bonus .empire-only p + p { margin-top: 6px; }
+  .bonus p.bonus-walk {
+    margin: 12px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--gold);
+  }
+  .empire-fast-action {
+    margin: 0 0 14px;
+    padding: 2px 0 2px 10px;
+    border-left: 2px solid var(--orange);
+    color: var(--white);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .empire-fast-action span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--orange);
+  }
+  .empire-fast-action strong { color: var(--gold); font-weight: 600; }
+  .offer-row { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 22px; }
   .offer {
     position: relative;
     background: var(--navy);
@@ -208,6 +313,9 @@
     .offer--empire { padding-top: 36px; }
     .bonus { padding: 18px 22px; }
   }
+  @media (min-width: 520px) {
+    .countdown { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
 </style>
 </head>
 <body>
@@ -225,15 +333,66 @@
   <header class="foundry-hero">
     <div class="founding-badge">The Foundry live training</div>
     <h1>Choose your FORGE plan</h1>
-    <p class="auth-sub">You are on the enrollment page for The Foundry. Pick Foundation or Empire, then continue to checkout.</p>
+    <p class="auth-sub">You are on the enrollment page for The Foundry. Pick Empire or Foundation, then continue to checkout.</p>
   </header>
 
   <section class="bonus" aria-label="24-hour fast-action bonus">
+    <p class="bonus-for">Foundation and Empire</p>
     <h2>24-hour fast-action bonus</h2>
-    <p>Enroll within 24 hours, by Wednesday, December 16, 2026 at 8:00 PM CT, to receive a Private 1-on-1 Real Estate Deal-Setup Call (20–30 min) with the FORGE team.</p>
+    <div class="countdown" id="fast-action-countdown" role="timer" aria-live="off" data-deadline="2026-12-17T02:00:00Z">
+      <div class="countdown-unit">
+        <span data-countdown="days">--</span>
+        <small>Days</small>
+      </div>
+      <div class="countdown-unit">
+        <span data-countdown="hours">--</span>
+        <small>Hours</small>
+      </div>
+      <div class="countdown-unit">
+        <span data-countdown="minutes">--</span>
+        <small>Minutes</small>
+      </div>
+      <div class="countdown-unit">
+        <span data-countdown="seconds">--</span>
+        <small>Seconds</small>
+      </div>
+    </div>
+    <p class="countdown-expired" id="fast-action-expired" hidden role="status">Fast-action bonus window has closed</p>
+    <p>Enroll by <strong>Wednesday, December 16, 2026 at 8:00 PM CT</strong> to receive a <strong>Private 1-on-1 First-Deal Launch Call (20–30 min)</strong> with the FORGE team.</p>
+    <p class="bonus-walk">You walk away with:</p>
+    <ul>
+      <li>Set up your target market in Property Search</li>
+      <li>Pull your first live lead list into Deal CRM</li>
+      <li>Run your first deal analysis + lender match in ARIS together</li>
+    </ul>
+    <div class="empire-only">
+      <p class="empire-only-label">Empire only</p>
+      <p>Anyone who enrolls in <strong>FORGE Empire</strong> within this 24-hour window also receives <strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>. Use them within the first 90 days of enrollment. This is in addition to the First-Deal Launch Call.</p>
+    </div>
   </section>
 
   <div class="offer-row">
+    <article class="offer offer--empire" id="empire-plan">
+      <p class="offer-standout">Most popular</p>
+      <div class="founding-badge">Full residential + commercial</div>
+      <h2>FORGE Empire</h2>
+      <p class="price">$1,797 today, then $97/mo</p>
+      <div class="price-note">
+        <p>$1,797 due today, including the first month. Then $97/month. There is no free trial and no free months.</p>
+      </div>
+      <p class="includes">Everything in FORGE Foundation, plus</p>
+      <ul>
+        <li>Commercial real estate deal education: Multifamily 5+, Self-Storage, Mobile Home Parks, Mixed-Use, Office &amp; Industrial, Hotels &amp; Hospitality, Syndication, Build-to-Rent, and New Construction</li>
+        <li><strong>Deal Analyzer</strong> commercial calculators: Apartments (5+ Units), Self-Storage, Mobile Home Parks, Mixed-Use, Office &amp; Industrial, and Hotels &amp; Hospitality</li>
+        <li>Comps and ARV</li>
+        <li>Get Owner Contact Info (skip tracing)</li>
+        <li><strong>Deal Network</strong></li>
+      </ul>
+      <p class="arv-note">A FORGE ARV is an estimate from recorded sales, not an appraisal.</p>
+      <p class="empire-fast-action"><span>Fast-action bonus</span><strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>, used within the first 90 days, in addition to your First-Deal Launch Call.</p>
+      <a class="btn-primary" data-checkout="1797" data-plan="pln_forge-webinar-1-797-uf10b07" data-price="prc_forge-webinar-1-797-97-s830bts" href="/webinar/1797?src=foundry" aria-label="Continue to checkout for FORGE Empire, $1,797 today, then $97 per month">Continue to Checkout</a>
+    </article>
+
     <article class="offer offer--foundation" id="foundation-plan">
       <div class="founding-badge">Residential</div>
       <h2>FORGE Foundation</h2>
@@ -253,26 +412,6 @@
         <li>Lender Directory</li>
       </ul>
       <a class="btn-outline" data-checkout="997-foundation" data-plan="pln_forge-webinar-997-foundation-ry00fq6" data-price="prc_forge-webinar-997-foundation-97-i910fkd" href="/webinar/997-foundation?src=foundry" aria-label="Continue to checkout for FORGE Foundation, $997 today, then $97 per month">Continue to Checkout</a>
-    </article>
-
-    <article class="offer offer--empire" id="empire-plan">
-      <p class="offer-standout">Most popular</p>
-      <div class="founding-badge">Full residential + commercial</div>
-      <h2>FORGE Empire</h2>
-      <p class="price">$1,797 today, then $97/mo</p>
-      <div class="price-note">
-        <p>$1,797 due today, including the first month. Then $97/month. There is no free trial and no free months.</p>
-      </div>
-      <p class="includes">Everything in FORGE Foundation, plus</p>
-      <ul>
-        <li>Commercial real estate deal education: Multifamily 5+, Self-Storage, Mobile Home Parks, Mixed-Use, Office &amp; Industrial, Hotels &amp; Hospitality, Syndication, Build-to-Rent, and New Construction</li>
-        <li><strong>Deal Analyzer</strong> commercial calculators: Apartments (5+ Units), Self-Storage, Mobile Home Parks, Mixed-Use, Office &amp; Industrial, and Hotels &amp; Hospitality</li>
-        <li>Comps and ARV</li>
-        <li>Get Owner Contact Info (skip tracing)</li>
-        <li><strong>Deal Network</strong></li>
-      </ul>
-      <p class="arv-note">A FORGE ARV is an estimate from recorded sales, not an appraisal.</p>
-      <a class="btn-primary" data-checkout="1797" data-plan="pln_forge-webinar-1-797-uf10b07" data-price="prc_forge-webinar-1-797-97-s830bts" href="/webinar/1797?src=foundry" aria-label="Continue to checkout for FORGE Empire, $1,797 today, then $97 per month">Continue to Checkout</a>
     </article>
   </div>
 
@@ -319,5 +458,6 @@
   }
 })();
 </script>
+<script src="/assets/js/foundry-fast-action.js"></script>
 </body>
 </html>

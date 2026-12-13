@@ -229,6 +229,13 @@ function safeCancelPath(input, packageSlug) {
   return input;
 }
 
+// Foundry buyers land on the shared thank-you page with src=foundry so the
+// page can offer the fast-action booking link. Every other source keeps the
+// bare thank-you URL.
+function webinarThankYouPath(leadSource) {
+  return sanitize(leadSource) === 'foundry' ? '/webinar/thank-you?src=foundry' : '/webinar/thank-you';
+}
+
 function originFromEvent(event) {
   const headers = event.headers || {};
   const host = headers['x-forwarded-host'] || headers.host || headers.Host;
@@ -631,7 +638,7 @@ async function checkoutHandler(event, deps) {
     const offer = pkg.threePay ? threePayOffer(mode) : null;
     const checkout = buildMemberstackCheckout({
       priceId: priceId,
-      successURL: origin + '/webinar/thank-you',
+      successURL: origin + webinarThankYouPath(attribution.lead_source),
       cancelURL: origin + safeCancelPath(body.cancelPath, pkg.slug),
       memberId: memberId,
       name: name,
@@ -854,5 +861,6 @@ module.exports = {
   containsTrialKey,
   isWebinarAttributionSession,
   safeCancelPath,
+  webinarThankYouPath,
   checkoutHandler,
 };
