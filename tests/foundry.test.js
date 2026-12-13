@@ -159,6 +159,19 @@ test('the fast-action bonus names the Wednesday deadline and the setup call', ()
   assert.match(html, /Private 1-on-1 Real Estate Deal-Setup Call \(20[\u2013-]30 min\)/);
 });
 
+test('Empire is the featured tier and Foundation checkout is the quieter button', () => {
+  assert.match(empire, /class="offer offer--empire"/);
+  assert.match(empire, /class="offer-standout">Most popular</);
+  assert.equal(foundation.includes('Most popular'), false);
+  assert.match(empire, /class="btn-primary"/);
+  assert.match(foundation, /class="btn-outline"/);
+  assert.equal(/class="btn-primary"/.test(foundation), false);
+  assert.match(foundation, /Continue to Checkout/);
+  assert.match(empire, /Continue to Checkout/);
+  assert.match(html, /offer--empire/);
+  assert.match(html, /a\.btn-outline/);
+});
+
 test('plan cards list the verified Foundation and Empire access', () => {
   assert.match(html, /\$997 today, then \$97\/mo/);
   assert.match(html, /\$1,797 today, then \$97\/mo/);
