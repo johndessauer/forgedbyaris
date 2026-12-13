@@ -51,6 +51,8 @@ function visibleCopy(text) {
 
 function stripAllowed(text) {
   const phrases = [
+    'First-Deal Launch Call',
+    'first deal analysis',
     'Real Estate Deal-Setup',
     'real estate deals',
     'real estate deal',
@@ -152,11 +154,180 @@ test('the question link books 15 minutes with src=foundry', async () => {
   assert.equal(params.get('utm_source'), 'foundry');
 });
 
-test('the fast-action bonus names the Wednesday deadline and the setup call', () => {
+test('the fast-action bonus names the Wednesday deadline, the launch call, and the three deliverables', () => {
+  const fast = require('../assets/js/foundry-fast-action');
   assert.match(html, /24-hour fast-action bonus/);
-  assert.match(html, /within 24 hours/);
+  assert.match(html, /Foundation and Empire/);
   assert.match(html, /Wednesday, December 16, 2026 at 8:00 PM CT/);
-  assert.match(html, /Private 1-on-1 Real Estate Deal-Setup Call \(20[\u2013-]30 min\)/);
+  assert.match(html, /Private 1-on-1 First-Deal Launch Call \(20[\u2013-]30 min\)/);
+  assert.match(html, /You walk away with:/);
+  assert.match(html, /Set up your target market in Property Search/);
+  assert.match(html, /Pull your first live lead list into Deal CRM/);
+  assert.match(html, /Run your first deal analysis \+ lender match in ARIS together/);
+  assert.match(html, /\/assets\/js\/foundry-fast-action\.js/);
+  assert.match(html, new RegExp('data-deadline="' + fast.DEADLINE_ISO + '"'));
+  assert.match(html, /id="fast-action-countdown"/);
+  assert.match(html, /data-countdown="days"/);
+  assert.match(html, /data-countdown="hours"/);
+  assert.match(html, /data-countdown="minutes"/);
+  assert.match(html, /data-countdown="seconds"/);
+  assert.match(html, /id="fast-action-expired" hidden/);
+  assert.match(html, /Fast-action bonus window has closed/);
+});
+
+test('the fast-action countdown hits Wednesday 8:00 PM CT and never goes negative', () => {
+  const fast = require('../assets/js/foundry-fast-action');
+  assert.equal(fast.DEADLINE_ISO, '2026-12-17T02:00:00Z');
+  const deadline = Date.parse(fast.DEADLINE_ISO);
+  assert.equal(fast.DEADLINE_MS, deadline);
+  const wall = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago',
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZoneName: 'short',
+  }).format(new Date(deadline));
+  assert.match(wall, /Wednesday/);
+  assert.match(wall, /December/);
+  assert.match(wall, /\b16\b/);
+  assert.match(wall, /2026/);
+  assert.match(wall, /8:00/);
+  assert.match(wall, /PM/);
+  assert.match(wall, /CST/);
+
+  const span = ((3 * 86400) + (4 * 3600) + (5 * 60) + 6) * 1000;
+  const left = fast.remaining(deadline - span, deadline);
+  assert.equal(left.expired, false);
+  assert.deepEqual([left.days, left.hours, left.minutes, left.seconds], [3, 4, 5, 6]);
+  assert.deepEqual(fast.formatParts(left), { days: '03', hours: '04', minutes: '05', seconds: '06' });
+
+  const oneSecond = fast.remaining(deadline - 1000, deadline);
+  assert.equal(oneSecond.expired, false);
+  assert.deepEqual([oneSecond.days, oneSecond.hours, oneSecond.minutes, oneSecond.seconds], [0, 0, 0, 1]);
+
+  for (const now of [deadline, deadline + 1, deadline + 86400000]) {
+    const closed = fast.remaining(now, deadline);
+    assert.equal(closed.expired, true, String(now));
+    assert.deepEqual([closed.days, closed.hours, closed.minutes, closed.seconds], [0, 0, 0, 0], String(now));
+    const painted = fast.formatParts(closed);
+    for (const unit of Object.values(painted)) {
+      assert.equal(unit.includes('-'), false, unit);
+      assert.match(unit, /^\d+$/);
+    }
+  }
+  assert.equal(fast.pad2(-4), '00');
+  assert.equal(fast.remaining(Number.NaN, deadline).expired, true);
+
+  const nodes = {};
+  const root = {
+    hidden: false,
+    attrs: { 'data-deadline': fast.DEADLINE_ISO },
+    getAttribute: function (name) { return this.attrs[name] || null; },
+    querySelector: function (selector) {
+      const match = selector.match(/data-countdown="([^"]+)"/);
+      return match ? nodes[match[1]] : null;
+    },
+  };
+  for (const unit of ['days', 'hours', 'minutes', 'seconds']) nodes[unit] = { textContent: '--' };
+  const expired = { hidden: true, textContent: 'Fast-action bonus window has closed' };
+  const doc = {
+    getElementById: function (id) {
+      if (id === 'fast-action-countdown') return root;
+      if (id === 'fast-action-expired') return expired;
+      return null;
+    },
+  };
+  const open = fast.applyCountdown(doc, deadline - span);
+  assert.equal(open.expired, false);
+  assert.equal(root.hidden, false);
+  assert.equal(expired.hidden, true);
+  assert.equal(nodes.days.textContent, '03');
+  assert.equal(nodes.seconds.textContent, '06');
+  const closed = fast.applyCountdown(doc, deadline + 5000);
+  assert.equal(closed.expired, true);
+  assert.equal(root.hidden, true);
+  assert.equal(expired.hidden, false);
+  assert.equal(nodes.days.textContent, '00');
+  assert.equal(nodes.hours.textContent, '00');
+  assert.equal(nodes.minutes.textContent, '00');
+  assert.equal(nodes.seconds.textContent, '00');
+  assert.equal(expired.textContent, 'Fast-action bonus window has closed');
+});
+
+test('Empire is the first plan card and Foundation is the second', () => {
+  assert.match(html, /Pick Empire or Foundation, then continue to checkout\./);
+  assert.equal(html.includes('Pick Foundation or Empire'), false);
+  const rowStart = html.indexOf('<div class="offer-row">');
+  const empireAt = html.indexOf('id="empire-plan"');
+  const foundationAt = html.indexOf('id="foundation-plan"');
+  assert.ok(rowStart >= 0);
+  assert.ok(empireAt > rowStart);
+  assert.ok(foundationAt > empireAt);
+  assert.match(empire, /class="most-popular"/);
+  assert.match(empire, />Most popular</);
+  assert.equal(foundation.includes('Most popular'), false);
+  assert.equal(foundation.includes('most-popular'), false);
+});
+
+test('Empire fast-action adds three coaching calls with John Dessauer', () => {
+  const bonus = html.match(/<section class="bonus"[\s\S]*?<\/section>/);
+  assert.ok(bonus);
+  assert.match(bonus[0], /FORGE Empire/);
+  assert.match(bonus[0], /24-hour window/);
+  assert.match(bonus[0], /3 Private 1-on-1 Coaching Calls with John Dessauer/);
+  assert.match(bonus[0], /first 90 days of enrollment/);
+  assert.match(bonus[0], /in addition to the First-Deal Launch Call/);
+  assert.match(empire, /class="empire-fast-action"/);
+  assert.match(empire, /3 Private 1-on-1 Coaching Calls with John Dessauer/);
+  assert.match(empire, /first 90 days/);
+  assert.match(empire, /First-Deal Launch Call/);
+  assert.equal(empire.includes('<ul>'), true);
+  assert.equal(foundation.includes('John Dessauer'), false);
+  assert.equal(foundation.includes('Coaching Calls'), false);
+  assert.equal(foundation.includes('empire-fast-action'), false);
+});
+
+test('the webinar thank-you page offers the launch call only for Foundry buyers', () => {
+  const fast = require('../assets/js/foundry-fast-action');
+  const thanks = read('webinar/thank-you.html');
+  assert.match(thanks, /name="robots" content="noindex, nofollow"/);
+  assert.match(thanks, /FORGE webinar enrollment/);
+  assert.match(thanks, /Payment received/);
+  assert.match(thanks, /href="\/login\.html"/);
+  assert.match(thanks, /id="foundry-booking" hidden/);
+  assert.match(thanks, /Schedule your First-Deal Launch Call/);
+  assert.match(thanks, /Private 1-on-1 First-Deal Launch Call \(20[\u2013-]30 min\)/);
+  assert.match(thanks, /3 Private 1-on-1 Coaching Calls with John Dessauer/);
+  assert.match(thanks, /href="https:\/\/forgedbyaris\.com\/book\?src=foundry"/);
+  assert.match(thanks, /\/assets\/js\/foundry-fast-action\.js/);
+  assert.match(thanks, /memberstack\.js/);
+  assert.match(read('assets/js/foundry-fast-action.js'), /getMemberJSON/);
+  assert.match(read('assets/js/foundry-fast-action.js'), /lead_source/);
+  assert.equal(fast.shouldShowBookingPrompt({ src: 'foundry' }), true);
+  assert.equal(fast.shouldShowBookingPrompt({ src: 'Foundry' }), true);
+  assert.equal(fast.shouldShowBookingPrompt({ src: ' foundry ' }), true);
+  assert.equal(fast.shouldShowBookingPrompt({ src: 'organic' }), false);
+  assert.equal(fast.shouldShowBookingPrompt({ src: 'foundry-replay' }), false);
+  assert.equal(fast.shouldShowBookingPrompt({ src: '' }), false);
+  assert.equal(fast.shouldShowBookingPrompt({}), false);
+  assert.equal(fast.shouldShowBookingPrompt({
+    memberJson: { webinar: { lead_source: 'foundry', package: 'webinar-997-foundation' } },
+  }), true);
+  assert.equal(fast.shouldShowBookingPrompt({
+    memberJson: { data: { webinar: { lead_source: 'foundry', package: 'webinar-1797' } } },
+  }), true);
+  assert.equal(fast.shouldShowBookingPrompt({
+    src: 'organic',
+    memberJson: { webinar: { lead_source: 'weekly-webinar' } },
+  }), false);
+  assert.equal(fast.shouldShowBookingPrompt({
+    src: 'weekly-webinar',
+    memberJson: { webinar: { lead_source: 'foundry' } },
+  }), true);
 });
 
 test('plan cards list the verified Foundation and Empire access', () => {

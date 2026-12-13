@@ -1088,6 +1088,27 @@ test('checkout returns the webinar Memberstack price and never calls Stripe', as
   assert.equal(serialized.includes('trial_period_days'), false);
 });
 
+test('foundry checkout returns to thank-you with src=foundry, and other sources do not', async () => {
+  assert.equal(webinar.webinarThankYouPath('foundry'), '/webinar/thank-you?src=foundry');
+  assert.equal(webinar.webinarThankYouPath('Foundry'), '/webinar/thank-you?src=foundry');
+  assert.equal(webinar.webinarThankYouPath('organic'), '/webinar/thank-you');
+  assert.equal(webinar.webinarThankYouPath('weekly-webinar'), '/webinar/thank-you');
+  for (const slug of ['997-foundation', '1797']) {
+    const res = await webinar.checkoutHandler(checkoutEvent({
+      package: slug,
+      src: 'foundry',
+      sold_by: 'cart',
+      ref: '',
+      cancelPath: '/webinar/' + slug + '?src=foundry',
+    }), { env: {} });
+    assert.equal(res.statusCode, 200, slug);
+    const body = JSON.parse(res.body);
+    assert.equal(body.lead_source, 'foundry', slug);
+    assert.equal(body.checkout.successURL, 'https://forgedbyaris.com/webinar/thank-you?src=foundry', slug);
+    assert.equal(body.checkout.cancelURL, 'https://forgedbyaris.com/webinar/' + slug + '?src=foundry', slug);
+  }
+});
+
 test('a Memberstack price env override is used, and a Stripe price override is rejected', async () => {
   const override = 'prc_custom-webinar-price';
   const replaced = await webinar.checkoutHandler(checkoutEvent(), {
