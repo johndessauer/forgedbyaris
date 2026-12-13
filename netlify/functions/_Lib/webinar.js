@@ -674,7 +674,9 @@ async function checkoutHandler(event, deps) {
 // referral-source custom field. Only listed sources are tagged.
 // reseller-rich-groves tags that source and, when ref is set, rep-<ref>
 // (rep-rich-groves when ref=rich-groves).
-const EVENT_TAG_SOURCES = new Set(['rpm-newport-2026', 'weekly-webinar', 'reseller-rich-groves']);
+// foundry is the /foundry live-training offer page. src=foundry tags that
+// source when the webinar plan is added.
+const EVENT_TAG_SOURCES = new Set(['rpm-newport-2026', 'weekly-webinar', 'reseller-rich-groves', 'foundry']);
 
 function eventTagsForMember({ memberJson, referralSource }) {
   const stored = (memberJson && memberJson.webinar && typeof memberJson.webinar === 'object') ? memberJson.webinar : {};
