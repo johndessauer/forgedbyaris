@@ -164,12 +164,46 @@
     return base + extra;
   }
 
-  function capStatus(count, empire, extraSlots) {
+  // Member-facing copy. Email wording and the paid add-on stay hidden until
+  // the matching env flag is 1. The API puts this object on list and demo
+  // responses so the page does not read the flag itself.
+  function offerCopy(flags) {
+    var source = flags || {};
+    var emails = !!source.emailsEnabled;
+    var extras = !!source.extraSlotsEnabled;
+    return {
+      emailsEnabled: emails,
+      extraSlotsEnabled: extras,
+      popoverIntro: emails
+        ? 'ARIS will email you when new properties match this market.'
+        : 'New matches show in My Watches. Email alerts are coming soon.',
+      emailCheckbox: emails
+        ? 'Email me when new matches come in'
+        : 'Email me new matches once email alerts launch',
+      extraLine: extras
+        ? 'Extra watches $9.97/mo each'
+        : 'Extra watches are coming soon',
+      extraNote: extras
+        ? 'Extra watches are $9.97 a month each.'
+        : 'Extra watches are coming soon.',
+    };
+  }
+
+  function flagsFromEnv(env) {
+    var source = env || {};
+    return {
+      emailsEnabled: flagOn(source.PROPERTY_WATCH_EMAILS),
+      extraSlotsEnabled: flagOn(source.PROPERTY_WATCH_EXTRA_SLOTS_ENABLED),
+    };
+  }
+
+  function capStatus(count, empire, extraSlots, flags) {
     var cap = watchCap(empire, extraSlots);
     var used = Math.max(0, Math.floor(Number(count) || 0));
     var atLimit = used >= cap;
     var plan = empire ? 'empire' : 'foundation';
     var included = empire ? 'Empire includes 5 watches.' : 'Foundation includes 2 watches.';
+    var offer = offerCopy(flags);
     return {
       cap: cap,
       used: used,
@@ -177,12 +211,13 @@
       atLimit: atLimit,
       plan: plan,
       extraSlots: Math.max(0, Math.floor(Number(extraSlots) || 0)),
+      offer: offer,
       upgrade: atLimit ? {
-        price: EXTRA_PRICE,
+        price: offer.extraSlotsEnabled ? EXTRA_PRICE : null,
         currency: 'usd',
         interval: 'month',
         available: false,
-        message: included + ' Extra watches will be $9.97 a month each. That add-on is not on sale yet.',
+        message: included + ' ' + offer.extraNote,
       } : null,
     };
   }
@@ -542,7 +577,7 @@
     };
   }
 
-  function demoPayload() {
+  function demoPayload(flags) {
     var matches = [
       {
         radarId: 'demo-clarke',
@@ -616,6 +651,7 @@
         newCount: 0,
       },
     ];
+    var status = capStatus(2, false, 0, flags);
     return {
       demo: true,
       example: true,
@@ -624,13 +660,8 @@
       used: 2,
       extraSlots: 0,
       atLimit: true,
-      upgrade: {
-        price: EXTRA_PRICE,
-        currency: 'usd',
-        interval: 'month',
-        available: false,
-        message: 'Foundation includes 2 watches. Extra watches will be $9.97 a month each. That add-on is not on sale yet.',
-      },
+      offer: status.offer,
+      upgrade: status.upgrade,
       watches: watches,
       matches: matches.map(function (card) { return Object.assign({ watchId: 'demo-mke' }, card); }),
       note: { watchId: 'demo-mke', text: noteText, tone: 'friendly', kind: 'property_watch_digest' },
@@ -654,6 +685,8 @@
     mergeByStrategy: mergeByStrategy,
     dedupeNew: dedupeNew,
     watchCap: watchCap,
+    offerCopy: offerCopy,
+    flagsFromEnv: flagsFromEnv,
     capStatus: capStatus,
     alertReserveFromEnv: alertReserveFromEnv,
     alertCap: alertCap,
