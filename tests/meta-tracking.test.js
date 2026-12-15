@@ -84,8 +84,6 @@ test('pixel id is shared by the browser snippet and the Conversions API', () => 
 
 test('hashes match Meta normalization', () => {
   assert.equal(meta.hashEmail('  Joe@Example.com '), meta.sha256('joe@example.com'));
-  assert.equal(meta.hashPhone('+1 (555) 555-1234'), meta.sha256('15555551234'));
-  assert.equal(meta.hashPhone('+15555551234'), meta.sha256('15555551234'));
   assert.equal(meta.hashName("  O'Brien "), meta.sha256('obrien'));
   assert.equal(meta.hashName('Mary Ann'), meta.sha256('maryann'));
   assert.equal(meta.hashName(''), '');
@@ -156,16 +154,16 @@ test('a valid registration sends one Lead and keeps utm tags off the GHL source'
   assert.equal(event.custom_data.utm_source, 'facebook');
   assert.equal(event.custom_data.src, '023k');
   assert.equal(event.user_data.em[0], meta.hashEmail('joe@example.com'));
-  assert.equal(event.user_data.ph[0], meta.sha256('15555551234'));
+  assert.equal(event.user_data.ph, undefined);
   assert.equal(event.user_data.fn[0], meta.sha256('joe'));
   assert.equal(event.user_data.ln[0], meta.sha256('obrien'));
   assert.equal(event.user_data.client_ip_address, '203.0.113.9');
   assert.equal(event.user_data.client_user_agent, 'TestAgent/1.0');
   assert.equal(event.user_data.fbp, good.fbp);
   assert.equal(event.user_data.fbc, good.fbc);
-  const serialized = JSON.stringify(event);
-  assert.equal(serialized.includes('555-555'), false);
-  assert.equal(serialized.includes('+15555551234'), false);
+  const serialized = JSON.stringify(capi.calls[0].body);
+  assert.equal(serialized.includes('15555551234'), false);
+  assert.equal(serialized.includes(meta.sha256('15555551234')), false);
   assert.equal(serialized.includes('Joe@Example.com'), false);
   assert.equal(serialized.includes("O'Brien"), false);
 });
@@ -292,6 +290,7 @@ test('key landing pages include the shared pixel once and do not inline it', () 
   }
   const register = read('webinar/register.html');
   assert.match(register, /trackLead\(eventId/);
+  assert.equal(register.includes('ph: body.phone'), false);
   assert.match(register, /smsConsent: document\.getElementById\('sms-consent'\)\.checked/);
   assert.equal(/id="sms-consent"[^>]*checked/.test(register), false);
   const registered = read('webinar/registered.html');
@@ -300,6 +299,8 @@ test('key landing pages include the shared pixel once and do not inline it', () 
   assert.match(read('assets/js/meta-booking.js'), /msgsndr-booking-complete/);
   assert.match(read('docs/meta-tracking.md'), /META_CAPI_ACCESS_TOKEN/);
   assert.match(read('docs/meta-tracking.md'), /META_TEST_EVENT_CODE/);
+  assert.match(read('docs/meta-tracking.md'), /phone number is intentionally not sent/);
+  assert.equal(read('assets/js/meta-pixel.js').includes('ud.ph'), false);
 });
 
 test('the pixel fires one PageView and Lead only through trackLead', () => {
@@ -324,7 +325,12 @@ test('the pixel fires one PageView and Lead only through trackLead', () => {
   const pageViews = window.fbq.queue.filter((args) => args[0] === 'track' && args[1] === 'PageView');
   assert.equal(pageViews.length, 1);
   assert.match(document.cookie, /_fbc=fb\.1\.\d+\.TESTCLICK/);
-  window.ForgeMeta.trackLead(EVENT_ID, { em: 'Joe@Example.com', ph: '555', fn: 'Joe', ln: '' });
+  window.ForgeMeta.trackLead(EVENT_ID, { em: 'Joe@Example.com', ph: '5555551234', fn: 'Joe', ln: '' });
+  const matched = window.fbq.queue.filter((args) => args[0] === 'init' && args[2]);
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0][2].em, 'joe@example.com');
+  assert.equal(matched[0][2].fn, 'joe');
+  assert.equal(matched[0][2].ph, undefined);
   const leads = window.fbq.queue.filter((args) => args[0] === 'track' && args[1] === 'Lead');
   assert.equal(leads.length, 1);
   assert.equal(leads[0][2].content_name, 'The Foundry registration');

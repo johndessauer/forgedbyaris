@@ -24,13 +24,6 @@ function hashEmail(email) {
   return sha256(v);
 }
 
-// Digits only, country code included, leading zeros removed. +1 555-555-1234 -> 15555551234.
-function hashPhone(phone) {
-  const digits = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
-  if (!digits) return '';
-  return sha256(digits);
-}
-
 // Lowercase, punctuation and spaces removed, letters kept (UTF-8).
 function hashName(name) {
   const v = String(name || '').trim().toLowerCase().replace(/[^\p{L}]/gu, '');
@@ -107,13 +100,13 @@ function eventSourceUrl(raw) {
 }
 
 function buildLeadEvent({ eventId, contact, eventSourceUrl: sourceUrl, fbp, fbc, ip, userAgent, now }) {
+  // Phone is intentionally omitted. The privacy policy says mobile numbers
+  // are not shared with third parties. The form still stores the number in GHL.
   const userData = {};
   const em = hashEmail(contact && contact.email);
-  const ph = hashPhone(contact && contact.phone);
   const fn = hashName(contact && contact.firstName);
   const ln = hashName(contact && contact.lastName);
   if (em) userData.em = [em];
-  if (ph) userData.ph = [ph];
   if (fn) userData.fn = [fn];
   if (ln) userData.ln = [ln];
   if (ip && ip !== 'unknown') userData.client_ip_address = ip;
@@ -223,7 +216,6 @@ module.exports = {
   DEFAULT_SOURCE_URL,
   sha256,
   hashEmail,
-  hashPhone,
   hashName,
   resolveEventId,
   validFbp,

@@ -70,13 +70,14 @@
   }
 
   function trackLead(eventId, user) {
+    // Phone is intentionally omitted. The privacy policy says mobile numbers
+    // are not shared with third parties.
     if (user && window.fbq) {
       var ud = {};
       if (user.em) ud.em = String(user.em).trim().toLowerCase();
-      if (user.ph) ud.ph = String(user.ph).trim();
       if (user.fn) ud.fn = String(user.fn).trim().toLowerCase();
       if (user.ln) ud.ln = String(user.ln).trim().toLowerCase();
-      if (ud.em || ud.ph || ud.fn || ud.ln) {
+      if (ud.em || ud.fn || ud.ln) {
         try { window.fbq('init', PIXEL_ID, ud); } catch (e) {}
       }
     }

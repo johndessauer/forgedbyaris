@@ -33,12 +33,13 @@ Sent only after a valid registration (including an existing member, and includin
 `user_data` (SHA-256, hex):
 
 - `em`: trimmed, lowercased email
-- `ph`: digits only, country code included, leading zeros removed (`+1 (555) 555-1234` becomes `15555551234`)
 - `fn` / `ln`: lowercased, punctuation and spaces removed
 - `client_ip_address` from `x-nf-client-connection-ip` or the first `x-forwarded-for` hop
 - `client_user_agent`
 - `fbp` from the `_fbp` cookie
 - `fbc` from `_fbc`, or `fb.1.<timestamp>.<fbclid>` when the URL has `fbclid` and the cookie is missing
+
+The phone number is intentionally not sent. The privacy policy says mobile numbers are not shared with third parties, so `ph` is left off the Conversions API payload and off browser advanced matching. The registration form still collects the phone for GoHighLevel and the SMS consent note. That number stays there. It is not sent to Meta.
 
 Also `event_source_url`, `action_source: website`, and `custom_data.content_name`. `src`, `ref`, and sanitized `utm_*` go on `custom_data`.
 
@@ -78,7 +79,7 @@ The `msgsndr-booking-complete` message is what the widget posts today. It is not
 1. Add `META_CAPI_ACCESS_TOKEN` on the Netlify site. For a preview test, also set `META_TEST_EVENT_CODE` to the code shown in Events Manager → the pixel → Test events.
 2. Open the deploy preview of `/webinar/register?src=test&utm_source=facebook&utm_campaign=foundry-dec&fbclid=TESTCLICK` with [Meta Pixel Helper](https://chrome.google.com/webstore/detail/meta-pixel-helper/fdgfkebogiimcoedlicjlajpkdmockpc). Helper should show one PageView for `485470295356699`.
 3. Submit the form with a real-looking name, email, and US phone. Helper should show one Lead, `content_name` The Foundry registration, with an event ID. The confirmation page may show that same Lead again. Test events should show one Lead (browser and server deduped), not two.
-4. In Test events, open the Lead. Match quality should include hashed email, phone, and name, plus IP, user agent, and `fbp` / `fbc` when the cookies were present.
+4. In Test events, open the Lead. Match quality should include hashed email and name, plus IP, user agent, and `fbp` / `fbc` when the cookies were present. The phone field should be empty.
 5. Leave `META_CAPI_ACCESS_TOKEN` empty on a preview if you want to confirm registration still succeeds and only the browser Lead fires.
 6. Open `/book?src=test`. One PageView. Complete a test appointment. Helper should show Schedule, `content_name` Book a call. Choosing a time without confirming must not show Schedule.
 7. Remove `META_TEST_EVENT_CODE` before the ad test spends money.
@@ -90,4 +91,4 @@ The `msgsndr-booking-complete` message is what the widget posts today. It is not
 3. Optionally add `META_TEST_EVENT_CODE` on the preview only, run the steps above, then delete it.
 4. Merge this PR. Do not merge until the token is in Netlify if server events are required on day one. The browser Lead works without the token.
 
-The privacy policy says mobile numbers and SMS opt-in data are not shared with third parties for their marketing. This Lead sends a SHA-256 hash of the phone number to Meta for ad measurement. Confirm that is acceptable for the 10DLC registration before the test launches. The SMS checkbox and consent note are not sent to Meta.
+The phone number is intentionally not sent to Meta. The SMS checkbox and consent note stay on the GoHighLevel contact only.
