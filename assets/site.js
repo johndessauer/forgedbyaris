@@ -6,7 +6,8 @@
 // (that path is the attendance redirect for reminder links).
 window.FORGE_LINKS = {
   WEBINAR_URL: '/webinar/register?src=site',
-  DEMO_URL: 'https://api.leadconnectorhq.com/widget/booking/JlM6SoqbqCKmDois6PHx'
+  // /book embeds the GHL calendar and fires Schedule only after a confirmed booking.
+  DEMO_URL: '/book'
 };
 
 // Homepage promo bars (index.html). Each row dismisses on its own id, stored
@@ -53,12 +54,6 @@ function initAnnouncementBar() {
     webinarText.textContent = schedule.bannerText(new Date(), pinned || null);
   }
   apply(null);
-  var webinarCta = document.getElementById('webinarAnnouncementCta');
-  if (webinarCta) {
-    webinarCta.addEventListener('click', function () {
-      if (window.fbq) fbq('track', 'Lead', { content_name: 'webinar_registration' });
-    });
-  }
   fetch('/api/webinar-register').then(function (r) { return r.json(); }).then(function (s) {
     if (!s || !s.date || schedule.DATES.indexOf(s.date) === -1) return;
     apply(s.date);
@@ -74,14 +69,8 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!href || href === '#' || href.charAt(0) === '#') {
         el.setAttribute('href', window.FORGE_LINKS.WEBINAR_URL);
       }
-      el.addEventListener('click', function () {
-        if (window.fbq) fbq('track', 'Lead', { content_name: 'webinar_registration' });
-      });
     } else if (kind === 'demo') {
       el.setAttribute('href', window.FORGE_LINKS.DEMO_URL);
-      el.addEventListener('click', function () {
-        if (window.fbq) fbq('track', 'Schedule', { content_name: 'demo_booking' });
-      });
     }
   });
  
@@ -304,15 +293,9 @@ function initSalesChat() {
     if (cta === 'demo') {
       a.href = window.FORGE_LINKS.DEMO_URL;
       a.textContent = 'Book a 1:1 Demo';
-      a.addEventListener('click', function () {
-        if (window.fbq) fbq('track', 'Schedule', { content_name: 'demo_booking' });
-      });
     } else {
       a.href = window.FORGE_LINKS.WEBINAR_URL;
       a.textContent = 'Register for The Foundry';
-      a.addEventListener('click', function () {
-        if (window.fbq) fbq('track', 'Lead', { content_name: 'webinar_registration' });
-      });
     }
     wrap.appendChild(a);
     messagesEl.appendChild(wrap);

@@ -1,6 +1,8 @@
 // FORGE weekly live webinar registration. Not FWN.
 //
-// POST /api/webinar-register  { firstName, lastName, email, phone, smsConsent, src, ref }
+// POST /api/webinar-register  { firstName, lastName, email, phone, smsConsent, src, ref,
+//   rep, eventId, fbp, fbc, fbclid, eventSourceUrl, utm_source, utm_medium,
+//   utm_campaign, utm_content, utm_term }
 // Upserts the contact into FORGE GHL (GHL_LOCATION_ID, the FORGE location only)
 // without a tags field, then adds registration tags with POST /contacts/{id}/tags
 // so existing tags are kept. Members and
@@ -13,6 +15,9 @@
 //   WEBINAR_JOIN_URL               official Meet link for /webinar/join only; registration does not use it
 //   WEBINAR_NEXT_DATE              YYYY-MM-DD of the next live session (default: first date in assets/js/webinar-schedule.js)
 //   WEBINAR_NEXT_TIME              display time of the next session (default "8:00 PM CT")
+//   META_PIXEL_ID                  numeric pixel id. Unset or invalid: the fallback in meta-pixel-id.js.
+//   META_CAPI_ACCESS_TOKEN         Conversions API token for that pixel. Missing: skip CAPI.
+//   META_TEST_EVENT_CODE           optional Events Manager test code. Omit in production.
 //
 // The public cadence (Tuesdays at 8:00 PM America/Chicago; next session
 // Tuesday, December 8, 2026) lives in assets/js/webinar-schedule.js. Monday,
@@ -34,6 +39,7 @@ const https = require('https');
 const { json, preflight } = require('./http');
 const schedule = require('../../../assets/js/webinar-schedule');
 const { upsertThenAddTags } = require('./ghl-contact');
+const meta = require('./meta-capi');
 
 const DEFAULT_DATE = schedule.FIRST_DATE;
 const DEFAULT_TIME = schedule.TIME_LABEL;
@@ -54,6 +60,24 @@ const SMS_CONSENT_VERSION = 'sms-v2-2026-12';
 function sanitize(v) {
   if (v == null) return '';
   return String(v).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64);
+}
+
+// UTM values use the same tag alphabet as src/ref/rep. Tags are added, never
+// a replacement of the contact's existing tags. GHL attributionSource is not
+// sent: upserting it would overwrite attribution GHL already stored.
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+
+function utmFrom(body) {
+  const utm = {};
+  const tags = [];
+  const source = body || {};
+  for (const key of UTM_KEYS) {
+    const clean = sanitize(source[key]);
+    if (!clean) continue;
+    utm[key] = clean;
+    tags.push(key.replace(/_/g, '-') + '-' + clean);
+  }
+  return { utm, tags };
 }
 
 function cleanName(v) {
@@ -120,15 +144,17 @@ function validate(body, env, now = new Date()) {
 
   const date = webinarDate(env, now);
   const tags = ['forge-webinar-reg', `webinar-${date}`];
+  const utmBits = utmFrom(body);
   if (src) tags.push(`src-${src}`);
   if (ref) tags.push(`ref-${ref}`);
   if (rep) tags.push(`rep-${rep}`);
+  utmBits.tags.forEach((tag) => tags.push(tag));
   if (smsConsent) tags.push('sms-consent');
 
   return {
     ok: errors.length === 0,
     errors,
-    contact: { firstName, lastName, email, phone, smsConsent, src, ref, rep, tags, date },
+    contact: { firstName, lastName, email, phone, smsConsent, src, ref, rep, utm: utmBits.utm, tags, date },
   };
 }
 
@@ -254,6 +280,24 @@ async function postConsentNote(contactId, contact, env, request, headers, now) {
   }
 }
 
+// Valid registration only. Honeypot and validation errors never get here.
+// CAPI failure is logged inside sendRegistrationLead and does not change the response.
+async function registrationResponse(payload, contact, body, env, headers, options) {
+  const eventId = meta.resolveEventId(body && body.eventId);
+  const now = options.now instanceof Date ? options.now : new Date();
+  await meta.sendRegistrationLead({
+    env,
+    contact,
+    eventId,
+    body,
+    headers,
+    now,
+    request: options.capiRequest,
+    clientIp,
+  });
+  return json(200, Object.assign({ eventId }, payload));
+}
+
 async function registerHandler(event, options = {}) {
   const env = options.env || process.env;
   const now = options.now instanceof Date ? options.now : new Date();
@@ -297,7 +341,14 @@ async function registerHandler(event, options = {}) {
         }
       }
     }
-    return json(200, { ok: true, member: true, ghl, date: v.contact.date, session, redirect: holding });
+    return registrationResponse(
+      { ok: true, member: true, ghl, date: v.contact.date, session, redirect: holding },
+      v.contact,
+      body,
+      env,
+      headers,
+      options
+    );
   }
 
   const outcome = await upsertThenAddTags(
@@ -315,7 +366,14 @@ async function registerHandler(event, options = {}) {
 
   // Registration never opens the live session. /webinar/join is the only
   // path that 302s to WEBINAR_JOIN_URL, and only from reminder links.
-  return json(200, { ok: true, ghl: ghlOk, date: v.contact.date, session, redirect: holding });
+  return registrationResponse(
+    { ok: true, ghl: ghlOk, date: v.contact.date, session, redirect: holding },
+    v.contact,
+    body,
+    env,
+    headers,
+    options
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -396,6 +454,7 @@ module.exports = {
   clientIp,
   consentNote,
   sanitize,
+  utmFrom,
   normalizePhone,
   validate,
   sessionInfo,

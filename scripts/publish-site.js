@@ -10,6 +10,7 @@
 // directory. They are not part of this copy.
 const fs = require('fs');
 const path = require('path');
+const { stampPixelScript } = require('../netlify/functions/_Lib/meta-pixel-id');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -50,7 +51,7 @@ const PRIVATE_FILENAMES = new Set([
   '.DS_Store',
 ]);
 
-function publishSite(outDir) {
+function publishSite(outDir, env) {
   const out = resolveOut(outDir);
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
@@ -73,6 +74,7 @@ function publishSite(outDir) {
   }
 
   copyVault(path.join(ROOT, 'docs'), path.join(out, 'docs'), 'docs');
+  stampPublishedPixel(out, env === undefined ? process.env : env);
 
   for (const rel of PUBLIC_MARKDOWN) {
     const src = path.join(ROOT, rel);
@@ -137,6 +139,12 @@ function copyVault(srcDir, destDir, relDir) {
     fs.mkdirSync(destDir, { recursive: true });
     fs.copyFileSync(from, to);
   }
+}
+
+function stampPublishedPixel(out, env) {
+  const file = path.join(out, 'assets', 'js', 'meta-pixel.js');
+  const source = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, stampPixelScript(source, env || {}));
 }
 
 function assertPublishedTree(out) {
