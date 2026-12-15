@@ -107,12 +107,21 @@
     line-height: 1.45;
   }
   .bonus li { margin: 0 0 6px; }
-  .empire-only {
+  .plan-coaching {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
     margin-top: 14px;
-    padding: 12px 12px 10px;
+  }
+  .plan-coaching[hidden],
+  .empire-fast-action[hidden] { display: none !important; }
+  .empire-only {
+    margin-top: 0;
+    padding: 14px 14px 12px;
     border-radius: 12px;
     background: rgba(15,32,53,0.55);
-    border: 1px solid rgba(255,107,43,0.5);
+    border: 1px solid rgba(255,107,43,0.7);
+    box-shadow: 0 0 0 1px rgba(232,197,106,0.18);
   }
   .bonus .empire-only p.empire-only-label {
     font-size: 11px;
@@ -122,8 +131,24 @@
     color: var(--orange);
     margin: 0 0 6px;
   }
-  .bonus .empire-only p { font-size: 14px; line-height: 1.5; }
+  .bonus .empire-only p { font-size: 15px; line-height: 1.5; }
   .bonus .empire-only p + p { margin-top: 6px; }
+  .foundation-also {
+    padding: 10px 12px 8px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .bonus .foundation-also p.foundation-also-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    margin: 0 0 6px;
+  }
+  .bonus .foundation-also p { font-size: 13px; line-height: 1.45; color: #D1D5DB; }
+  .bonus .foundation-also strong { color: var(--white); font-weight: 600; }
   .bonus p.bonus-walk {
     margin: 12px 0 0;
     font-size: 13px;
@@ -366,9 +391,15 @@
       <li>Pull your first live lead list into Deal CRM</li>
       <li>Run your first deal analysis + lender match in ARIS together</li>
     </ul>
-    <div class="empire-only">
-      <p class="empire-only-label">Empire only</p>
-      <p>Anyone who enrolls in <strong>FORGE Empire</strong> within this 24-hour window also receives <strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>. Use them within the first 90 days of enrollment. This is in addition to the First-Deal Launch Call.</p>
+    <div class="plan-coaching" data-fast-action-offer>
+      <div class="empire-only">
+        <p class="empire-only-label">Empire · larger bonus</p>
+        <p>Anyone who enrolls in <strong>FORGE Empire</strong> within this 24-hour window also receives <strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>. Use them within the first 90 days of enrollment. This is in addition to the First-Deal Launch Call.</p>
+      </div>
+      <div class="foundation-also">
+        <p class="foundation-also-label">Foundation</p>
+        <p>Anyone who enrolls in <strong>FORGE Foundation</strong> within this 24-hour window also receives <strong>1 Private 1-on-1 Coaching Call with John Dessauer</strong>. Use it within the first 90 days of enrollment. This is in addition to the First-Deal Launch Call.</p>
+      </div>
     </div>
   </section>
 
@@ -390,7 +421,7 @@
         <li><strong>Deal Network</strong></li>
       </ul>
       <p class="arv-note">A FORGE ARV is an estimate from recorded sales, not an appraisal.</p>
-      <p class="empire-fast-action"><span>Fast-action bonus</span><strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>, used within the first 90 days, in addition to your First-Deal Launch Call.</p>
+      <p class="empire-fast-action" data-fast-action-offer><span>Fast-action bonus</span><strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>, used within the first 90 days, in addition to your First-Deal Launch Call.</p>
       <a class="btn-primary" data-checkout="1797" data-plan="pln_forge-webinar-1-797-uf10b07" data-price="prc_forge-webinar-1-797-97-s830bts" href="/webinar/1797?src=foundry" aria-label="Continue to checkout for FORGE Empire, $1,797 today, then $97 per month">Continue to Checkout</a>
     </article>
 
@@ -412,6 +443,7 @@
         <li>Weekly Group Coaching</li>
         <li>Lender Directory</li>
       </ul>
+      <p class="empire-fast-action" data-fast-action-offer><span>Fast-action bonus</span><strong>1 Private 1-on-1 Coaching Call with John Dessauer</strong>, used within the first 90 days, in addition to your First-Deal Launch Call.</p>
       <a class="btn-outline" data-checkout="997-foundation" data-plan="pln_forge-webinar-997-foundation-ry00fq6" data-price="prc_forge-webinar-997-foundation-97-i910fkd" href="/webinar/997-foundation?src=foundry" aria-label="Continue to checkout for FORGE Foundation, $997 today, then $97 per month">Continue to Checkout</a>
     </article>
   </div>
