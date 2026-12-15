@@ -15,7 +15,8 @@
 //   WEBINAR_JOIN_URL               official Meet link for /webinar/join only; registration does not use it
 //   WEBINAR_NEXT_DATE              YYYY-MM-DD of the next live session (default: first date in assets/js/webinar-schedule.js)
 //   WEBINAR_NEXT_TIME              display time of the next session (default "8:00 PM CT")
-//   META_CAPI_ACCESS_TOKEN         Conversions API token for pixel 485470295356699. Missing: skip CAPI.
+//   META_PIXEL_ID                  numeric pixel id. Unset or invalid: the fallback in meta-pixel-id.js.
+//   META_CAPI_ACCESS_TOKEN         Conversions API token for that pixel. Missing: skip CAPI.
 //   META_TEST_EVENT_CODE           optional Events Manager test code. Omit in production.
 //
 // The public cadence (Tuesdays at 8:00 PM America/Chicago; next session

@@ -1,6 +1,6 @@
 # Meta conversion tracking
 
-Pixel `485470295356699`. The id and the PageView loader live in `assets/js/meta-pixel.js`. Pages include that file once. Do not paste the pixel snippet into HTML.
+The pixel id is the Netlify env var `META_PIXEL_ID`. The publish build writes it into `assets/js/meta-pixel.js`. The Conversions API reads the same var. Pages include that script once. Do not paste a pixel snippet or a numeric id into HTML or JS.
 
 This is for the paid ad test that starts Monday, December 21, 2026.
 
@@ -24,7 +24,7 @@ The confirmation page reads `sessionStorage` key `forge_meta_lead`, fires Lead w
 
 ## Conversions API
 
-`POST https://graph.facebook.com/v26.0/485470295356699/events`
+`POST https://graph.facebook.com/v26.0/{META_PIXEL_ID}/events`
 
 v26.0 is the current Graph API version on Meta's versions page as of December 15, 2026.
 
@@ -49,8 +49,11 @@ A Graph error, timeout (2 seconds), or thrown exception is logged as `webinar-re
 
 ### Env vars (Netlify site `forgedbyaris`)
 
-- `META_CAPI_ACCESS_TOKEN` — Events Manager token for pixel `485470295356699`. If it is unset, the server skips the call and the browser Lead still fires.
+- `META_PIXEL_ID` — numeric dataset id. Set it for builds and functions, on every deploy context that should use it. If it is unset or not a number, the browser script and the server both use the fallback in `netlify/functions/_Lib/meta-pixel-id.js`. Do not scope this var to Functions only: the static script is filled in at build time, and a functions-only value would leave the browser on the fallback while the server used the new id.
+- `META_CAPI_ACCESS_TOKEN` — Events Manager token for that pixel. If it is unset, the server skips the call and the browser Lead still fires.
 - `META_TEST_EVENT_CODE` — optional. Events Manager → Test events. Remove it after testing so live traffic is not marked as a test.
+
+To point the site at a new dataset, set `META_PIXEL_ID` and redeploy. No code change. The next build writes the id into the published pixel script, and the function uses it on the next request.
 
 ## Registration fields that stay as they were
 
@@ -77,7 +80,7 @@ The `msgsndr-booking-complete` message is what the widget posts today. It is not
 ## How to verify
 
 1. Add `META_CAPI_ACCESS_TOKEN` on the Netlify site. For a preview test, also set `META_TEST_EVENT_CODE` to the code shown in Events Manager → the pixel → Test events.
-2. Open the deploy preview of `/webinar/register?src=test&utm_source=facebook&utm_campaign=foundry-dec&fbclid=TESTCLICK` with [Meta Pixel Helper](https://chrome.google.com/webstore/detail/meta-pixel-helper/fdgfkebogiimcoedlicjlajpkdmockpc). Helper should show one PageView for `485470295356699`.
+2. Open the deploy preview of `/webinar/register?src=test&utm_source=facebook&utm_campaign=foundry-dec&fbclid=TESTCLICK` with [Meta Pixel Helper](https://chrome.google.com/webstore/detail/meta-pixel-helper/fdgfkebogiimcoedlicjlajpkdmockpc). Helper should show one PageView for `META_PIXEL_ID`, or for the fallback pixel when that var is unset.
 3. Submit the form with a real-looking name, email, and US phone. Helper should show one Lead, `content_name` The Foundry registration, with an event ID. The confirmation page may show that same Lead again. Test events should show one Lead (browser and server deduped), not two.
 4. In Test events, open the Lead. Match quality should include hashed email and name, plus IP, user agent, and `fbp` / `fbc` when the cookies were present. The phone field should be empty.
 5. Leave `META_CAPI_ACCESS_TOKEN` empty on a preview if you want to confirm registration still succeeds and only the browser Lead fires.
@@ -86,7 +89,7 @@ The `msgsndr-booking-complete` message is what the widget posts today. It is not
 
 ## What John does before merge
 
-1. In Events Manager, open pixel `485470295356699` → Settings → Conversions API → Generate access token.
+1. In Events Manager, open the pixel (`META_PIXEL_ID`, or the fallback in `meta-pixel-id.js` when that var is unset) → Settings → Conversions API → Generate access token. Leave `META_PIXEL_ID` unset to keep the current pixel. Set it and redeploy only when the dataset changes.
 2. Netlify → site `forgedbyaris` → Environment variables → add `META_CAPI_ACCESS_TOKEN` for production (and the deploy preview, if the preview should send server events).
 3. Optionally add `META_TEST_EVENT_CODE` on the preview only, run the steps above, then delete it.
 4. Merge this PR. Do not merge until the token is in Netlify if server events are required on day one. The browser Lead works without the token.

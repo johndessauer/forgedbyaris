@@ -1,8 +1,9 @@
-// Shared Meta Pixel for forgedbyaris.com. Pixel ID lives here.
+// Shared Meta Pixel for forgedbyaris.com.
 // Pages include this file once. It loads fbevents.js, sends one PageView,
 // and exposes ForgeMeta for Lead / Schedule. It does not fire Lead on load.
+// The publish step replaces the placeholder from META_PIXEL_ID. Do not hardcode an id.
 (function (window, document) {
-  var PIXEL_ID = '485470295356699';
+  var PIXEL_ID = '__META_PIXEL_ID__';
   var LEAD_KEY = 'forge_meta_lead';
   var LEAD_NAME = 'The Foundry registration';
 

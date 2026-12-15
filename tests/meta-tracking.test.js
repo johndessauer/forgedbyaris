@@ -7,6 +7,8 @@ const vm = require('vm');
 const { EventEmitter } = require('events');
 const reg = require('../netlify/functions/_Lib/webinar-register');
 const meta = require('../netlify/functions/_Lib/meta-capi');
+const pixelIds = require('../netlify/functions/_Lib/meta-pixel-id');
+const { publishSite } = require('../scripts/publish-site');
 
 const root = path.join(__dirname, '..');
 const EARLY = new Date('2026-11-06T16:00:00Z');
@@ -71,15 +73,35 @@ function ghlOk(capture) {
   };
 }
 
-test('pixel id is shared by the browser snippet and the Conversions API', () => {
-  assert.equal(meta.PIXEL_ID, '485470295356699');
+test('pixel id is one env value, with a single fallback in source', () => {
   assert.equal(meta.GRAPH_VERSION, 'v26.0');
+  assert.equal(pixelIds.pixelId({}), pixelIds.FALLBACK_PIXEL_ID);
+  assert.equal(pixelIds.pixelId({ META_PIXEL_ID: '' }), pixelIds.FALLBACK_PIXEL_ID);
+  assert.equal(pixelIds.pixelId({ META_PIXEL_ID: 'not-a-pixel' }), pixelIds.FALLBACK_PIXEL_ID);
+  assert.equal(pixelIds.pixelId({ META_PIXEL_ID: ' 123456789012345 ' }), '123456789012345');
   const pixel = read('assets/js/meta-pixel.js');
-  assert.match(pixel, new RegExp(meta.PIXEL_ID));
+  assert.match(pixel, new RegExp(pixelIds.PIXEL_PLACEHOLDER));
+  assert.equal(pixel.includes(pixelIds.FALLBACK_PIXEL_ID), false);
   assert.match(pixel, /content_name: LEAD_NAME/);
   assert.match(pixel, /eventID: eventId/);
   assert.match(pixel, /The Foundry registration/);
   assert.doesNotMatch(pixel, /fbq\('track', 'Lead'/);
+
+  const skip = new Set(['node_modules', '.git', 'public']);
+  const hits = [];
+  function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(ent.name)) continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.isFile() && full !== path.join(root, 'netlify/functions/_Lib/meta-pixel-id.js')) {
+        const text = fs.readFileSync(full);
+        if (text.includes(Buffer.from(pixelIds.FALLBACK_PIXEL_ID))) hits.push(path.relative(root, full));
+      }
+    }
+  }
+  walk(root);
+  assert.deepEqual(hits, []);
 });
 
 test('hashes match Meta normalization', () => {
@@ -122,7 +144,7 @@ test('a valid registration sends one Lead and keeps utm tags off the GHL source'
     },
     body: JSON.stringify(good),
   }, {
-    env: { GHL_API_KEY: 'k', GHL_LOCATION_ID: 'loc', META_CAPI_ACCESS_TOKEN: 'test-token', META_TEST_EVENT_CODE: 'TEST12345' },
+    env: { GHL_API_KEY: 'k', GHL_LOCATION_ID: 'loc', META_CAPI_ACCESS_TOKEN: 'test-token', META_TEST_EVENT_CODE: 'TEST12345', META_PIXEL_ID: '123456789012345' },
     request: ghlOk(ghl),
     capiRequest: fakeCapi(capi),
     now: EARLY,
@@ -143,7 +165,7 @@ test('a valid registration sends one Lead and keeps utm tags off the GHL source'
   assert.ok(tags.includes('utm-campaign-foundry-dec'));
   assert.ok(tags.includes('sms-consent'));
   assert.equal(capi.calls.length, 1);
-  assert.match(capi.calls[0].path, /\/v26\.0\/485470295356699\/events\?access_token=test-token$/);
+  assert.match(capi.calls[0].path, /\/v26\.0\/123456789012345\/events\?access_token=test-token$/);
   const event = capi.calls[0].body.data[0];
   assert.equal(capi.calls[0].body.test_event_code, 'TEST12345');
   assert.equal(event.event_name, 'Lead');
@@ -261,6 +283,7 @@ test('fbclid becomes fbc when the cookie was not sent', async () => {
   });
   assert.equal(capi.calls[0].body.data[0].user_data.fbc, 'fb.1.' + EARLY.getTime() + '.TESTCLICK');
   assert.equal(capi.calls[0].body.data[0].user_data.fbp, undefined);
+  assert.match(capi.calls[0].path, new RegExp('/v26.0/' + pixelIds.FALLBACK_PIXEL_ID + '/events'));
 });
 
 test('key landing pages include the shared pixel once and do not inline it', () => {
@@ -300,7 +323,20 @@ test('key landing pages include the shared pixel once and do not inline it', () 
   assert.match(read('docs/meta-tracking.md'), /META_CAPI_ACCESS_TOKEN/);
   assert.match(read('docs/meta-tracking.md'), /META_TEST_EVENT_CODE/);
   assert.match(read('docs/meta-tracking.md'), /phone number is intentionally not sent/);
+  assert.match(read('docs/meta-tracking.md'), /META_PIXEL_ID/);
   assert.equal(read('assets/js/meta-pixel.js').includes('ud.ph'), false);
+});
+
+test('publish writes META_PIXEL_ID into the pixel script and falls back when it is unset', () => {
+  const os = require('os');
+  const withId = publishSite(fs.mkdtempSync(path.join(os.tmpdir(), 'forge-pixel-')), { META_PIXEL_ID: '123456789012345' });
+  const stamped = fs.readFileSync(path.join(withId, 'assets/js/meta-pixel.js'), 'utf8');
+  assert.match(stamped, /var PIXEL_ID = '123456789012345'/);
+  assert.equal(stamped.includes(pixelIds.PIXEL_PLACEHOLDER), false);
+  const fallback = publishSite(fs.mkdtempSync(path.join(os.tmpdir(), 'forge-pixel-')), {});
+  const plain = fs.readFileSync(path.join(fallback, 'assets/js/meta-pixel.js'), 'utf8');
+  assert.match(plain, new RegExp("var PIXEL_ID = '" + pixelIds.FALLBACK_PIXEL_ID + "'"));
+  assert.equal(plain.includes(pixelIds.PIXEL_PLACEHOLDER), false);
 });
 
 test('the pixel fires one PageView and Lead only through trackLead', () => {
@@ -320,8 +356,9 @@ test('the pixel fires one PageView and Lead only through trackLead', () => {
     },
     crypto,
   };
-  vm.runInNewContext(src, { window, document, URL, URLSearchParams, Date, Math });
-  vm.runInNewContext(src, { window, document, URL, URLSearchParams, Date, Math });
+  const stamped = pixelIds.stampPixelScript(src, {});
+  vm.runInNewContext(stamped, { window, document, URL, URLSearchParams, Date, Math });
+  vm.runInNewContext(stamped, { window, document, URL, URLSearchParams, Date, Math });
   const pageViews = window.fbq.queue.filter((args) => args[0] === 'track' && args[1] === 'PageView');
   assert.equal(pageViews.length, 1);
   assert.match(document.cookie, /_fbc=fb\.1\.\d+\.TESTCLICK/);

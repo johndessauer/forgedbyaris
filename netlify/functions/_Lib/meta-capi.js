@@ -4,12 +4,12 @@
 
 const https = require('https');
 const crypto = require('crypto');
+const { pixelId } = require('./meta-pixel-id');
 
 // Latest Graph API version listed at
 // https://developers.facebook.com/docs/graph-api/changelog/versions/
 // on December 15, 2026. v26.0 was released July 29, 2026.
 const GRAPH_VERSION = 'v26.0';
-const PIXEL_ID = '485470295356699';
 const LEAD_NAME = 'The Foundry registration';
 const DEFAULT_SOURCE_URL = 'https://forgedbyaris.com/webinar/register';
 const CAPI_TIMEOUT_MS = 2000;
@@ -196,7 +196,7 @@ async function sendRegistrationLead({ env, contact, eventId, body, headers, now,
     const payload = { data: [event] };
     const testCode = String((env && env.META_TEST_EVENT_CODE) || '').trim();
     if (/^[A-Za-z0-9_]{1,64}$/.test(testCode)) payload.test_event_code = testCode;
-    const path = '/' + GRAPH_VERSION + '/' + PIXEL_ID + '/events?access_token=' + encodeURIComponent(token);
+    const path = '/' + GRAPH_VERSION + '/' + pixelId(env) + '/events?access_token=' + encodeURIComponent(token);
     const result = await postGraph(path, payload, request);
     if (!result || result.error || !(result.statusCode >= 200 && result.statusCode < 300)) {
       console.error('webinar-register CAPI failed', (result && (result.statusCode || result.error)) || 'no response');
@@ -211,7 +211,6 @@ async function sendRegistrationLead({ env, contact, eventId, body, headers, now,
 
 module.exports = {
   GRAPH_VERSION,
-  PIXEL_ID,
   LEAD_NAME,
   DEFAULT_SOURCE_URL,
   sha256,
