@@ -8,6 +8,7 @@
 <link rel="shortcut icon" href="/favicon.ico" />
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/fwn.css">
+<script src="/assets/js/meta-pixel.js"></script>
 <script src="/assets/js/ref-capture.js"></script>
 <script src="/assets/js/webinar-schedule.js"></script>
 <title>The Foundry — Live with John Dessauer | FORGE</title>
@@ -107,6 +108,7 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     err.style.display = 'none';
+    var meta = window.ForgeMeta;
     var body = {
       firstName: document.getElementById('first-name').value,
       lastName: document.getElementById('last-name').value,
@@ -118,12 +120,35 @@
       ref: ref,
       rep: rep
     };
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (key) {
+      var value = params.get(key);
+      if (value) body[key] = value;
+    });
+    if (meta) {
+      body.eventId = meta.newEventId();
+      body.fbp = meta.fbp();
+      body.fbc = meta.fbc();
+      body.fbclid = meta.fbclid();
+      body.eventSourceUrl = location.href.split('#')[0];
+    }
     if (!body.firstName || !body.email || !body.phone) { show('Please enter your name, email, and mobile phone.'); return; }
     btn.disabled = true; btn.textContent = 'Saving your seat...';
     fetch('/api/webinar-register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok) throw new Error(res.j.error || 'Registration failed');
+        var eventId = res.j && res.j.eventId;
+        if (eventId && window.ForgeMeta) {
+          try {
+            window.ForgeMeta.rememberLead(eventId);
+            window.ForgeMeta.trackLead(eventId, {
+              em: body.email,
+              ph: body.phone,
+              fn: body.firstName,
+              ln: body.lastName
+            });
+          } catch (err) {}
+        }
         location.href = res.j.redirect;
       })
       .catch(function (e2) { btn.disabled = false; btn.textContent = 'Save My Seat'; show(e2.message); });
