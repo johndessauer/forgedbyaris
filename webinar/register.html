@@ -21,7 +21,14 @@
 <style>
   .page { justify-content: flex-start; padding-top: 32px; padding-bottom: 48px; }
   .foundry-kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.4px; color: var(--gold); margin: -2px 0 10px; }
-  .foundry-copy p { font-size: 14px; color: var(--grey-l); line-height: 1.65; margin: 0 0 12px; }
+  .foundry-copy p { font-size: 14px; color: #f1f1f1; line-height: 1.65; margin: 0 0 12px; }
+  /* Readability on the dark navy card: body copy, bullets, session line, labels and notes in near-white. */
+  .auth-card .auth-sub,
+  .auth-card .cover,
+  .auth-card .cover li,
+  .auth-card .field label,
+  .auth-card .terms-note { color: #f1f1f1; }
+  .auth-card .field input::placeholder { color: #cbd5e1; }
 </style>
 </head>
 <body>
