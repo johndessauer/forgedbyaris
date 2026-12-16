@@ -99,7 +99,16 @@
       root.hidden = false;
       if (expiredEl) expiredEl.hidden = true;
     }
+    // Card callouts and the plan coaching block share this close.
+    // The countdown and these offers hide together; the closed line shows.
+    syncFastActionOffers(doc, parts.expired);
     return parts;
+  }
+
+  function syncFastActionOffers(doc, expired) {
+    if (!doc || typeof doc.querySelectorAll !== 'function') return;
+    var nodes = doc.querySelectorAll('[data-fast-action-offer]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].hidden = !!expired;
   }
 
   return {

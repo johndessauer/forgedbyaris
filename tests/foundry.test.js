@@ -280,14 +280,69 @@ test('Empire fast-action adds three coaching calls with John Dessauer', () => {
   assert.match(bonus[0], /3 Private 1-on-1 Coaching Calls with John Dessauer/);
   assert.match(bonus[0], /first 90 days of enrollment/);
   assert.match(bonus[0], /in addition to the First-Deal Launch Call/);
+  assert.match(bonus[0], /Empire · larger bonus/);
+  assert.match(bonus[0], /FORGE Foundation/);
+  assert.match(bonus[0], /1 Private 1-on-1 Coaching Call with John Dessauer/);
+  assert.match(bonus[0], /Use it within the first 90 days of enrollment/);
+  const empireAt = bonus[0].indexOf('3 Private 1-on-1 Coaching Calls with John Dessauer');
+  const foundationAt = bonus[0].indexOf('1 Private 1-on-1 Coaching Call with John Dessauer');
+  assert.ok(empireAt >= 0 && foundationAt > empireAt);
   assert.match(empire, /class="empire-fast-action"/);
+  assert.match(empire, /data-fast-action-offer/);
   assert.match(empire, /3 Private 1-on-1 Coaching Calls with John Dessauer/);
   assert.match(empire, /first 90 days/);
   assert.match(empire, /First-Deal Launch Call/);
+  assert.equal(empire.includes('1 Private 1-on-1 Coaching Call'), false);
   assert.equal(empire.includes('<ul>'), true);
-  assert.equal(foundation.includes('John Dessauer'), false);
+  assert.match(foundation, /class="empire-fast-action"/);
+  assert.match(foundation, /data-fast-action-offer/);
+  assert.match(foundation, /<span>Fast-action bonus<\/span>/);
+  assert.match(foundation, /1 Private 1-on-1 Coaching Call with John Dessauer/);
+  assert.match(foundation, /used within the first 90 days, in addition to your First-Deal Launch Call/);
+  assert.equal(foundation.includes('3 Private 1-on-1 Coaching Calls'), false);
   assert.equal(foundation.includes('Coaching Calls'), false);
-  assert.equal(foundation.includes('empire-fast-action'), false);
+});
+
+test('coaching-call offers hide together when the fast-action countdown closes', () => {
+  const fast = require('../assets/js/foundry-fast-action');
+  assert.equal((html.match(/data-fast-action-offer/g) || []).length, 3);
+  const offers = [
+    { hidden: false },
+    { hidden: false },
+    { hidden: false },
+  ];
+  const nodes = {};
+  const root = {
+    hidden: false,
+    attrs: { 'data-deadline': fast.DEADLINE_ISO },
+    getAttribute: function (name) { return this.attrs[name] || null; },
+    querySelector: function (selector) {
+      const match = selector.match(/data-countdown="([^"]+)"/);
+      return match ? nodes[match[1]] : null;
+    },
+  };
+  for (const unit of ['days', 'hours', 'minutes', 'seconds']) nodes[unit] = { textContent: '--' };
+  const expired = { hidden: true, textContent: 'Fast-action bonus window has closed' };
+  const doc = {
+    getElementById: function (id) {
+      if (id === 'fast-action-countdown') return root;
+      if (id === 'fast-action-expired') return expired;
+      return null;
+    },
+    querySelectorAll: function (selector) {
+      return selector === '[data-fast-action-offer]' ? offers : [];
+    },
+  };
+  const open = fast.applyCountdown(doc, fast.DEADLINE_MS - 1000);
+  assert.equal(open.expired, false);
+  assert.equal(root.hidden, false);
+  assert.equal(expired.hidden, true);
+  for (const offer of offers) assert.equal(offer.hidden, false);
+  const closed = fast.applyCountdown(doc, fast.DEADLINE_MS + 1000);
+  assert.equal(closed.expired, true);
+  assert.equal(root.hidden, true);
+  assert.equal(expired.hidden, false);
+  for (const offer of offers) assert.equal(offer.hidden, true);
 });
 
 test('the webinar thank-you page offers the launch call only for Foundry buyers', () => {
@@ -301,6 +356,10 @@ test('the webinar thank-you page offers the launch call only for Foundry buyers'
   assert.match(thanks, /Schedule your First-Deal Launch Call/);
   assert.match(thanks, /Private 1-on-1 First-Deal Launch Call \(20[\u2013-]30 min\)/);
   assert.match(thanks, /3 Private 1-on-1 Coaching Calls with John Dessauer/);
+  assert.match(thanks, /1 Private 1-on-1 Coaching Call with John Dessauer/);
+  const empireThanks = thanks.indexOf('3 Private 1-on-1 Coaching Calls with John Dessauer');
+  const foundationThanks = thanks.indexOf('1 Private 1-on-1 Coaching Call with John Dessauer');
+  assert.ok(empireThanks >= 0 && foundationThanks > empireThanks);
   assert.match(thanks, /href="https:\/\/forgedbyaris\.com\/book\?src=foundry"/);
   assert.match(thanks, /\/assets\/js\/foundry-fast-action\.js/);
   assert.match(thanks, /memberstack\.js/);
