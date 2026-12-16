@@ -304,6 +304,22 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
+# /plan2027 is the unlisted registration page for The Foundry: 2027 Real Estate Investor Planning Edition (plan2027.html).
+[[headers]]
+  for = "/plan2027"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/plan2027/"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/plan2027.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 # Example watches for deploy-preview review. No member data.
 [[headers]]
   for = "/property-watch-preview"
@@ -606,5 +622,19 @@
 [[redirects]]
   from = "/foundry/"
   to = "/foundry.html"
+  status = 200
+  force = true
+
+# /plan2027 and /plan2027/ both serve plan2027.html with HTTP 200. The query
+# string (including src) stays on the URL.
+[[redirects]]
+  from = "/plan2027"
+  to = "/plan2027.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/plan2027/"
+  to = "/plan2027.html"
   status = 200
   force = true
