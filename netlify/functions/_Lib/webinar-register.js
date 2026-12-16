@@ -238,7 +238,7 @@ function clientIp(headers) {
 }
 
 function consentNote(contact, headers, now) {
-  const page = contact && contact.plan ? PLAN2027_PAGE : SMS_CONSENT_PAGE;
+  const page = contact && contact.consentPage ? contact.consentPage : (contact && contact.plan ? PLAN2027_PAGE : SMS_CONSENT_PAGE);
   const at = (now instanceof Date ? now : new Date()).toISOString();
   return 'SMS consent given | ' + at
     + ' | page ' + page
@@ -342,6 +342,94 @@ async function registrationResponse(payload, contact, body, env, headers, option
   return json(200, Object.assign({ eventId }, payload));
 }
 
+// ---------------------------------------------------------------------------
+// Replay gate mode: POST /api/webinar-register with { mode: 'replay', ... }.
+//
+// Used by the gated Foundry replay page (/webinar-replay, linked from
+// /nancy-replay). It creates or updates the FORGE GHL contact and ADDS tags
+// only: foundry-replay-viewer, src-<src> (same src reader/alphabet as the
+// register page), ref-<ref>, rep-<rep>, utm-*-* tags, and sms-consent when the
+// box is checked (with the same proof note, recording the replay page).
+// It never adds forge-webinar-reg, webinar-<date>, or plan2027 tags, never
+// sends a Meta CAPI Lead, and never changes DND, so replay viewers are not
+// enrolled in webinar registration/reminder workflows. Existing members are
+// upserted and tagged the same way (attribution only). The contact source is
+// forge-replay:<src>.
+// ---------------------------------------------------------------------------
+const REPLAY_MODE = 'replay';
+const REPLAY_TAG = 'foundry-replay-viewer';
+const REPLAY_PAGE = 'https://forgedbyaris.com/webinar-replay';
+
+function replayMode(body) {
+  return !!body && String(body.mode || '').toLowerCase() === REPLAY_MODE;
+}
+
+function validateReplay(body) {
+  const errors = [];
+  const firstName = cleanName(body.firstName);
+  const lastName = cleanName(body.lastName);
+  const email = String(body.email || '').trim().toLowerCase();
+  const phone = normalizePhone(body.phone);
+  const smsConsent = body.smsConsent === true || body.smsConsent === 'true';
+  const src = sanitize(body.src) || 'direct';
+  const ref = sanitize(body.ref);
+  const rep = sanitize(body.rep);
+
+  if (!firstName) errors.push('firstName required');
+  if (!isEmail(email)) errors.push('valid email required');
+  if (!phone) errors.push('valid US phone required');
+  if (FWN_LEAD_SOURCES.has(src)) errors.push('FWN sources register on /fwn/');
+
+  const tags = [REPLAY_TAG];
+  const utmBits = utmFrom(body);
+  tags.push('src-' + src);
+  if (ref) tags.push('ref-' + ref);
+  if (rep) tags.push('rep-' + rep);
+  utmBits.tags.forEach((tag) => tags.push(tag));
+  if (smsConsent) tags.push('sms-consent');
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    contact: {
+      firstName, lastName, email, phone, smsConsent, src, ref, rep,
+      utm: utmBits.utm, tags, consentPage: REPLAY_PAGE,
+    },
+  };
+}
+
+function buildReplayPayload(contact, locationId) {
+  return {
+    locationId,
+    firstName: contact.firstName,
+    lastName: contact.lastName || undefined,
+    email: contact.email,
+    phone: contact.phone,
+    source: 'forge-replay:' + contact.src,
+  };
+}
+
+async function replayGate(body, env, headers, options, now) {
+  if (body.website) return json(200, { ok: true, mode: REPLAY_MODE }); // honeypot
+  const v = validateReplay(body);
+  if (!v.ok) return json(400, { error: v.errors.join('; ') });
+  const outcome = await upsertThenAddTags(
+    (req) => ghlRequest(req, env, options.request),
+    buildReplayPayload(v.contact, env.GHL_LOCATION_ID),
+    v.contact.tags
+  );
+  if (!outcome.ok) {
+    const failed = outcome.tags || outcome.upsert || {};
+    console.error('webinar-replay GHL upsert failed', failed.statusCode || failed.error || failed.reason);
+    // The gate only opens on a saved contact, so the visitor can retry.
+    return json(502, { error: 'We could not save your details. Please try again.' });
+  }
+  if (v.contact.smsConsent) {
+    await postConsentNote(outcome.contactId, v.contact, env, options.request, headers, now);
+  }
+  return json(200, { ok: true, mode: REPLAY_MODE, ghl: true, src: v.contact.src });
+}
+
 async function registerHandler(event, options = {}) {
   const env = options.env || process.env;
   const now = options.now instanceof Date ? options.now : new Date();
@@ -353,6 +441,8 @@ async function registerHandler(event, options = {}) {
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return json(400, { error: 'invalid JSON' }); }
   if (body.website) return json(200, { ok: true, redirect: '/webinar/thank-you' }); // honeypot
+
+  if (replayMode(body)) return replayGate(body, env, headers, options, now);
 
   const v = validate(body, env, now);
   if (!v.ok) return json(400, { error: v.errors.join('; ') });
@@ -555,4 +645,8 @@ module.exports = {
   isExistingMember,
   MEMBER_TAGS,
   registerHandler,
+  replayMode,
+  validateReplay,
+  buildReplayPayload,
+  REPLAY_TAG,
 };

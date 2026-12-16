@@ -653,3 +653,19 @@
   to = "/webinar/register?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry"
   status = 302
   force = true
+
+# Nancy's replay referral link. /nancy-replay and /nancy-replay/ 302 to the
+# gated Foundry replay page with src=nancy and the referral UTM params, so the
+# gate form's src reader tags the viewer src-nancy in FORGE GHL (replay mode:
+# no webinar registration tags).
+[[redirects]]
+  from = "/nancy-replay"
+  to = "/webinar-replay?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry-replay"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/nancy-replay/"
+  to = "/webinar-replay?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry-replay"
+  status = 302
+  force = true
