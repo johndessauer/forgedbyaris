@@ -23,8 +23,12 @@ const LOAN_EXPORT_FIELDS = [
   'FirstRate',
   'FirstLoanType',
   'FirstTermInYears',
-  // Second loan scalars. Same Purchase=1 export, still one charge per
-  // property. These are not a transactions or per-RadarID lookup.
+  // Second loan scalars on the same Purchase=1 export. PropertyRadar API
+  // 5.4.0.0 lists these ids in the Fields enum for POST /v1/properties.
+  // The export list titles them Second Loan Date, Term, Amount, Original
+  // Lender, and Rate. There is no different id to substitute. A 400 or
+  // 403 on the purchase call is retried once without this group so a
+  // rejection of a second-loan field cannot blank out the rest of the search.
   'SecondDate',
   'SecondTermInYears',
   'SecondAmount',

@@ -1879,6 +1879,9 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
           if (input.equity_min != null && input.equity_min !== '') params.set('emin', String(input.equity_min));
           if (input.equity_max != null && input.equity_max !== '') params.set('emax', String(input.equity_max));
           const data = await apiCallCRM('property-search?' + params.toString());
+          if (data.liveError) {
+            return { error: 'Live data is temporarily unavailable, please try again shortly.' };
+          }
           if (data.link) pendingLeadLink = data.link;
           return {
             count: data.count,

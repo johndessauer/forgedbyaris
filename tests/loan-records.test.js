@@ -8,6 +8,7 @@ const path = require('path');
 const Module = require('module');
 
 const loanRecords = require('../netlify/functions/_Lib/loan-records');
+const watchRadar = require('../netlify/functions/_Lib/property-watch-radar');
 const vendor = require('../netlify/functions/_Lib/loan-docs-vendor');
 const storeLib = require('../netlify/functions/_Lib/loan-docs-store');
 const { createHandler } = require('../netlify/functions/_Lib/loan-docs-http');
@@ -146,6 +147,146 @@ test('loan fields are added to the existing export and Transactions is not', asy
     assert.equal(JSON.stringify(page).toLowerCase().includes('propertyradar'), false);
   } finally {
     spend.record = origRecord;
+    global.fetch = realFetch;
+    delete process.env.PROPERTYRADAR_API_KEY;
+  }
+});
+
+const SECOND_LOAN_FIELDS = ['SecondDate', 'SecondTermInYears', 'SecondAmount', 'SecondLenderOriginal', 'SecondRate'];
+const LIVE_UNAVAILABLE = 'Live data is temporarily unavailable, please try again shortly.';
+
+test('a 400 is logged without the key and retried without second-loan fields', async () => {
+  const ps = loadPropertySearch();
+  const seen = [];
+  const logs = [];
+  const origError = console.error;
+  console.error = (...args) => { logs.push(args.map((part) => String(part)).join(' ')); };
+  const realFetch = global.fetch;
+  const secret = 'test-pr-key-secret';
+  process.env.PROPERTYRADAR_API_KEY = secret;
+  let calls = 0;
+  global.fetch = async (url) => {
+    calls += 1;
+    seen.push(String(url));
+    if (calls === 1) {
+      const noise = 'y'.repeat(800);
+      return {
+        ok: false,
+        status: 400,
+        text: async () => 'Unexpected field SecondDate Bearer ' + secret + ' ' + secret + ' ' + noise,
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ totalResultCount: 2, results: [radarRow()] }),
+    };
+  };
+  try {
+    const res = await ps.handler(searchEvent());
+    const page = JSON.parse(res.body);
+    assert.equal(calls, 2);
+    assert.equal(page.demo, false);
+    assert.equal(page.liveError, undefined);
+    assert.equal(page.results.length, 1);
+    assert.equal(page.results[0].details.sample, false);
+    assert.equal(page.results[0].details.loans.lender, 'First National');
+    assert.equal(page.results[0].details.loans.estimatedMaturity, null);
+    const first = new URL(seen[0]).searchParams.get('Fields').split(',');
+    const second = new URL(seen[1]).searchParams.get('Fields').split(',');
+    for (const name of SECOND_LOAN_FIELDS) {
+      assert.ok(first.includes(name), name);
+      assert.equal(second.includes(name), false, name);
+    }
+    for (const name of ['FirstDate', 'FirstTermInYears', 'FirstAmount', 'NumberLoans', 'RadarID']) {
+      assert.ok(second.includes(name), name);
+    }
+    assert.equal(second.includes('Transactions'), false);
+    const log = logs.join('\n');
+    assert.match(log, /PropertyRadar request failed 400/);
+    assert.match(log, /Unexpected field SecondDate/);
+    assert.equal(log.includes(secret), false);
+    assert.equal(log.includes('Bearer ' + secret), false);
+    assert.ok(log.length < 700);
+    for (const name of SECOND_LOAN_FIELDS) assert.equal(watchRadar.FIELDS.includes(name), false, name);
+    assert.ok(watchRadar.FIELDS.includes('RadarID'));
+    assert.ok(watchRadar.FIELDS.includes('Address'));
+
+    calls = 0;
+    seen.length = 0;
+    global.fetch = async (url) => {
+      calls += 1;
+      seen.push(String(url));
+      if (calls === 1) return { ok: false, status: 403, text: async () => 'feature not included ' + secret };
+      return { ok: true, status: 200, json: async () => ({ totalResultCount: 1, results: [radarRow()] }) };
+    };
+    const forbidden = JSON.parse((await ps.handler(searchEvent())).body);
+    assert.equal(calls, 2);
+    assert.equal(forbidden.demo, false);
+    assert.equal(forbidden.results[0].details.loans.lender, 'First National');
+    assert.equal(new URL(seen[1]).searchParams.get('Fields').split(',').includes('SecondRate'), false);
+    assert.equal(logs.join('\n').includes(secret), false);
+  } finally {
+    console.error = origError;
+    global.fetch = realFetch;
+    delete process.env.PROPERTYRADAR_API_KEY;
+  }
+});
+
+test('a live PropertyRadar failure does not return sample listings', async () => {
+  const ps = loadPropertySearch();
+  const logs = [];
+  const origError = console.error;
+  console.error = (...args) => { logs.push(args.map((part) => String(part)).join(' ')); };
+  const realFetch = global.fetch;
+  const secret = 'test-pr-key-secret';
+  process.env.PROPERTYRADAR_API_KEY = secret;
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    return { ok: false, status: 500, text: async () => 'upstream broke ' + secret };
+  };
+  try {
+    const res = await ps.handler(searchEvent());
+    const page = JSON.parse(res.body);
+    assert.equal(calls, 1);
+    assert.equal(res.statusCode, 200);
+    assert.equal(page.demo, false);
+    assert.deepEqual(page.results, []);
+    assert.equal(page.total, 0);
+    assert.equal(page.liveError, LIVE_UNAVAILABLE);
+    assert.equal(JSON.stringify(page).includes('77 N Grant'), false);
+    assert.equal(JSON.stringify(page).includes('Crown Point'), false);
+    const log = logs.join('\n');
+    assert.match(log, /PropertyRadar request failed 500/);
+    assert.match(log, /upstream broke/);
+    assert.equal(log.includes(secret), false);
+
+    calls = 0;
+    global.fetch = async () => {
+      calls += 1;
+      return { ok: false, status: 400, text: async () => 'still bad ' + secret };
+    };
+    const again = JSON.parse((await ps.handler(searchEvent())).body);
+    assert.equal(calls, 2);
+    assert.equal(again.demo, false);
+    assert.deepEqual(again.results, []);
+    assert.equal(again.liveError, LIVE_UNAVAILABLE);
+    assert.equal(logs.join('\n').includes(secret), false);
+
+    const count = JSON.parse((await ps.handler({
+      httpMethod: 'GET',
+      headers: { authorization: 'Bearer t' },
+      queryStringParameters: { action: 'count', location: '46307', plays: 'prefore' },
+    })).body);
+    assert.equal(count.demo, false);
+    assert.equal(count.count, null);
+    assert.equal(count.liveError, LIVE_UNAVAILABLE);
+    const coach = fs.readFileSync(path.join(__dirname, '../aris-coach.html'), 'utf8');
+    assert.match(coach, /data\.liveError/);
+    assert.match(coach, /Live data is temporarily unavailable, please try again shortly\./);
+  } finally {
+    console.error = origError;
     global.fetch = realFetch;
     delete process.env.PROPERTYRADAR_API_KEY;
   }
