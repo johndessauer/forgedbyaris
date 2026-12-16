@@ -638,3 +638,18 @@
   to = "/plan2027.html"
   status = 200
   force = true
+
+# Nancy's vanity referral link. /nancy and /nancy/ 302 to the Foundry
+# webinar registration with src=nancy and the referral UTM params, so the
+# form's src reader tags the registrant src-nancy in FORGE GHL.
+[[redirects]]
+  from = "/nancy"
+  to = "/webinar/register?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/nancy/"
+  to = "/webinar/register?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry"
+  status = 302
+  force = true
