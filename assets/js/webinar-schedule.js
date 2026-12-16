@@ -121,6 +121,9 @@
       }
     }
     for (var j = 0; j < list.length; j++) {
+      // Dec 29, 2026 is the special 2027 Planning Edition (/plan2027 only), not a
+      // regular Foundry. The unpinned next regular session after Dec 22 is Jan 5, 2027.
+      if (list[j].date === '2026-12-29') continue;
       if (list[j].endsAt.getTime() > t) return list[j];
     }
     return null;

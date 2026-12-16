@@ -57,6 +57,30 @@ const SMS_CONSENT_TEXT =
   'I agree to receive marketing and reminder text messages from FORGE / Dessauer Group II LLC at the phone number provided, including messages sent using automated technology. Consent is not a condition of purchase. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. See our Privacy Policy and Terms.';
 const SMS_CONSENT_VERSION = 'sms-v2-2026-12';
 
+// The Foundry: 2027 Real Estate Investor Planning Edition. A special two-hour Foundry on Tuesday,
+// December 29, 2026, 7:00 PM to 9:00 PM CT, registered at /plan2027 (the page
+// sends event: 'plan2027'). It replaces the regular Dec 29 Foundry and uses the
+// same webinar-<date> tag and the same registration tags. Differences from the
+// regular page:
+//   - The date is fixed to PLAN2027_DATE (not the rolling pin), and only while
+//     that session has not ended. After it ends the registration is a plain
+//     regular-page registration for the next session.
+//   - FORGE members are welcome. A member is not skipped: they get
+//     webinar-<date> and plan2027-member (not forge-webinar-reg) so the
+//     confirmation workflow can reach them.
+//   - Non-members also get plan2027-reg.
+//   - The SMS consent note records the /plan2027 page.
+const PLAN2027_EVENT = 'plan2027';
+const PLAN2027_DATE = '2026-12-29';
+const PLAN2027_PAGE = 'https://forgedbyaris.com/plan2027';
+const PLAN2027_HOLDING = '/webinar/plan2027-registered';
+
+function planEvent(body, now = new Date()) {
+  if (!body || String(body.event || '').toLowerCase() !== PLAN2027_EVENT) return false;
+  const s = schedule.featuredSession(now, PLAN2027_DATE);
+  return !!s && s.date === PLAN2027_DATE;
+}
+
 function sanitize(v) {
   if (v == null) return '';
   return String(v).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64);
@@ -106,7 +130,24 @@ function webinarDate(env, now = new Date()) {
   const t = new Date(d + 'T12:00:00Z');
   if (isNaN(t) || t.toISOString().slice(0, 10) !== d) return fallback;
   if (schedule.RETIRED.indexOf(d) !== -1) return fallback;
-  return schedule.featuredSession(now, d).date === d || schedule.DATES.indexOf(d) === -1 ? d : fallback;
+  const resolved = schedule.featuredSession(now, d).date === d || schedule.DATES.indexOf(d) === -1 ? d : fallback;
+  return skipSpecialEdition(resolved, now);
+}
+
+// Dec 29, 2026 is The Foundry: 2027 Real Estate Investor Planning Edition, registered only at
+// /plan2027 (event: 'plan2027'). The regular Foundry has no Dec 29 session; its next session
+// after Dec 22 is Tuesday, Jan 5, 2027. So the regular page and regular registrations skip
+// Dec 29 once the Dec 22 session has ended. From Jan 5, 2027 the skip does nothing.
+const SPECIAL_EDITION_SKIP = { '2026-12-29': '2026-12-22' };
+
+function skipSpecialEdition(date, now = new Date()) {
+  const prev = SPECIAL_EDITION_SKIP[date];
+  if (!prev) return date;
+  const prevSession = schedule.sessions().find((x) => x.date === prev);
+  const t = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  if (prevSession && t < prevSession.endsAt.getTime()) return date;
+  const after = schedule.sessions().find((x) => x.date > date);
+  return after ? after.date : date;
 }
 
 function webinarTime(env) {
@@ -126,6 +167,7 @@ function sessionInfo(env, now = new Date()) {
 }
 
 function validate(body, env, now = new Date()) {
+  const plan = planEvent(body, now);
   const errors = [];
   const firstName = cleanName(body.firstName);
   const lastName = cleanName(body.lastName);
@@ -142,8 +184,9 @@ function validate(body, env, now = new Date()) {
   if (!src) errors.push('src required');
   if (FWN_LEAD_SOURCES.has(src)) errors.push('FWN sources register on /fwn/');
 
-  const date = webinarDate(env, now);
+  const date = plan ? PLAN2027_DATE : webinarDate(env, now);
   const tags = ['forge-webinar-reg', `webinar-${date}`];
+  if (plan) tags.push('plan2027-reg');
   const utmBits = utmFrom(body);
   if (src) tags.push(`src-${src}`);
   if (ref) tags.push(`ref-${ref}`);
@@ -154,7 +197,7 @@ function validate(body, env, now = new Date()) {
   return {
     ok: errors.length === 0,
     errors,
-    contact: { firstName, lastName, email, phone, smsConsent, src, ref, rep, utm: utmBits.utm, tags, date },
+    contact: { firstName, lastName, email, phone, smsConsent, src, ref, rep, utm: utmBits.utm, tags, date, plan },
   };
 }
 
@@ -195,9 +238,10 @@ function clientIp(headers) {
 }
 
 function consentNote(contact, headers, now) {
+  const page = contact && contact.plan ? PLAN2027_PAGE : SMS_CONSENT_PAGE;
   const at = (now instanceof Date ? now : new Date()).toISOString();
   return 'SMS consent given | ' + at
-    + ' | page ' + SMS_CONSENT_PAGE
+    + ' | page ' + page
     + ' | version ' + SMS_CONSENT_VERSION
     + ' | IP ' + clientIp(headers)
     + ' | phone ' + contact.phone
@@ -313,9 +357,50 @@ async function registerHandler(event, options = {}) {
   const v = validate(body, env, now);
   if (!v.ok) return json(400, { error: v.errors.join('; ') });
 
-  const holding = `/webinar/registered?date=${v.contact.date}`;
-  const session = sessionInfo(env, now).label;
+  const plan = v.contact.plan;
+  const holding = plan
+    ? `${PLAN2027_HOLDING}?date=${v.contact.date}`
+    : `/webinar/registered?date=${v.contact.date}`;
+  const session = plan
+    ? 'Tuesday, December 29, 2026 at 7:00 PM CT'
+    : sessionInfo(env, now).label;
   const lookedUp = await lookupContact(v.contact.email, env, options.request);
+  if (lookedUp.member && plan) {
+    // 2027 Real Estate Investor Planning Edition: members are welcome and are registered. They get
+    // webinar-<date> and plan2027-member, not forge-webinar-reg, and keep
+    // their existing tags.
+    const memberTags = [`webinar-${v.contact.date}`, 'plan2027-member'];
+    if (v.contact.src) memberTags.push(`src-${v.contact.src}`);
+    if (v.contact.smsConsent) memberTags.push('sms-consent');
+    let ghl = false;
+    if (!lookedUp.contactId) {
+      console.error('webinar-register plan2027 member skipped, no contact id');
+    } else {
+      const tagRes = await ghlRequest(
+        {
+          method: 'POST',
+          path: '/contacts/' + encodeURIComponent(lookedUp.contactId) + '/tags',
+          payload: { tags: memberTags },
+        },
+        env,
+        options.request
+      );
+      ghl = !!(tagRes && tagRes.statusCode >= 200 && tagRes.statusCode < 300);
+      if (!ghl) {
+        console.error('webinar-register plan2027 member tag failed', (tagRes && (tagRes.statusCode || tagRes.error || tagRes.reason)) || 'no response');
+      } else {
+        await postConsentNote(lookedUp.contactId, v.contact, env, options.request, headers, now);
+      }
+    }
+    return registrationResponse(
+      { ok: true, member: true, ghl, date: v.contact.date, session, redirect: holding },
+      v.contact,
+      body,
+      env,
+      headers,
+      options
+    );
+  }
   if (lookedUp.member) {
     // Already a FORGE member: no webinar tags. A checked box still adds
     // sms-consent and the proof note. An unchecked box writes nothing.
@@ -451,6 +536,9 @@ module.exports = {
 
   SMS_CONSENT_TEXT,
   SMS_CONSENT_VERSION,
+  PLAN2027_DATE,
+  PLAN2027_HOLDING,
+  planEvent,
   clientIp,
   consentNote,
   sanitize,
