@@ -44,7 +44,12 @@
       plan: data.plan || 'foundation',
       upgrade: data.upgrade || null,
       atLimit: !!data.atLimit,
+      offer: data.offer || shared.offerCopy({}),
     };
+  }
+
+  function offerOf(state) {
+    return (state && state.offer) || shared.offerCopy({});
   }
 
   function usageLine(state) {
@@ -110,7 +115,7 @@
     if (!matchHtml) matchHtml = '<div class="pw-empty">No new matches yet. ARIS will list them here when a watch finds one.</div>';
     return '<div class="pw-panel">'
       + '<div class="pw-panel-head"><div><h2>MY WATCHES</h2><div class="pw-sub">' + esc(usageLine(state)) + '</div></div>'
-      + '<button type="button" class="pw-add" data-act="add">+ Add another watch<small>Extra watches $9.97/mo each</small></button></div>'
+      + '<button type="button" class="pw-add" data-act="add">+ Add another watch<small>' + esc(offerOf(state).extraLine) + '</small></button></div>'
       + note + (watches || '<div class="pw-empty">No watches yet. Save a market from Search.</div>')
       + matchHtml
       + (state.demo ? '<div class="pw-example">Mockup — example data</div>' : '')
@@ -141,8 +146,12 @@
     function paint() {
       var ids = STRATEGIES.slice();
       Object.keys(selected).forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
+      var offer = offerOf(state);
+      var limitNote = state.atLimit && state.upgrade && state.upgrade.message
+        ? state.upgrade.message
+        : offer.extraNote;
       box.innerHTML = '<h2>SAVE THIS WATCH</h2>'
-        + '<p>ARIS will email you when new properties match this market.</p>'
+        + '<p>' + esc(offer.popoverIntro) + '</p>'
         + '<div class="pw-label">Market</div><div>' + esc(draft.market || 'Pick a market on the search form') + '</div>'
         + '<div class="pw-label">Strategy tags</div><div class="pw-chips">' + ids.map(function (id) { return chip(id, !!selected[id]); }).join('') + '</div>'
         + '<p class="pw-help">A property matches if it fits any selected strategy. Property Search still requires every lead type at once.</p>'
@@ -156,9 +165,9 @@
         + choice('tone', 'direct', 'Direct', tone === 'direct')
         + choice('tone', 'analytical', 'Analytical', tone === 'analytical')
         + '</div>'
-        + '<label class="pw-check"><input type="checkbox" data-email="' + (email ? '1' : '0') + '"' + (email ? ' checked' : '') + '> Email me when new matches come in</label>'
+        + '<label class="pw-check"><input type="checkbox" data-email="' + (email ? '1' : '0') + '"' + (email ? ' checked' : '') + '> ' + esc(offer.emailCheckbox) + '</label>'
         + '<div class="pw-usage">' + esc(usageLine(state))
-        + '<span>' + (state.upgrade && state.atLimit ? esc(state.upgrade.message) : 'Extra watches are $9.97 a month once that add-on is on sale.') + '</span></div>'
+        + '<span>' + esc(limitNote) + '</span></div>'
         + '<div class="pw-error" hidden></div>'
         + '<div class="pw-actions"><button type="button" class="pw-btn ghost" data-act="cancel">Cancel</button>'
         + '<button type="button" class="pw-btn primary" data-act="save">Save Watch</button></div>';
@@ -438,8 +447,8 @@
               });
               state.used = state.watches.length;
               state.atLimit = state.used >= state.cap;
-              if (state.atLimit && state.upgrade == null) {
-                state.upgrade = { message: 'Extra watches will be $9.97 a month each. That add-on is not on sale yet.', price: 9.97, available: false };
+              if (state.atLimit) {
+                state.upgrade = shared.capStatus(state.used, state.plan === 'empire', state.extraSlots || 0, state.offer).upgrade;
               }
             }
             paint(panel, state, localHandlers());
@@ -448,6 +457,26 @@
       };
     }
     paint(panel, state, localHandlers());
+    function applyOfferNote() {
+      var note = rootNode.querySelector('[data-pw-email-note]');
+      if (!note) return;
+      var on = offerOf(state).emailsEnabled;
+      note.textContent = on
+        ? 'The same three matches as My Watches. Email alerts are on for members who opt in.'
+        : 'The same three matches as My Watches. Email alerts are coming soon.';
+    }
+    applyOfferNote();
+    if (typeof fetch === 'function') {
+      fetch('/api/property-watches?action=demo').then(function (res) {
+        return res.ok ? res.json() : null;
+      }).then(function (data) {
+        if (!data || !data.offer) return;
+        state.offer = data.offer;
+        state.upgrade = data.upgrade || state.upgrade;
+        paint(panel, state, localHandlers());
+        applyOfferNote();
+      }).catch(function () {});
+    }
     var email = rootNode.querySelector('[data-pw-email]');
     if (email) {
       var html = shared.renderEmailHtml({

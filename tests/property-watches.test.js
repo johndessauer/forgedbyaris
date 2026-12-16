@@ -102,8 +102,12 @@ test('Foundation gets 2 watches, Empire including the manual plan gets 5', () =>
   const full = shared.capStatus(2, false, 0);
   assert.equal(full.atLimit, true);
   assert.equal(full.upgrade.available, false);
-  assert.equal(full.upgrade.price, 9.97);
-  assert.match(full.upgrade.message, /\$9\.97/);
+  assert.equal(full.upgrade.price, null);
+  assert.match(full.upgrade.message, /coming soon/);
+  assert.equal(full.upgrade.message.includes('9.97'), false);
+  const onSale = shared.capStatus(2, false, 0, { extraSlotsEnabled: true });
+  assert.equal(onSale.upgrade.price, 9.97);
+  assert.match(onSale.upgrade.message, /\$9\.97/);
   assert.equal(shared.capStatus(2, true, 0).atLimit, false);
   assert.equal(shared.capStatus(5, true, 1).atLimit, false);
   assert.equal(shared.capStatus(6, true, 1).atLimit, true);
@@ -231,9 +235,29 @@ test('the public demo payload and the preview page stay on the example matches',
   assert.match(body.emailHtml, /917 W Clarke St/);
   assert.match(body.emailHtml, /2841 N 35th St/);
   assert.match(body.emailHtml, /4512 W Hampton Ave/);
+  assert.equal(body.offer.emailsEnabled, false);
+  assert.equal(body.offer.extraSlotsEnabled, false);
+  assert.match(body.offer.popoverIntro, /coming soon/);
+  assert.equal(body.upgrade.price, null);
+
+  const live = await api.createHandler({
+    env: { PROPERTY_WATCH_EMAILS: '1', PROPERTY_WATCH_EXTRA_SLOTS_ENABLED: '1' },
+  })({
+    httpMethod: 'GET',
+    headers: { host: 'preview.example', 'x-forwarded-proto': 'https' },
+    queryStringParameters: { action: 'demo' },
+  });
+  const liveBody = JSON.parse(live.body);
+  assert.equal(liveBody.offer.popoverIntro, 'ARIS will email you when new properties match this market.');
+  assert.equal(liveBody.offer.emailCheckbox, 'Email me when new matches come in');
+  assert.equal(liveBody.upgrade.price, 9.97);
+  assert.match(liveBody.offer.extraLine, /\$9\.97\/mo/);
 
   const page = fs.readFileSync(path.join(__dirname, '../property-watch-preview.html'), 'utf8');
   assert.match(page, /Mockup — example data/);
+  assert.match(page, /Email alerts are coming soon/);
+  assert.equal(page.includes('$9.97'), false);
+  assert.equal(page.includes('will email you'), false);
   assert.match(page, /property-watch-shared\.js/);
   assert.match(page, /noindex/);
   const search = fs.readFileSync(path.join(__dirname, '../property-search.html'), 'utf8');
@@ -326,9 +350,63 @@ test('a Foundation member at two watches gets the add-on prompt and no new watch
   });
   const body = JSON.parse(res.body);
   assert.equal(res.statusCode, 403);
-  assert.equal(body.upgrade.price, 9.97);
+  assert.equal(body.upgrade.price, null);
   assert.equal(body.upgrade.available, false);
+  assert.match(body.upgrade.message, /coming soon/);
+  assert.equal(body.upgrade.message.includes('9.97'), false);
+  assert.equal(body.offer.extraSlotsEnabled, false);
   assert.equal(inserted, 0);
+
+  const priced = await api.createHandler({
+    env: { PROPERTY_WATCH_EXTRA_SLOTS_ENABLED: '1' },
+    supabase: supabase,
+    enforceMembership: async function () {
+      return { access: { memberId: 'mem_1', active: true, empire: false } };
+    },
+  })({
+    httpMethod: 'POST',
+    headers: { authorization: 'Bearer t' },
+    body: JSON.stringify({
+      action: 'create',
+      market: 'Milwaukee, WI',
+      strategies: ['prefore'],
+      frequency: 'daily',
+      tone: 'friendly',
+      emailOptIn: false,
+    }),
+  });
+  const pricedBody = JSON.parse(priced.body);
+  assert.equal(priced.statusCode, 403);
+  assert.equal(pricedBody.upgrade.price, 9.97);
+  assert.match(pricedBody.offer.extraLine, /\$9\.97\/mo/);
+});
+
+test('email and add-on copy follow the flags, and stay quiet when they are off', () => {
+  const off = shared.offerCopy(shared.flagsFromEnv({}));
+  assert.equal(off.emailsEnabled, false);
+  assert.equal(off.extraSlotsEnabled, false);
+  assert.match(off.popoverIntro, /New matches show in My Watches/);
+  assert.match(off.popoverIntro, /coming soon/);
+  assert.equal(off.popoverIntro.includes('will email you'), false);
+  assert.match(off.emailCheckbox, /once email alerts launch/);
+  assert.match(off.extraLine, /coming soon/);
+  assert.equal(off.extraLine.includes('9.97'), false);
+  assert.equal(off.extraNote.includes('9.97'), false);
+
+  const on = shared.offerCopy(shared.flagsFromEnv({
+    PROPERTY_WATCH_EMAILS: '1',
+    PROPERTY_WATCH_EXTRA_SLOTS_ENABLED: '1',
+  }));
+  assert.equal(on.emailsEnabled, true);
+  assert.equal(on.extraSlotsEnabled, true);
+  assert.equal(on.popoverIntro, 'ARIS will email you when new properties match this market.');
+  assert.equal(on.emailCheckbox, 'Email me when new matches come in');
+  assert.match(on.extraLine, /\$9\.97\/mo/);
+
+  const partial = shared.flagsFromEnv({ PROPERTY_WATCH_EMAILS: '1' });
+  assert.equal(partial.emailsEnabled, true);
+  assert.equal(partial.extraSlotsEnabled, false);
+  assert.equal(shared.offerCopy(partial).extraLine.includes('9.97'), false);
 });
 
 function memoryCache() {

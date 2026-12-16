@@ -90,7 +90,7 @@ function createHandler(options) {
     const action = params.action || '';
 
     if (event.httpMethod === 'GET' && action === 'demo') {
-      const payload = shared.demoPayload();
+      const payload = shared.demoPayload(shared.flagsFromEnv(env));
       const origin = originOf(event, env);
       payload.emailHtml = shared.renderEmailHtml({
         matches: payload.matches,
@@ -127,7 +127,7 @@ function createHandler(options) {
       if (event.httpMethod === 'GET') {
         const listed = await store.listForMember(supabase, memberId);
         const extra = await store.extraSlots(supabase, memberId);
-        const status = shared.capStatus(listed.watches.length, !!gate.access.empire, extra);
+        const status = shared.capStatus(listed.watches.length, !!gate.access.empire, extra, shared.flagsFromEnv(env));
         return json(200, Object.assign({ demo: false }, status, {
           watches: listed.watches,
           matches: listed.matches,
@@ -144,18 +144,20 @@ function createHandler(options) {
         if (input.error) return json(400, { error: input.error });
         const listed = await store.listForMember(supabase, memberId);
         const extra = await store.extraSlots(supabase, memberId);
-        const status = shared.capStatus(listed.watches.length, !!gate.access.empire, extra);
+        const flags = shared.flagsFromEnv(env);
+        const status = shared.capStatus(listed.watches.length, !!gate.access.empire, extra, flags);
         if (status.atLimit) {
           return json(403, {
             error: status.upgrade.message,
             upgrade: status.upgrade,
+            offer: status.offer,
             cap: status.cap,
             used: status.used,
           });
         }
         const watch = await store.insertWatch(supabase, memberId, input);
-        const next = shared.capStatus(listed.watches.length + 1, !!gate.access.empire, extra);
-        return json(201, { watch: watch, cap: next.cap, used: next.used, atLimit: next.atLimit, upgrade: next.upgrade });
+        const next = shared.capStatus(listed.watches.length + 1, !!gate.access.empire, extra, flags);
+        return json(201, { watch: watch, cap: next.cap, used: next.used, atLimit: next.atLimit, upgrade: next.upgrade, offer: next.offer });
       }
 
       if (!payload.id) return json(400, { error: 'id is required' });
