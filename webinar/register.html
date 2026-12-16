@@ -8,10 +8,28 @@
 <link rel="shortcut icon" href="/favicon.ico" />
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/fwn.css">
+<script src="/assets/js/meta-pixel.js"></script>
 <script src="/assets/js/ref-capture.js"></script>
 <script src="/assets/js/webinar-schedule.js"></script>
-<title>Register: FORGE Live Webinar | FORGE</title>
-<meta name="description" content="Register for the next free FORGE live webinar session.">
+<title>The Foundry — Live with John Dessauer | FORGE</title>
+<meta name="description" content="The Foundry is a free live session with John Dessauer. He runs a real deal from start to finish with ARIS. For new and aspiring investors. Members welcome.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Foundry — Live with John Dessauer | FORGE">
+<meta property="og:description" content="A free live working session where John Dessauer analyzes a real deal from start to finish with ARIS. New and aspiring investors are welcome. FORGE members too.">
+<meta property="og:url" content="https://forgedbyaris.com/webinar/register">
+<meta property="og:site_name" content="FORGE">
+<style>
+  .page { justify-content: flex-start; padding-top: 32px; padding-bottom: 48px; }
+  .foundry-kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.4px; color: var(--gold); margin: -2px 0 10px; }
+  .foundry-copy p { font-size: 14px; color: #f1f1f1; line-height: 1.65; margin: 0 0 12px; }
+  /* Readability on the dark navy card: body copy, bullets, session line, labels and notes in near-white. */
+  .auth-card .auth-sub,
+  .auth-card .cover,
+  .auth-card .cover li,
+  .auth-card .field label,
+  .auth-card .terms-note { color: #f1f1f1; }
+  .auth-card .field input::placeholder { color: #cbd5e1; }
+</style>
 </head>
 <body>
 <div class="noise"></div>
@@ -24,10 +42,20 @@
     <div class="tagline">Powered by ARIS</div>
   </a>
 
-  <div class="auth-card">
-    <div class="founding-badge">Free live webinar · Weekly sessions</div>
-    <h1 class="auth-title">FORGE Live</h1>
-    <p class="auth-sub">Register below for the next live session. Our next live session: <strong id="next-date" data-session-label>Monday, November 30, 2026 at 8:00 PM CT</strong>.</p>
+  <div class="auth-card wide">
+    <div class="founding-badge">Free to join · Live Q&amp;A</div>
+    <h1 class="auth-title">The Foundry</h1>
+    <p class="foundry-kicker">Live with John Dessauer</p>
+    <p class="auth-sub">Next session: <strong id="next-date" data-session-label>Tuesday, December 15, 2026 at 8:00 PM CT</strong>.</p>
+    <div class="foundry-copy">
+      <p>The Foundry is a free live working session where John Dessauer analyzes a real deal from start to finish with ARIS. He runs comps and ARV, a repair estimate, and an offer, and shows how to find motivated sellers — pre-foreclosure, tax delinquent, and absentee owners.</p>
+      <p>It is for new and aspiring real estate investors who want to see the work, and FORGE members are welcome too. Bring an address if you have one, ask questions live, and leave knowing how a deal is underwritten before you write an offer.</p>
+      <ul class="cover">
+        <li>Watch a real address go from comps and ARV to a repair estimate and an offer.</li>
+        <li>See how motivated sellers are found: pre-foreclosure, tax delinquent, and absentee owners.</li>
+        <li>Ask questions live. Free to join. No membership required.</li>
+      </ul>
+    </div>
 
     <div class="error-msg" id="error-msg"></div>
 
@@ -56,7 +84,7 @@
       </div>
       <label class="terms-note" style="display:flex;gap:10px;align-items:flex-start;text-align:left;">
         <input type="checkbox" id="sms-consent" style="margin-top:3px;">
-        <span>I agree to receive text messages from FORGE about this webinar and related offers. Msg &amp; data rates may apply. Msg frequency varies. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase.</span>
+        <span>I agree to receive marketing and reminder text messages from FORGE / Dessauer Group II LLC at the phone number provided, including messages sent using automated technology. Consent is not a condition of purchase. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out or HELP for help. See our <a href="/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms</a>.</span>
       </label>
       <button class="btn-primary" id="reg-btn" type="submit">Save My Seat</button>
     </form>
@@ -87,6 +115,7 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     err.style.display = 'none';
+    var meta = window.ForgeMeta;
     var body = {
       firstName: document.getElementById('first-name').value,
       lastName: document.getElementById('last-name').value,
@@ -98,12 +127,34 @@
       ref: ref,
       rep: rep
     };
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (key) {
+      var value = params.get(key);
+      if (value) body[key] = value;
+    });
+    if (meta) {
+      body.eventId = meta.newEventId();
+      body.fbp = meta.fbp();
+      body.fbc = meta.fbc();
+      body.fbclid = meta.fbclid();
+      body.eventSourceUrl = location.href.split('#')[0];
+    }
     if (!body.firstName || !body.email || !body.phone) { show('Please enter your name, email, and mobile phone.'); return; }
     btn.disabled = true; btn.textContent = 'Saving your seat...';
     fetch('/api/webinar-register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok) throw new Error(res.j.error || 'Registration failed');
+        var eventId = res.j && res.j.eventId;
+        if (eventId && window.ForgeMeta) {
+          try {
+            window.ForgeMeta.rememberLead(eventId);
+            window.ForgeMeta.trackLead(eventId, {
+              em: body.email,
+              fn: body.firstName,
+              ln: body.lastName
+            });
+          } catch (err) {}
+        }
         location.href = res.j.redirect;
       })
       .catch(function (e2) { btn.disabled = false; btn.textContent = 'Save My Seat'; show(e2.message); });

@@ -53,6 +53,9 @@ const METADATA_PACKAGES = new Set(['webinar-997', 'webinar-1797', 'webinar-997-f
 // inside each of the first three payments ($397, then $97). Default keeps
 // the $97 start until the month after the third installment.
 const THREE_PAY_MONTHLY_START = 'after_third';
+// Same API version as the live fwn-stripe-webhook endpoint
+// (we_1UXVi4K4zh6RSWCr32Y76fQM). iterations does not exist on this version.
+const STRIPE_SCHEDULE_API_VERSION = '2026-04-22.dahlia';
 
 const PACKAGES = Object.freeze({
   '997': {
@@ -226,6 +229,13 @@ function safeCancelPath(input, packageSlug) {
   return input;
 }
 
+// Foundry buyers land on the shared thank-you page with src=foundry so the
+// page can offer the fast-action booking link. Every other source keeps the
+// bare thank-you URL.
+function webinarThankYouPath(leadSource) {
+  return sanitize(leadSource) === 'foundry' ? '/webinar/thank-you?src=foundry' : '/webinar/thank-you';
+}
+
 function originFromEvent(event) {
   const headers = event.headers || {};
   const host = headers['x-forwarded-host'] || headers.host || headers.Host;
@@ -287,13 +297,17 @@ function isStripePriceId(id) {
   return typeof id === 'string' && /^price_[A-Za-z0-9]+$/.test(id);
 }
 
+function cleanPriceId(id) {
+  return String(id == null ? '' : id).replace(/['"]/g, '').replace(/\s/g, '');
+}
+
 function threePayStripePrice(env) {
-  return configuredId(env, 'STRIPE_PRICE_WEBINAR_997_3PAY', PACKAGES['997-3pay'].stripePriceId);
+  return cleanPriceId(configuredId(env, 'STRIPE_PRICE_WEBINAR_997_3PAY', PACKAGES['997-3pay'].stripePriceId));
 }
 
 function threePayPriceIds(env, mode) {
-  const monthly = configuredId(env, 'STRIPE_PRICE_WEBINAR_997_MONTHLY', 'price_1UVHvYK4zh6RSWCrkRo8EsHE');
-  const last = configuredId(env, 'STRIPE_PRICE_WEBINAR_997_3PAY_LAST', 'price_1UfT4vK4zh6RSWCroLs1Fwb2');
+  const monthly = cleanPriceId(configuredId(env, 'STRIPE_PRICE_WEBINAR_997_MONTHLY', 'price_1UVHvYK4zh6RSWCrkRo8EsHE'));
+  const last = cleanPriceId(configuredId(env, 'STRIPE_PRICE_WEBINAR_997_3PAY_LAST', 'price_1UfT4vK4zh6RSWCroLs1Fwb2'));
   const first = threePayStripePrice(env);
   if (!isStripePriceId(monthly) || !isStripePriceId(first)) return null;
   if (mode !== 'at_signup' && !isStripePriceId(last)) return null;
@@ -341,36 +355,98 @@ function currentPhaseOf(schedule) {
   return phases[0] || null;
 }
 
-function phaseIsOpen(phase) {
-  if (!phase) return false;
-  if (phase.end_date != null && phase.end_date !== '') return false;
-  if (phase.iterations != null && phase.iterations !== '' && Number(phase.iterations) > 0) return false;
-  return true;
+function subscriptionPeriodBound(subscription, name) {
+  if (subscription && subscription[name] != null && subscription[name] !== '') return subscription[name];
+  const items = subscription && subscription.items && subscription.items.data;
+  const item = items && items[0];
+  if (item && item[name] != null && item[name] !== '') return item[name];
+  return '';
 }
 
-function expectedThreePayPrices(prices, mode) {
+// 1 while the first $332.33 period is still the current period, 2 in the
+// second period, 3 in the third, 4 after the third period has started.
+// Month boundaries are wide on purpose so a 28-day or 31-day month stays
+// in the right installment.
+function installmentIndexOf(subscription) {
+  const anchor = Number((subscription && (subscription.billing_cycle_anchor || subscription.start_date)) || 0);
+  const start = Number(subscriptionPeriodBound(subscription, 'current_period_start') || anchor || 0);
+  if (!anchor || !start || start <= anchor + 20 * 86400) return 1;
+  const elapsed = start - anchor;
+  if (elapsed < 50 * 86400) return 2;
+  if (elapsed < 80 * 86400) return 3;
+  return 4;
+}
+
+function hasApplicationFee(value) {
+  return value != null && value !== '' && Number.isFinite(Number(value));
+}
+
+function expectedThreePayPrices(prices, mode, starting, currentPriceId) {
   const third = mode === 'at_signup' ? prices.first : prices.last;
-  return [prices.first, prices.first, third, prices.monthly];
+  const current = currentPriceId || prices.first;
+  const start = starting || 1;
+  const future = [];
+  for (let n = start + 1; n <= 3; n++) future.push(n === 3 ? third : prices.first);
+  return [current].concat(future, [prices.monthly]);
 }
 
-function scheduleMatchesThreePay(schedule, prices, mode) {
+function scheduleMatchesThreePay(schedule, prices, mode, options) {
+  const opts = options || {};
   const phases = schedule && schedule.phases;
-  if (!Array.isArray(phases) || phases.length !== 4) return false;
-  const expected = expectedThreePayPrices(prices, mode);
+  const expected = expectedThreePayPrices(prices, mode, opts.startingInstallment, opts.currentPriceId);
+  if (!Array.isArray(phases) || phases.length !== expected.length) return false;
   for (let i = 0; i < expected.length; i++) {
     if (phasePriceId(phases[i]) !== expected[i]) return false;
   }
   if (!phases[0].end_date) return false;
-  return phaseIsOpen(phases[3]);
+  // release persists the subscription on the last phase's price when the
+  // schedule ends. cancel would stop billing. The $97 phase is one month
+  // long on this API version, including when duration is omitted, and
+  // release is what keeps $97/month going after that month.
+  if (schedule.end_behavior !== 'release') return false;
+  if (!scheduleKeepsApplicationFee(schedule, opts.applicationFeePercent)) return false;
+  return true;
+}
+
+// The account's own key cannot set application_fee_percent (Stripe requires
+// an OAuth key or the Stripe-Account header). from_subscription copies the
+// subscription fee onto default_settings. A phase that omits the field keeps
+// that default. A phase that sets a different percent would replace it.
+function scheduleKeepsApplicationFee(schedule, want) {
+  if (!hasApplicationFee(want)) return true;
+  const phases = schedule && schedule.phases;
+  if (!Array.isArray(phases) || phases.length === 0) return false;
+  const defaults = schedule.default_settings && schedule.default_settings.application_fee_percent;
+  for (let i = 0; i < phases.length; i++) {
+    const phaseFee = phases[i] && phases[i].application_fee_percent;
+    if (hasApplicationFee(phaseFee)) {
+      if (Number(phaseFee) !== Number(want)) return false;
+    } else if (!hasApplicationFee(defaults) || Number(defaults) !== Number(want)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function subscriptionKeepsApplicationFee(subscription, want) {
+  if (!hasApplicationFee(want)) return true;
+  const fee = subscription && subscription.application_fee_percent;
+  return hasApplicationFee(fee) && Number(fee) === Number(want);
+}
+
+// from_subscription copies the subscription fee onto default_settings. If that
+// default is still set and the subscription fee is gone, a later phase can
+// bill without the 4% fee. Do not treat that schedule as finished.
+function scheduleFeeLostOnSubscription(subscription, schedule) {
+  if (hasApplicationFee(subscription && subscription.application_fee_percent)) return false;
+  const defaults = schedule && schedule.default_settings && schedule.default_settings.application_fee_percent;
+  return hasApplicationFee(defaults);
 }
 
 function threePaySchedulePhases(input) {
   const offer = threePayOffer(input.mode);
-  const current = input.currentPriceId;
-  const prices = offer.installments.map(function (row, index) {
-    if (offer.mode === 'after_third' && index === 2) return input.lastInstallmentPriceId;
-    return current;
-  });
+  const starting = input.startingInstallment || 1;
+  const third = offer.mode === 'after_third' ? input.lastInstallmentPriceId : input.currentPriceId;
   const shared = {
     lead_source: String(input.lead_source || ''),
     sold_by: String(input.sold_by || ''),
@@ -378,25 +454,38 @@ function threePaySchedulePhases(input) {
     ref: String(input.ref || ''),
     package: 'webinar-997-3pay',
   };
-  const phases = prices.map(function (price, index) {
+  const rows = [{ installment: Math.min(starting, 3), price: input.currentPriceId, current: true }];
+  for (let n = starting + 1; n <= 3; n++) {
+    rows.push({ installment: n, price: n === 3 ? third : input.currentPriceId, current: false });
+  }
+  const phases = rows.map(function (row) {
     const phase = {
-      items: [{ price: price, quantity: 1 }],
+      items: [{ price: row.price, quantity: 1 }],
       proration_behavior: 'none',
       metadata: Object.assign({}, shared, {
-        installment_number: String(index + 1),
+        installment_number: String(row.installment),
         installment_of: '3',
       }),
     };
-    // Phase 0 is the current from_subscription phase. It already has end_date,
-    // and API 2024-06-20 rejects iterations together with end_date.
-    if (index > 0) phase.iterations = 1;
+    // The current phase keeps the end_date Stripe already set. Later
+    // installment phases use duration. iterations was removed in API
+    // version 2025-09-30.clover, which this account's webhook uses.
+    if (!row.current) phase.duration = { interval: 'month', interval_count: 1 };
     return phase;
   });
-  phases.push({
+  // One month, then end_behavior=release. On this API version a phase with
+  // no duration and no end_date is stored as one billing interval, not as
+  // an open-ended phase. release persists the subscription in the state
+  // that phase set, so the subscription keeps billing $97/month after the
+  // schedule ends. The duration is sent explicitly so that stored end date
+  // is the behavior this code relies on.
+  const monthly = {
     items: [{ price: input.monthlyPriceId, quantity: 1 }],
     proration_behavior: 'none',
     metadata: shared,
-  });
+    duration: { interval: 'month', interval_count: 1 },
+  };
+  phases.push(monthly);
   return phases;
 }
 
@@ -419,10 +508,17 @@ function encodeSchedulePhases(phases, startDateOrBounds) {
     body[prefix + '[items][0][price]'] = phase.items[0].price;
     body[prefix + '[items][0][quantity]'] = String(quantity);
     body[prefix + '[proration_behavior]'] = 'none';
-    // iterations and end_date are mutually exclusive on API version 2024-06-20.
-    // The current phase must keep its end_date, so it never sends iterations.
-    if (index !== 0 && phase.iterations && (endDate == null || endDate === '')) {
-      body[prefix + '[iterations]'] = String(phase.iterations);
+    // application_fee_percent is intentionally not sent, even if a phase
+    // object has it. This account's own key is rejected with "You can only
+    // apply an application_fee_percent when the request is made on behalf
+    // of another account". The fee stays on default_settings, which
+    // from_subscription copied from the subscription.
+    // duration and end_date are mutually exclusive. The current phase keeps
+    // its end_date. iterations is not sent: API 2025-09-30 and later reject it.
+    const duration = phase.duration;
+    if (index !== 0 && duration && duration.interval && (endDate == null || endDate === '')) {
+      body[prefix + '[duration][interval]'] = String(duration.interval);
+      body[prefix + '[duration][interval_count]'] = String(duration.interval_count || 1);
     }
     Object.keys(phase.metadata || {}).forEach(function (key) {
       if (phase.metadata[key]) body[prefix + '[metadata][' + key + ']'] = String(phase.metadata[key]);
@@ -542,7 +638,7 @@ async function checkoutHandler(event, deps) {
     const offer = pkg.threePay ? threePayOffer(mode) : null;
     const checkout = buildMemberstackCheckout({
       priceId: priceId,
-      successURL: origin + '/webinar/thank-you',
+      successURL: origin + webinarThankYouPath(attribution.lead_source),
       cancelURL: origin + safeCancelPath(body.cancelPath, pkg.slug),
       memberId: memberId,
       name: name,
@@ -585,7 +681,9 @@ async function checkoutHandler(event, deps) {
 // referral-source custom field. Only listed sources are tagged.
 // reseller-rich-groves tags that source and, when ref is set, rep-<ref>
 // (rep-rich-groves when ref=rich-groves).
-const EVENT_TAG_SOURCES = new Set(['rpm-newport-2026', 'weekly-webinar', 'reseller-rich-groves']);
+// foundry is the /foundry live-training offer page. src=foundry tags that
+// source when the webinar plan is added.
+const EVENT_TAG_SOURCES = new Set(['rpm-newport-2026', 'weekly-webinar', 'reseller-rich-groves', 'foundry']);
 
 function eventTagsForMember({ memberJson, referralSource }) {
   const stored = (memberJson && memberJson.webinar && typeof memberJson.webinar === 'object') ? memberJson.webinar : {};
@@ -603,11 +701,28 @@ function formBody(fields) {
   }).join('&');
 }
 
+function stripeSchedule(stripe, secret, method, path, body) {
+  return stripe(secret, method, path, body || '', STRIPE_SCHEDULE_API_VERSION);
+}
+
 async function loadThreePaySchedule(stripe, secret, scheduleOrId) {
   if (scheduleOrId && typeof scheduleOrId === 'object' && Array.isArray(scheduleOrId.phases)) return scheduleOrId;
   const id = scheduleIdOf(scheduleOrId);
   if (!id) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing an id');
-  return stripe(secret, 'GET', '/v1/subscription_schedules/' + encodeURIComponent(id));
+  return stripeSchedule(stripe, secret, 'GET', '/v1/subscription_schedules/' + encodeURIComponent(id));
+}
+
+// Drop a schedule this call just created. Releasing puts the subscription
+// back under its own control at the current price, instead of leaving a
+// one-phase schedule that would release back to $332.33 with no later phase.
+async function releaseCreatedSchedule(stripe, secret, scheduleId) {
+  if (!scheduleId) return;
+  try {
+    await stripeSchedule(stripe, secret, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(scheduleId) + '/release');
+  } catch (err) {
+    const detail = stripeErrorDetail(err);
+    console.error('3-pay schedule release failed: type=' + detail.type + ' message=' + detail.message + ' param=' + detail.param);
+  }
 }
 
 async function applyThreePaySchedule(session, env, stripe) {
@@ -620,27 +735,40 @@ async function applyThreePaySchedule(session, env, stripe) {
   if (!subId) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay checkout has no subscription');
   const secret = readRuntimeEnv(env, 'STRIPE_SECRET_KEY');
   if (!secret) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the Stripe secret');
-  const subscription = await stripe(secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
+  const subscription = await stripeSchedule(stripe, secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
   const priceId = subscriptionItemPriceId(subscription);
-  const memberstackPrice = configuredId(env, 'MEMBERSTACK_PRICE_WEBINAR_997_3PAY', PACKAGES['997-3pay'].defaultPriceId);
-  const sessionPrice = String(md.price_id || md.ms_price_id || md.memberstack_price || '');
-  if (priceId !== prices.first || (sessionPrice && sessionPrice !== memberstackPrice)) {
-    return { status: 'skipped', reason: 'not_3pay_price' };
-  }
+  const onInstallmentPrice = priceId === prices.first || (mode !== 'at_signup' && priceId === prices.last);
+  if (!onInstallmentPrice) return { status: 'skipped', reason: 'not_3pay_price' };
+
+  const starting = installmentIndexOf(subscription);
+  const fee = hasApplicationFee(subscription && subscription.application_fee_percent)
+    ? subscription.application_fee_percent
+    : null;
+  const matchOptions = {
+    startingInstallment: starting,
+    currentPriceId: priceId,
+    applicationFeePercent: fee,
+  };
 
   // from_subscription cannot be combined with phases, metadata, or end_behavior.
-  // A retry after a partial failure reuses the schedule already on the subscription.
+  // Create the schedule, then replace its phases. If that update fails,
+  // release the schedule this call just created so the buyer is not left on
+  // a one-phase schedule that releases back to $332.33. A schedule that
+  // already exists, including one of those partial schedules, is updated in
+  // place and is not released when the update fails.
   let schedule;
+  let createdScheduleId = '';
   const existingId = scheduleIdOf(subscription && subscription.schedule);
   if (existingId) {
     schedule = await loadThreePaySchedule(stripe, secret, subscription.schedule);
   } else {
     try {
-      schedule = await stripe(secret, 'POST', '/v1/subscription_schedules', formBody({ from_subscription: subId }));
+      schedule = await stripeSchedule(stripe, secret, 'POST', '/v1/subscription_schedules', formBody({ from_subscription: subId }));
+      createdScheduleId = scheduleIdOf(schedule);
     } catch (err) {
       let again;
       try {
-        again = await stripe(secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
+        again = await stripeSchedule(stripe, secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
       } catch (lookupErr) {
         throw err;
       }
@@ -648,41 +776,67 @@ async function applyThreePaySchedule(session, env, stripe) {
       schedule = await loadThreePaySchedule(stripe, secret, again.schedule);
     }
   }
-  if (scheduleMatchesThreePay(schedule, prices, mode)) {
-    return { status: 'scheduled', mode: mode, unchanged: true };
+  if (scheduleMatchesThreePay(schedule, prices, mode, matchOptions)) {
+    if (scheduleFeeLostOnSubscription(subscription, schedule)) {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the subscription application fee');
+    }
+    return { status: 'scheduled', mode: mode, unchanged: true, startingInstallment: starting };
   }
 
   const scheduleId = scheduleIdOf(schedule);
-  if (!scheduleId) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing an id');
-  const current = currentPhaseOf(schedule);
-  const currentPrice = phasePriceId(current);
-  const start = current && current.start_date;
-  const end = (current && current.end_date) || (subscription && subscription.current_period_end) || '';
-  if (currentPrice !== prices.first) {
-    throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule phase price does not match the subscription');
+  let updated;
+  try {
+    if (!scheduleId) throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing an id');
+    const current = currentPhaseOf(schedule);
+    const currentPrice = phasePriceId(current) || priceId;
+    const start = (current && current.start_date) || subscriptionPeriodBound(subscription, 'current_period_start');
+    const end = (current && current.end_date) || subscriptionPeriodBound(subscription, 'current_period_end');
+    if (currentPrice !== priceId) {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule phase price does not match the subscription');
+    }
+    if (start == null || start === '' || end == null || end === '') {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the current phase start_date or end_date');
+    }
+    const phases = threePaySchedulePhases({
+      mode: mode,
+      startingInstallment: starting,
+      currentPriceId: currentPrice,
+      lastInstallmentPriceId: prices.last,
+      monthlyPriceId: prices.monthly,
+      lead_source: md.lead_source,
+      sold_by: md.sold_by,
+      rep: md.rep,
+      ref: md.ref || md.rep,
+    });
+    updated = await stripeSchedule(stripe, secret, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(scheduleId), formBody(encodeSchedulePhases(phases, {
+      startDate: start,
+      endDate: end,
+    })));
+    if (!scheduleMatchesThreePay(updated, prices, mode, matchOptions)) {
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule update did not keep the installments and the application fee');
+    }
+  } catch (err) {
+    // The phase update was rejected, or it came back without the installment
+    // list. Release only a schedule this call created. An existing partial
+    // schedule stays attached so a later run can finish it.
+    if (createdScheduleId) await releaseCreatedSchedule(stripe, secret, createdScheduleId);
+    throw err;
   }
-  if (start == null || start === '' || end == null || end === '') {
-    throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule is missing the current phase start_date or end_date');
+  if (hasApplicationFee(fee)) {
+    const after = await stripeSchedule(stripe, secret, 'GET', '/v1/subscriptions/' + encodeURIComponent(subId));
+    if (!subscriptionKeepsApplicationFee(after, fee)) {
+      // Leave the schedule in place. Releasing it would drop the phase list,
+      // and the next attempt would see no subscription fee to preserve.
+      throw new WebinarError(500, PUBLIC_UNAVAILABLE, '3-pay schedule update dropped the subscription application fee');
+    }
   }
-  const phases = threePaySchedulePhases({
-    mode: mode,
-    currentPriceId: currentPrice,
-    lastInstallmentPriceId: prices.last,
-    monthlyPriceId: prices.monthly,
-    lead_source: md.lead_source,
-    sold_by: md.sold_by,
-    rep: md.rep,
-    ref: md.ref || md.rep,
-  });
-  await stripe(secret, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(scheduleId), formBody(encodeSchedulePhases(phases, {
-    startDate: start,
-    endDate: end,
-  })));
-  return { status: 'scheduled', mode: mode };
+  return { status: 'scheduled', mode: mode, startingInstallment: starting };
 }
 
 module.exports = {
   THREE_PAY_MONTHLY_START,
+  STRIPE_SCHEDULE_API_VERSION,
+  installmentIndexOf,
   threePayMode,
   threePayPriceIds,
   threePayStripePrice,
@@ -707,5 +861,6 @@ module.exports = {
   containsTrialKey,
   isWebinarAttributionSession,
   safeCancelPath,
+  webinarThankYouPath,
   checkoutHandler,
 };

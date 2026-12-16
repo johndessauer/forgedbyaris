@@ -529,6 +529,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       <a class="nav-item" href="crm.html"><span class="nav-icon">📋</span>Deal CRM</a>
       <a class="nav-item" href="deal-network.html"><span class="nav-icon">🤝</span>Deal Network</a>
       <a class="nav-item" href="capital-radar.html"><span class="nav-icon">🎯</span>Capital Radar</a>
+      <a class="nav-item" href="lender-directory.html"><span class="nav-icon">🏦</span>Lender Directory</a>
       <a class="nav-item" href="market-oracle.html"><span class="nav-icon">🔮</span>Market Oracle</a>
       <a class="nav-item" href="document-vault.html"><span class="nav-icon">📂</span>Document Vault</a>
       <a class="nav-item" href="education.html"><span class="nav-icon">🏛</span>Education</a>
@@ -557,6 +558,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
         </div>
       </div>
       <div class="topbar-right">
+        <a class="topbar-btn" id="da-back-search" href="property-search.html" hidden style="text-decoration:none;">← Back to Property Search</a>
         <button class="topbar-btn" onclick="openDrawer()">📁 Saved Deals</button>
         <button class="topbar-btn primary" onclick="exportPDF()">⬇ Export PDF</button>
       </div>
@@ -1732,6 +1734,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 </div>
 
 <script src="/assets/js/direct-upload.js"></script>
+<script src="/assets/js/aris-doc-pdf.js"></script>
 <script src="/assets/js/creative-finance-calc.js"></script>
 <script src="/assets/js/creative-finance-panel.js"></script>
 <script src="/assets/js/skip-trace-shared.js"></script>
@@ -2843,6 +2846,7 @@ async function sendToARIS(userText, showUserBubble = true) {
 
   if (showUserBubble) appendMsg('user', userText);
   conversationHistory.push({ role: 'user', content: userText });
+  lastUserText = String(userText || '');
 
   isLoading = true;
   document.getElementById('analyze-btn').disabled = true;
@@ -3010,7 +3014,25 @@ function appendMsg(role, text) {
     </div>
   `;
   messages.appendChild(row);
+  if (role === 'aris') attachDocPdf(row.querySelector('.msg-content'), text, row.querySelector('.msg-meta'));
+  else if (role === 'user') lastUserText = String(text || '');
   messages.scrollTop = messages.scrollHeight;
+}
+
+// Long document-style answers (LOI Prep and the like) get Download PDF /
+// Save to Deal / Share under them. A failure here must never touch the chat.
+// Every ARIS message also gets a small PDF icon in its meta row. When the
+// member just asked for a PDF, the gold bar always shows on the reply.
+let lastUserText = '';
+function attachDocPdf(hostEl, text, metaEl) {
+  if (!window.ForgeArisDocPdf) return;
+  try {
+    const requested = window.ForgeArisDocPdf.wantsPdf(lastUserText);
+    if (hostEl) window.ForgeArisDocPdf.attach(hostEl, text, { getToken: () => memberToken, requested });
+    if (metaEl) window.ForgeArisDocPdf.attachIcon(metaEl, text, { requested });
+  } catch (err) {
+    console.warn('PDF actions unavailable:', err);
+  }
 }
 
 // Creates an empty ARIS bubble up front and returns a handle to update it
@@ -3029,6 +3051,8 @@ function appendStreamingMsg() {
   messages.appendChild(row);
   messages.scrollTop = messages.scrollHeight;
   const bubble = row.querySelector('.msg-bubble');
+  const contentEl = row.querySelector('.msg-content');
+  const metaEl = row.querySelector('.msg-meta');
   return {
     update(rawText) {
       bubble.innerHTML = escapeHtml(rawText).replace(/\n/g, '<br>') + '<span class="stream-cursor">▍</span>';
@@ -3036,6 +3060,7 @@ function appendStreamingMsg() {
     },
     finalize(rawText) {
       bubble.innerHTML = formatMarkdown(rawText);
+      attachDocPdf(contentEl, rawText, metaEl);
       messages.scrollTop = messages.scrollHeight;
     }
   };
@@ -3361,18 +3386,27 @@ window.onload = () => {
   const intro = `I'm ARIS. Fill in your deal numbers on the left and hit **Analyze Deal** — I'll give you a full verdict, flag the risks, and tell you exactly what to do next.\n\nYou can also ask me anything about this deal once the analysis runs.`;
   appendMsg('aris', intro);
 
-  // ── READ TRANSFER FROM ARIS COACH ──
+  // ── READ TRANSFER FROM ARIS COACH, COMPS, OR PROPERTY COMMAND ──
   const raw = localStorage.getItem('forge-transfer');
+  let fromPropertySearch = false;
   if (raw) {
     try {
       const transfer = JSON.parse(raw);
-      // Only use if fresh (within 5 minutes)
+      // Only use numbers if fresh (within 5 minutes)
       if (transfer && Date.now() - transfer.timestamp < 5 * 60 * 1000) {
         preFillFromTransfer(transfer);
       }
+      const source = transfer && transfer.source;
+      fromPropertySearch = source === 'comps' || source === 'property-search' || source === 'property-command';
     } catch(e) {}
     localStorage.removeItem('forge-transfer');
   }
+  try {
+    if (raw && !fromPropertySearch) sessionStorage.removeItem('forge-analyzer-back-to-search');
+    if (fromPropertySearch) sessionStorage.setItem('forge-analyzer-back-to-search', '1');
+    const back = document.getElementById('da-back-search');
+    if (back && sessionStorage.getItem('forge-analyzer-back-to-search') === '1') back.hidden = false;
+  } catch (e) {}
 };
 
 function preFillFromTransfer(transfer) {

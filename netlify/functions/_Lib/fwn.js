@@ -366,7 +366,7 @@ function ghlPayload(buyer, sessionId) {
   return body;
 }
 
-function stripeRequest(secret, method, path, formBody) {
+function stripeRequest(secret, method, path, formBody, apiVersion) {
   const body = formBody || '';
   return new Promise((resolve, reject) => {
     const req = https.request({
@@ -376,7 +376,9 @@ function stripeRequest(secret, method, path, formBody) {
       headers: {
         Authorization: 'Bearer ' + secret,
         'Content-Type': 'application/x-www-form-urlencoded',
-        'Stripe-Version': STRIPE_API_VERSION,
+        // Schedule calls pass the webhook endpoint's API version. Other calls
+        // stay on 2024-06-20 so invoice and metadata reads keep their shape.
+        'Stripe-Version': apiVersion || STRIPE_API_VERSION,
         'Content-Length': Buffer.byteLength(body),
       },
     }, (res) => {

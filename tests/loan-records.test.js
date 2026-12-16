@@ -8,6 +8,7 @@ const path = require('path');
 const Module = require('module');
 
 const loanRecords = require('../netlify/functions/_Lib/loan-records');
+const watchRadar = require('../netlify/functions/_Lib/property-watch-radar');
 const vendor = require('../netlify/functions/_Lib/loan-docs-vendor');
 const storeLib = require('../netlify/functions/_Lib/loan-docs-store');
 const { createHandler } = require('../netlify/functions/_Lib/loan-docs-http');
@@ -91,6 +92,8 @@ test('loan fields are added to the existing export and Transactions is not', asy
   assert.equal(mapped.details.loans.rate, 6.5);
   assert.equal(mapped.details.loans.type, 'Conventional');
   assert.equal(mapped.details.loans.termYears, 30);
+  assert.equal(mapped.details.loans.estimatedMaturity, null);
+  assert.equal(mapped.details.loans.secondEstimatedMaturity, null);
   assert.equal(mapped.details.loans.cltv, 0.62);
   assert.equal(mapped.details.loans.openLiens, false);
   assert.equal(mapped.details.loans.freeAndClear, true);
@@ -144,6 +147,146 @@ test('loan fields are added to the existing export and Transactions is not', asy
     assert.equal(JSON.stringify(page).toLowerCase().includes('propertyradar'), false);
   } finally {
     spend.record = origRecord;
+    global.fetch = realFetch;
+    delete process.env.PROPERTYRADAR_API_KEY;
+  }
+});
+
+const SECOND_LOAN_FIELDS = ['SecondDate', 'SecondTermInYears', 'SecondAmount', 'SecondLenderOriginal', 'SecondRate'];
+const LIVE_UNAVAILABLE = 'Live data is temporarily unavailable, please try again shortly.';
+
+test('a 400 is logged without the key and retried without second-loan fields', async () => {
+  const ps = loadPropertySearch();
+  const seen = [];
+  const logs = [];
+  const origError = console.error;
+  console.error = (...args) => { logs.push(args.map((part) => String(part)).join(' ')); };
+  const realFetch = global.fetch;
+  const secret = 'test-pr-key-secret';
+  process.env.PROPERTYRADAR_API_KEY = secret;
+  let calls = 0;
+  global.fetch = async (url) => {
+    calls += 1;
+    seen.push(String(url));
+    if (calls === 1) {
+      const noise = 'y'.repeat(800);
+      return {
+        ok: false,
+        status: 400,
+        text: async () => 'Unexpected field SecondDate Bearer ' + secret + ' ' + secret + ' ' + noise,
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ totalResultCount: 2, results: [radarRow()] }),
+    };
+  };
+  try {
+    const res = await ps.handler(searchEvent());
+    const page = JSON.parse(res.body);
+    assert.equal(calls, 2);
+    assert.equal(page.demo, false);
+    assert.equal(page.liveError, undefined);
+    assert.equal(page.results.length, 1);
+    assert.equal(page.results[0].details.sample, false);
+    assert.equal(page.results[0].details.loans.lender, 'First National');
+    assert.equal(page.results[0].details.loans.estimatedMaturity, null);
+    const first = new URL(seen[0]).searchParams.get('Fields').split(',');
+    const second = new URL(seen[1]).searchParams.get('Fields').split(',');
+    for (const name of SECOND_LOAN_FIELDS) {
+      assert.ok(first.includes(name), name);
+      assert.equal(second.includes(name), false, name);
+    }
+    for (const name of ['FirstDate', 'FirstTermInYears', 'FirstAmount', 'NumberLoans', 'RadarID']) {
+      assert.ok(second.includes(name), name);
+    }
+    assert.equal(second.includes('Transactions'), false);
+    const log = logs.join('\n');
+    assert.match(log, /PropertyRadar request failed 400/);
+    assert.match(log, /Unexpected field SecondDate/);
+    assert.equal(log.includes(secret), false);
+    assert.equal(log.includes('Bearer ' + secret), false);
+    assert.ok(log.length < 700);
+    for (const name of SECOND_LOAN_FIELDS) assert.equal(watchRadar.FIELDS.includes(name), false, name);
+    assert.ok(watchRadar.FIELDS.includes('RadarID'));
+    assert.ok(watchRadar.FIELDS.includes('Address'));
+
+    calls = 0;
+    seen.length = 0;
+    global.fetch = async (url) => {
+      calls += 1;
+      seen.push(String(url));
+      if (calls === 1) return { ok: false, status: 403, text: async () => 'feature not included ' + secret };
+      return { ok: true, status: 200, json: async () => ({ totalResultCount: 1, results: [radarRow()] }) };
+    };
+    const forbidden = JSON.parse((await ps.handler(searchEvent())).body);
+    assert.equal(calls, 2);
+    assert.equal(forbidden.demo, false);
+    assert.equal(forbidden.results[0].details.loans.lender, 'First National');
+    assert.equal(new URL(seen[1]).searchParams.get('Fields').split(',').includes('SecondRate'), false);
+    assert.equal(logs.join('\n').includes(secret), false);
+  } finally {
+    console.error = origError;
+    global.fetch = realFetch;
+    delete process.env.PROPERTYRADAR_API_KEY;
+  }
+});
+
+test('a live PropertyRadar failure does not return sample listings', async () => {
+  const ps = loadPropertySearch();
+  const logs = [];
+  const origError = console.error;
+  console.error = (...args) => { logs.push(args.map((part) => String(part)).join(' ')); };
+  const realFetch = global.fetch;
+  const secret = 'test-pr-key-secret';
+  process.env.PROPERTYRADAR_API_KEY = secret;
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    return { ok: false, status: 500, text: async () => 'upstream broke ' + secret };
+  };
+  try {
+    const res = await ps.handler(searchEvent());
+    const page = JSON.parse(res.body);
+    assert.equal(calls, 1);
+    assert.equal(res.statusCode, 200);
+    assert.equal(page.demo, false);
+    assert.deepEqual(page.results, []);
+    assert.equal(page.total, 0);
+    assert.equal(page.liveError, LIVE_UNAVAILABLE);
+    assert.equal(JSON.stringify(page).includes('77 N Grant'), false);
+    assert.equal(JSON.stringify(page).includes('Crown Point'), false);
+    const log = logs.join('\n');
+    assert.match(log, /PropertyRadar request failed 500/);
+    assert.match(log, /upstream broke/);
+    assert.equal(log.includes(secret), false);
+
+    calls = 0;
+    global.fetch = async () => {
+      calls += 1;
+      return { ok: false, status: 400, text: async () => 'still bad ' + secret };
+    };
+    const again = JSON.parse((await ps.handler(searchEvent())).body);
+    assert.equal(calls, 2);
+    assert.equal(again.demo, false);
+    assert.deepEqual(again.results, []);
+    assert.equal(again.liveError, LIVE_UNAVAILABLE);
+    assert.equal(logs.join('\n').includes(secret), false);
+
+    const count = JSON.parse((await ps.handler({
+      httpMethod: 'GET',
+      headers: { authorization: 'Bearer t' },
+      queryStringParameters: { action: 'count', location: '46307', plays: 'prefore' },
+    })).body);
+    assert.equal(count.demo, false);
+    assert.equal(count.count, null);
+    assert.equal(count.liveError, LIVE_UNAVAILABLE);
+    const coach = fs.readFileSync(path.join(__dirname, '../aris-coach.html'), 'utf8');
+    assert.match(coach, /data\.liveError/);
+    assert.match(coach, /Live data is temporarily unavailable, please try again shortly\./);
+  } finally {
+    console.error = origError;
     global.fetch = realFetch;
     delete process.env.PROPERTYRADAR_API_KEY;
   }
@@ -250,6 +393,8 @@ test('the command center shows loan facts, empty states, and the public-record n
   assert.match(html, /Conventional/);
   assert.match(html, /30 years/);
   assert.match(html, /Free and clear/);
+  assert.equal(html.includes('Estimated maturity'), false);
+  assert.equal(html.includes(ui.MATURITY_NOTE), false);
   assert.match(html, /No open liens/);
   assert.match(html, /View county records/);
   assert.match(html, /href="https:\/\/county\.example\/records\?apn=1"/);
@@ -287,6 +432,264 @@ test('the command center shows loan facts, empty states, and the public-record n
   assert.ok(loanScript > 0 && loanScript < commandScript);
   const toml = fs.readFileSync(path.join(__dirname, '../netlify.toml'), 'utf8');
   assert.match(toml, /\/api\/loan-records/);
+});
+
+test('loan term labels parse to a year count and unknown labels do not', () => {
+  const samples = [
+    ['30 years', 30],
+    ['15 years', 15],
+    ['15 yrs', 15],
+    ['15 yr', 15],
+    ['1 year', 1],
+    ['30', 30],
+    [30, 30],
+    ['  20 years  ', 20],
+    ['30years', 30],
+    ['Other', null],
+    ['Unknown', null],
+    ['other', null],
+    ['UNKNOWN', null],
+    ['', null],
+    [null, null],
+    [undefined, null],
+    [0, null],
+    ['0', null],
+    [-5, null],
+    ['-5', null],
+    ['0 years', null],
+    ['30.5', null],
+    [30.5, null],
+    ['   ', null],
+  ];
+  for (const parse of [loanRecords.termYearsOrNull, ui.termYearsOrNull]) {
+    for (const [input, expected] of samples) {
+      assert.equal(parse(input), expected, JSON.stringify(input));
+    }
+  }
+  assert.equal(loanRecords.maturityLabel('20040315', '30 years'), 'Mar 2034');
+  assert.equal(loanRecords.maturityLabel('2019-06-01', '15 yrs'), 'Jun 2034');
+  assert.equal(loanRecords.maturityLabel('6/1/2019', 15), 'Jun 2034');
+  assert.equal(loanRecords.maturityLabel('20200229', 1), 'Feb 2021');
+  assert.equal(loanRecords.maturityLabel('20200231', 30), null);
+  assert.equal(loanRecords.maturityLabel('20040315', 'Other'), null);
+  assert.equal(loanRecords.maturityLabel('20040315', 'Unknown'), null);
+  assert.equal(loanRecords.maturityLabel('20040315', null), null);
+  assert.equal(loanRecords.maturityLabel('', 30), null);
+  assert.equal(ui.maturityLabel('20040315', '30 years'), 'Mar 2034');
+  assert.equal(ui.maturityLabel('20190601', '15 years'), 'Jun 2034');
+});
+
+test('estimated maturity uses the existing export and skips closed or incomplete loans', () => {
+  for (const name of ['SecondDate', 'SecondTermInYears', 'SecondAmount', 'SecondLenderOriginal', 'SecondRate']) {
+    assert.ok(loanRecords.LOAN_EXPORT_FIELDS.includes(name), name);
+  }
+  assert.equal(loanRecords.LOAN_EXPORT_FIELDS.includes('Transactions'), false);
+
+  const open = loanRecords.loansFromRadar({
+    NumberLoans: 2,
+    isFreeAndClear: 0,
+    FirstDate: '20040315',
+    FirstTermInYears: '30 years',
+    FirstLenderOriginal: 'First National',
+    FirstAmount: 200000,
+    SecondDate: '20190601',
+    SecondTermInYears: '15 yrs',
+    SecondAmount: '$45,000',
+    SecondLenderOriginal: 'Heloc Credit Union',
+    SecondRate: '8.25%',
+  });
+  assert.equal(open.termYears, 30);
+  assert.equal(open.estimatedMaturity, 'Mar 2034');
+  assert.equal(open.secondTermYears, 15);
+  assert.equal(open.secondAmount, 45000);
+  assert.equal(open.secondLender, 'Heloc Credit Union');
+  assert.equal(open.secondRate, 8.25);
+  assert.equal(open.secondDate, '20190601');
+  assert.equal(open.secondEstimatedMaturity, 'Jun 2034');
+
+  const numeric = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    isFreeAndClear: false,
+    FirstDate: '2004-03-15',
+    FirstTermInYears: 30,
+  });
+  assert.equal(numeric.termYears, 30);
+  assert.equal(numeric.estimatedMaturity, 'Mar 2034');
+  assert.equal(numeric.secondEstimatedMaturity, null);
+
+  const missingTerm = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    FirstDate: '20040315',
+    FirstTermInYears: 'Other',
+    SecondDate: '20190601',
+    SecondTermInYears: 'Unknown',
+    SecondLenderOriginal: 'Second Bank',
+  });
+  assert.equal(missingTerm.termYears, null);
+  assert.equal(missingTerm.estimatedMaturity, null);
+  assert.equal(missingTerm.secondTermYears, null);
+  assert.equal(missingTerm.secondEstimatedMaturity, null);
+
+  const missingDate = loanRecords.loansFromRadar({
+    NumberLoans: 2,
+    FirstTermInYears: '30 years',
+    SecondTermInYears: 15,
+    SecondAmount: 10000,
+  });
+  assert.equal(missingDate.estimatedMaturity, null);
+  assert.equal(missingDate.secondEstimatedMaturity, null);
+
+  const noLoans = loanRecords.loansFromRadar({
+    NumberLoans: 0,
+    isFreeAndClear: 0,
+    FirstDate: '20040315',
+    FirstTermInYears: '30 years',
+    SecondDate: '20190601',
+    SecondTermInYears: '15 years',
+  });
+  assert.equal(noLoans.estimatedMaturity, null);
+  assert.equal(noLoans.secondEstimatedMaturity, null);
+
+  const clear = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    isFreeAndClear: 1,
+    FirstDate: '20040315',
+    FirstTermInYears: 30,
+    SecondDate: '20190601',
+    SecondTermInYears: 15,
+  });
+  assert.equal(clear.estimatedMaturity, null);
+  assert.equal(clear.secondEstimatedMaturity, null);
+
+  const onlyFirst = loanRecords.loansFromRadar({
+    NumberLoans: 1,
+    FirstDate: '20040315',
+    FirstTermInYears: '30 years',
+    SecondDate: '20190601',
+    SecondTermInYears: '15 years',
+    SecondLenderOriginal: 'Should stay off the first-loan panel',
+  });
+  assert.equal(onlyFirst.estimatedMaturity, 'Mar 2034');
+  assert.equal(onlyFirst.secondEstimatedMaturity, null);
+
+  const stored = loanRecords.loansFromStored({
+    numberLoans: 2,
+    date: '20040315',
+    termYears: '30 years',
+    estimatedMaturity: 'Jan 1999',
+    secondDate: '20190601',
+    secondTermYears: '15 years',
+    secondAmount: 45000,
+    secondLender: 'Heloc Credit Union',
+    secondRate: 8.25,
+    secondEstimatedMaturity: 'Jan 1999',
+    Transactions: [{ DocumentID: 'nope' }],
+  });
+  assert.equal(stored.termYears, 30);
+  assert.equal(stored.estimatedMaturity, 'Mar 2034');
+  assert.equal(stored.secondEstimatedMaturity, 'Jun 2034');
+  assert.equal(stored.Transactions, undefined);
+
+  const older = loanRecords.loansFromStored({
+    numberLoans: 1,
+    lender: 'First National',
+    date: '20040315',
+  });
+  assert.equal(older.estimatedMaturity, null);
+  assert.equal(older.secondDate, null);
+  assert.equal(older.secondEstimatedMaturity, null);
+});
+
+test('the loan panel shows estimated maturity for open first and second loans', () => {
+  const html = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 2,
+        lender: 'First National',
+        originalAmount: 200000,
+        date: '20040315',
+        rate: 6.5,
+        type: 'Conventional',
+        termYears: '30 years',
+        totalLoanBalance: 186000,
+        cltv: 0.62,
+        openLiens: true,
+        freeAndClear: false,
+        secondLender: 'Heloc Credit Union',
+        secondAmount: 45000,
+        secondDate: '20190601',
+        secondRate: 8.25,
+        secondTermYears: '15 yrs',
+      },
+    },
+  });
+  assert.match(html, /Estimated maturity/);
+  assert.match(html, /Mar 2034/);
+  assert.match(html, /Jun 2034/);
+  assert.match(html, /Second loan/);
+  assert.match(html, /Heloc Credit Union/);
+  assert.match(html, /\$45,000\.00/);
+  assert.match(html, /8\.25%/);
+  assert.match(html, /15 years/);
+  assert.equal(html.includes(ui.MATURITY_NOTE), true);
+  assert.match(html, /title="Estimated from the origination date plus the loan term\. Commercial loans with balloons may mature earlier\."/);
+  assert.equal(html.toLowerCase().includes('propertyradar'), false);
+
+  const older = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 1,
+        lender: 'First National',
+        date: '20040315',
+        termYears: 30,
+        freeAndClear: false,
+      },
+    },
+  });
+  assert.match(older, /Estimated maturity/);
+  assert.match(older, /Mar 2034/);
+  assert.equal(older.includes('Second loan'), false);
+
+  const noTerm = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 1,
+        lender: 'First National',
+        date: '20040315',
+        termYears: 'Unknown',
+        freeAndClear: false,
+      },
+    },
+  });
+  assert.equal(noTerm.includes('Estimated maturity'), false);
+  assert.match(noTerm, /First National/);
+  assert.equal(noTerm.includes(ui.MATURITY_NOTE), false);
+
+  const closed = ui.sectionHtml({
+    id: RADAR,
+    details: {
+      sample: false,
+      loans: {
+        numberLoans: 0,
+        freeAndClear: true,
+        date: '20040315',
+        termYears: 30,
+        secondDate: '20190601',
+        secondTermYears: 15,
+        secondLender: 'Second Bank',
+      },
+    },
+  });
+  assert.equal(closed.includes('Estimated maturity'), false);
+  assert.match(closed, /None/);
+  assert.match(closed, /Second loan/);
+  assert.match(closed, /Second Bank/);
 });
 
 function post(body) {

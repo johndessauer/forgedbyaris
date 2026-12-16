@@ -20,7 +20,14 @@ const uploads = require('./_Lib/member-uploads');
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
-const VALID_SOURCE_TOOLS = ['deal_analyzer', 'market_oracle', 'capital_radar', 'manual_upload', 'document_vault', 'comp_report'];
+const VALID_SOURCE_TOOLS = ['deal_analyzer', 'market_oracle', 'capital_radar', 'manual_upload', 'document_vault', 'comp_report', 'aris_document'];
+
+// deal_documents.source_tool has a database rule listing the allowed values.
+// 'aris_document' (a PDF made from an ARIS answer) is allowed once
+// sql/migrations/add-aris-document-source.sql has been run. Until then the
+// save falls back to 'document_vault' instead of failing for the member.
+const FALLBACK_SOURCE_TOOL = { aris_document: 'document_vault' };
+const CHECK_VIOLATION = '23514';
 
 async function objectStat(bucket, path) {
   const api = supabase.storage.from(bucket);
@@ -133,12 +140,12 @@ exports.handler = async (event) => {
           return { statusCode: 404, headers, body: JSON.stringify({ error: 'Deal not found' }) };
         }
 
-        const { data: inserted, error } = await supabase
+        const insertRow = (tool) => supabase
           .from('deal_documents')
           .insert({
             memberstack_id: memberstackId,
             deal_id,
-            source_tool,
+            source_tool: tool,
             title,
             file_data: storedPath ? null : (file_data || null),
             file_url: storedPath ? null : (file_url || null),
@@ -146,6 +153,10 @@ exports.handler = async (event) => {
           })
           .select('id, deal_id, source_tool, title, created_at')
           .single();
+        let { data: inserted, error } = await insertRow(source_tool);
+        if (error && error.code === CHECK_VIOLATION && FALLBACK_SOURCE_TOOL[source_tool]) {
+          ({ data: inserted, error } = await insertRow(FALLBACK_SOURCE_TOOL[source_tool]));
+        }
         if (error) throw error;
 
         return { statusCode: 200, headers, body: JSON.stringify({ document: inserted }) };

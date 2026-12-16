@@ -1,5 +1,6 @@
-// /book 302s to the Chris/Eddie/Ian round-robin widget. The edge function
-// keeps the original query and adds standard UTM keys GHL will store.
+// /book serves the Chris/Eddie/Ian round-robin widget in an iframe on our
+// domain so the Meta pixel can load. The edge function keeps the original
+// query and adds standard UTM keys GHL will store.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -11,17 +12,26 @@ function loadBook() {
   return import('../netlify/edge-functions/book.js');
 }
 
-test('/book is an edge redirect, not a static query-forwarding rule', async () => {
+test('/book is an edge page, not a static query-forwarding rule', async () => {
   const toml = fs.readFileSync(path.join(root, 'netlify.toml'), 'utf8');
   const blocks = toml.split('[[redirects]]').slice(1);
   const book = blocks.find((block) => /^\s*from\s*=\s*"\/book\/?"/m.test(block));
   assert.equal(book, undefined);
   const edge = fs.readFileSync(path.join(root, 'netlify/edge-functions/book.js'), 'utf8');
   assert.match(edge, /path:\s*\['\/book', '\/book\/'\]/);
-  assert.match(edge, /status:\s*302/);
-  const { WIDGET } = await loadBook();
+  assert.match(edge, /status:\s*200/);
+  const { WIDGET, default: handler } = await loadBook();
   const site = fs.readFileSync(path.join(root, 'assets/site.js'), 'utf8');
-  assert.ok(site.includes(`DEMO_URL: '${WIDGET}'`));
+  assert.ok(site.includes("DEMO_URL: '/book'"));
+  const res = await handler(new Request('https://forgedbyaris.com/book?src=foundry'));
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  const html = await res.text();
+  assert.equal((html.match(/meta-pixel\.js/g) || []).length, 1);
+  assert.match(html, /meta-booking\.js/);
+  assert.ok(html.includes(WIDGET));
+  assert.match(html, /utm_source=foundry/);
+  assert.doesNotMatch(html, /<script>alert/);
 });
 
 test('bare /book has no query string', async () => {
@@ -49,6 +59,13 @@ test('a text ref sets utm_medium to sms', async () => {
 test('src alone does not invent a medium', async () => {
   const { WIDGET, bookLocation } = await loadBook();
   assert.equal(bookLocation('?src=rs-list'), WIDGET + '?src=rs-list&utm_source=rs-list');
+});
+
+test('a breakout query cannot leave the iframe src', async () => {
+  const { bookPage, bookLocation } = await loadBook();
+  const html = bookPage(bookLocation('?src="><script>alert(1)</script>'));
+  assert.equal(html.includes('<script>alert'), false);
+  assert.match(html, /src="https:\/\/api\.leadconnectorhq\.com\/widget\/booking\//);
 });
 
 test('existing utm values are kept and copied values are sanitized', async () => {

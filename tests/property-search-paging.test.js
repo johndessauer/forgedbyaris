@@ -217,9 +217,10 @@ test('PropertyRadar Search sends Start and Limit 25, and demo pages do not repea
   try {
     const live = loadPropertySearch();
     const fallback = JSON.parse((await live.handler(searchEvent(25))).body);
-    assert.equal(fallback.demo, true);
+    assert.equal(fallback.demo, false);
     assert.equal(fallback.results.length, 0);
-    assert.ok(fallback.total > 0);
+    assert.equal(fallback.total, 0);
+    assert.equal(fallback.liveError, 'Live data is temporarily unavailable, please try again shortly.');
   } finally {
     console.error = logged;
     global.fetch = realFetch;
@@ -392,6 +393,39 @@ test('the page appends the next 25, ignores a second click, and Clear Search emp
   assert.equal(Number(page.mapApi.view.latlng[1]), -87.3653);
   assert.equal(page.mapApi.view.zoom, 12);
   assert.equal(page.calls.length, 2);
+});
+
+test('a live outage hides the preview banner and does not render sample listings', async () => {
+  const page = bootPage();
+  page.sandbox.fetch = async () => ({
+    json: async () => ({
+      results: [{ id: 'demo-0', address: '77 N Grant St, Crown Point, IN 46307', lat: 41.4, lng: -87.3, playIds: ['foreclosure'], details: { sample: true } }],
+      total: 1,
+      demo: true,
+      liveError: 'Live data temporarily unavailable.',
+    }),
+  });
+  await page.sandbox.runPropertySearch();
+  assert.equal(page.dom.elements['ps-demo-banner'].style.display, 'none');
+  assert.equal(page.dom.elements['ps-live-error'].style.display, 'flex');
+  assert.equal(page.dom.elements['ps-live-error'].textContent, 'Live data is temporarily unavailable, please try again shortly.');
+  assert.equal(page.dom.elements['ps-grid'].innerHTML.includes('77 N Grant'), false);
+  assert.match(page.dom.elements['ps-grid'].innerHTML, /Live data is temporarily unavailable, please try again shortly/);
+});
+
+test('a missing-key preview still shows sample listings and the preview banner', async () => {
+  const page = bootPage();
+  page.sandbox.fetch = async () => ({
+    json: async () => ({
+      results: [{ id: 'demo-0', address: '77 N Grant St, Crown Point, IN 46307', lat: 41.4, lng: -87.3, playIds: ['prefore'], owner: 'Lender REO', details: { sample: true } }],
+      total: 1,
+      demo: true,
+    }),
+  });
+  await page.sandbox.runPropertySearch();
+  assert.equal(page.dom.elements['ps-demo-banner'].style.display, 'flex');
+  assert.equal(page.dom.elements['ps-live-error'].style.display, 'none');
+  assert.match(page.dom.elements['ps-grid'].innerHTML, /77 N Grant St/);
 });
 
 test('a prefilled lead link fills the filters and the next search sends them', async () => {

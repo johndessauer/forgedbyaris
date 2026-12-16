@@ -42,6 +42,7 @@ const { supabase } = require('./_Lib/supabase-client');
 const { json, preflight } = require('./_Lib/http');
 const { compileSearch, labelFor, LEAD_CRITERIA } = require('./_Lib/lead-criteria');
 const spend = require('./_Lib/property-search-spend');
+const watchShared = require('../../assets/js/property-watch-shared');
 const loanRecords = require('./_Lib/loan-records');
 
 // Fields requested from PropertyRadar on every live search. Names confirmed
@@ -66,6 +67,14 @@ const PROPERTYRADAR_FIELDS = [
   // Do not backfill these with GET /properties/{RadarID}. That purchases
   // the RadarID again. Older saved leads simply have no loans object.
 ].concat(loanRecords.LOAN_EXPORT_FIELDS);
+
+// Documented second-loan ids. Dropped only on a 400 retry. First-loan
+// fields stay on that retry.
+const SECOND_LOAN_FIELDS = new Set([
+  'SecondDate', 'SecondTermInYears', 'SecondAmount', 'SecondLenderOriginal', 'SecondRate',
+]);
+
+const LIVE_UNAVAILABLE = 'Live data is temporarily unavailable, please try again shortly.';
 
 const PROPERTYRADAR_API_BASE = 'https://api.propertyradar.com/v1'; // Confirmed correct: PropertyRadar's endpoint reference documents POST /v1/properties off base https://api.propertyradar.com
 
@@ -205,10 +214,46 @@ function buildZillowUrl(addressFull) {
   return `https://www.zillow.com/homes/${encodeURIComponent(slug)}_rb/`;
 }
 
+function purchaseFields(includeSecondLoans) {
+  if (includeSecondLoans) return PROPERTYRADAR_FIELDS;
+  return PROPERTYRADAR_FIELDS.filter((name) => !SECOND_LOAN_FIELDS.has(name));
+}
+
+// Status plus a short body. The key is never written, even if the upstream
+// body echoes it.
+function logRadarFailure(err) {
+  const status = err && Number.isInteger(err.status) ? err.status : 'network';
+  let text = '';
+  if (err && err.body != null && String(err.body) !== '') text = String(err.body);
+  else if (err && err.message) text = String(err.message);
+  const key = process.env.PROPERTYRADAR_API_KEY;
+  if (key) text = text.split(key).join('[redacted]');
+  text = text.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]');
+  text = text.replace(/\s+/g, ' ').trim().slice(0, 500);
+  console.error('PropertyRadar request failed', status, text);
+}
+
+function radarHttpError(status, body) {
+  const error = new Error('PropertyRadar API error ' + status);
+  error.status = status;
+  error.body = body || '';
+  return error;
+}
+
+function liveUnavailable(compiled) {
+  return {
+    results: [],
+    total: 0,
+    demo: false,
+    liveError: LIVE_UNAVAILABLE,
+    link: compiled.link,
+  };
+}
+
 // --- Real PropertyRadar call ---
 // purchase=false is the count preview (Purchase=0): totalResultCount, no
 // records, no charge. purchase=true buys up to `limit` records.
-async function searchPropertyRadar(criteria, playIds, start, { purchase, limit }) {
+async function searchPropertyRadar(criteria, playIds, start, { purchase, limit, fields }) {
   // CONFIRMED live (Sept 22, 2026 real API response): PropertyRadar rejects
   // Purchase/Fields as JSON body fields — they must be URL query params.
   // Criteria stays in the JSON body.
@@ -231,7 +276,7 @@ async function searchPropertyRadar(criteria, playIds, start, { purchase, limit }
     Limit: String(limit),
     Start: String(start || 0),
   });
-  if (purchase) qs.set('Fields', PROPERTYRADAR_FIELDS.join(','));
+  if (purchase) qs.set('Fields', (fields || PROPERTYRADAR_FIELDS).join(','));
 
   const resp = await fetch(`${PROPERTYRADAR_API_BASE}/properties?${qs.toString()}`, {
     method: 'POST',
@@ -245,8 +290,8 @@ async function searchPropertyRadar(criteria, playIds, start, { purchase, limit }
   });
 
   if (!resp.ok) {
-    const text = await resp.text().catch(() => '');
-    throw new Error(`PropertyRadar API error ${resp.status}: ${text}`);
+    const text = typeof resp.text === 'function' ? await resp.text().catch(() => '') : '';
+    throw radarHttpError(resp.status, text);
   }
 
   const data = await resp.json();
@@ -268,6 +313,37 @@ async function searchPropertyRadar(criteria, playIds, start, { purchase, limit }
     // "Load more" just quietly has nothing further to offer.
     total: data.totalResultCount ?? mapped.length,
   };
+}
+
+// The documented second-loan ids go out on the first purchase. A 400
+// (rejected field) or 403 (feature not on this account) is retried once
+// without those ids. First-loan fields stay. 401, 402, 429, and 500
+// are not retried.
+function retryWithoutSecondLoans(err) {
+  return !!err && (err.status === 400 || err.status === 403);
+}
+
+async function purchaseRecords(criteria, playIds, start, limit) {
+  try {
+    return await searchPropertyRadar(criteria, playIds, start, {
+      purchase: true,
+      limit,
+      fields: purchaseFields(true),
+    });
+  } catch (err) {
+    logRadarFailure(err);
+    if (!retryWithoutSecondLoans(err)) throw err;
+    try {
+      return await searchPropertyRadar(criteria, playIds, start, {
+        purchase: true,
+        limit,
+        fields: purchaseFields(false),
+      });
+    } catch (retryErr) {
+      logRadarFailure(retryErr);
+      throw retryErr;
+    }
+  }
 }
 
 function countPayload(compiled, count, demo, liveError) {
@@ -300,8 +376,22 @@ function searchParams(params) {
 
 // Room left under the daily member cap and the monthly global cap.
 // A missing blob context (unit tests, local node) uses in-memory counters.
+// The monthly site cap stays 5,000. Alerts keep a reserve (default 2,000)
+// in their own counter. Search can only spend what is left, so a watch
+// run cannot eat the records Property Search still has, and a search
+// cannot eat the alert reserve. The per-member daily cap is unchanged.
+function searchCaps(env) {
+  const source = env || process.env;
+  const caps = spend.capsFromEnv(source);
+  const reserve = watchShared.alertReserveFromEnv(source);
+  return {
+    daily: caps.daily,
+    monthly: watchShared.searchMonthlyCap(caps.monthly, reserve),
+  };
+}
+
 async function openSpend(memberId) {
-  const caps = spend.capsFromEnv(process.env);
+  const caps = searchCaps(process.env);
   const now = new Date();
   let store = spend.openStore();
   try {
@@ -318,6 +408,7 @@ async function openSpend(memberId) {
 
 exports.mapRadarRecord = mapRadarRecord;
 exports.PROPERTYRADAR_FIELDS = PROPERTYRADAR_FIELDS;
+exports.searchCaps = searchCaps;
 exports.handler = async function (event, context) {
   if (event.httpMethod === 'OPTIONS') return preflight();
 
@@ -345,8 +436,8 @@ exports.handler = async function (event, context) {
             const preview = await searchPropertyRadar(compiled.criteria, compiled.playIds, 0, { purchase: false, limit: 1 });
             return json(200, countPayload(compiled, preview.total, false));
           } catch (err) {
-            console.error('PropertyRadar count failed, falling back to demo count:', err);
-            return json(200, countPayload(compiled, buildDemoResults(compiled.playIds).length, true, 'Live data temporarily unavailable.'));
+            logRadarFailure(err);
+            return json(200, countPayload(compiled, null, false, LIVE_UNAVAILABLE));
           }
         }
 
@@ -367,11 +458,11 @@ exports.handler = async function (event, context) {
         if (guard.status.blocked) return json(429, { error: guard.status.blocked.message });
 
         try {
-          const { results, total } = await searchPropertyRadar(
+          const { results, total } = await purchaseRecords(
             compiled.criteria,
             compiled.playIds,
             start,
-            { purchase: true, limit: Math.min(PAGE_SIZE, guard.status.room) }
+            Math.min(PAGE_SIZE, guard.status.room)
           );
           try {
             await spend.record(guard.store, memberId, results.length, guard.now);
@@ -382,9 +473,7 @@ exports.handler = async function (event, context) {
           }
           return json(200, { results, total, demo: false, link: compiled.link });
         } catch (err) {
-          console.error('PropertyRadar live search failed, falling back to demo data:', err);
-          const demoResults = buildDemoResults(compiled.playIds);
-          return json(200, { results: pageOf(demoResults, start), total: demoResults.length, demo: true, liveError: 'Live data temporarily unavailable.', link: compiled.link });
+          return json(200, liveUnavailable(compiled));
         }
       }
 

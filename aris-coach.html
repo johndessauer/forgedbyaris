@@ -847,6 +847,7 @@
 <script src="/assets/js/aris-talk.js"></script>
 <script src="/assets/js/aris-talk-session.js"></script>
 <script src="/assets/js/direct-upload.js"></script>
+<script src="/assets/js/aris-doc-pdf.js"></script>
 </head>
 <body>
 
@@ -883,6 +884,10 @@
       <a class="nav-item" href="capital-radar.html">
         <span class="nav-icon">🎯</span>
         Capital Radar
+      </a>
+      <a class="nav-item" href="lender-directory.html">
+        <span class="nav-icon">🏦</span>
+        Lender Directory
       </a>
       <a class="nav-item" href="market-oracle.html"><span class="nav-icon">🔮</span>Market Oracle</a>
       <a class="nav-item" href="document-vault.html">
@@ -1344,6 +1349,22 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   // captured in a closure rather than serialized into an onclick attribute —
   // avoids any risk of quotes/special characters in ARIS's text breaking
   // inline event-handler syntax.
+  // Long document-style answers (LOI Prep and the like) get Download PDF /
+  // Save to Deal / Share under them. A failure here must never touch the chat.
+  // Every ARIS message also gets a small PDF icon in its meta row. When the
+  // member just asked for a PDF, the gold bar always shows on the reply.
+  let lastUserText = '';
+  function attachDocPdf(hostEl, text, metaEl) {
+    if (!window.ForgeArisDocPdf) return;
+    try {
+      const requested = window.ForgeArisDocPdf.wantsPdf(lastUserText);
+      if (hostEl) window.ForgeArisDocPdf.attach(hostEl, text, { getToken: () => currentMemberToken, requested });
+      if (metaEl) window.ForgeArisDocPdf.attachIcon(metaEl, text, { requested });
+    } catch (err) {
+      console.warn('PDF actions unavailable:', err);
+    }
+  }
+
   function attachVoiceButton(metaEl, text) {
     if (!arisVoiceReplies) return;
     const btn = document.createElement('button');
@@ -1518,7 +1539,12 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       </div>
     `;
     messages.appendChild(row);
-    if (role === 'aris') attachVoiceButton(row.querySelector('.msg-meta'), text);
+    if (role === 'aris') {
+      attachVoiceButton(row.querySelector('.msg-meta'), text);
+      attachDocPdf(row.querySelector('.msg-content'), text, row.querySelector('.msg-meta'));
+    } else if (role === 'user') {
+      lastUserText = String(text || '');
+    }
     messages.scrollTop = messages.scrollHeight;
   }
 
@@ -1853,6 +1879,9 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
           if (input.equity_min != null && input.equity_min !== '') params.set('emin', String(input.equity_min));
           if (input.equity_max != null && input.equity_max !== '') params.set('emax', String(input.equity_max));
           const data = await apiCallCRM('property-search?' + params.toString());
+          if (data.liveError) {
+            return { error: 'Live data is temporarily unavailable, please try again shortly.' };
+          }
           if (data.link) pendingLeadLink = data.link;
           return {
             count: data.count,
@@ -2120,6 +2149,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     messages.scrollTop = messages.scrollHeight;
     const bubble = row.querySelector('.msg-bubble');
     const metaEl = row.querySelector('.msg-meta');
+    const contentEl = row.querySelector('.msg-content');
     const statusEl = row.querySelector('.msg-status');
     return {
       status(text) {
@@ -2133,6 +2163,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       finalize(rawText) {
         bubble.innerHTML = formatMarkdown(rawText);
         attachVoiceButton(metaEl, rawText);
+        attachDocPdf(contentEl, rawText, metaEl);
         messages.scrollTop = messages.scrollHeight;
       },
       remove() { row.remove(); }

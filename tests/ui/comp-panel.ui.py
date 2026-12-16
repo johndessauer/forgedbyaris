@@ -162,6 +162,8 @@ async def main():
 
         # ── Desktop, admin ──
         ctx, page, calls, errors = await make_page(b, (1440, 900))
+        hint = await page.inner_text('#ps-comp-lookup .ps-comp-hint')
+        check('lookup hint is member copy, not an admin preview', 'Admin preview' not in hint and 'FORGE Cast' in hint and 'rentcast' not in hint.lower(), hint)
         check('lookup card replaces the address teaser', await page.is_visible('#ps-comp-lookup') and not await page.is_visible('#ps-teaser-lookup'))
         check('comps teaser hidden for admins', not await page.is_visible('#ps-teaser-comps'))
         check('result cards get a Comp button', await page.locator('.ps-lead-card .ps-comp-lead-btn').count() == 3)
@@ -346,6 +348,9 @@ async def main():
         await page.click('#ps-comp-tabbtn-property'); await page.wait_for_timeout(150)
         ptxt = await page.inner_text('#ps-comp-tab-property')
         check('property tab: no call, owner + lawful note + history + taxes', len(calls) == before and 'T. Alvarez' in ptxt and 'lawful outreach' in ptxt and '2016' in ptxt and '2025' in ptxt, ptxt[:120])
+        details = await page.inner_text('#ps-comp-details')
+        check('property details show type, beds, baths, size, year, and last sale',
+              'Property details' in details and 'Single Family' in details and '3' in details and '2' in details and '1,650' in details and '1978' in details and '$168,000' in details, details)
         await page.screenshot(path=f'{W}/shot-1440-property.png')
         await page.click('#ps-comp-tabbtn-comps'); await page.wait_for_timeout(100)
         check('update-best-use link appears after rent/market load', await page.is_visible('#ps-comp-bu-update'))
@@ -451,11 +456,13 @@ async def main():
         check('shared page: no JS errors', not perrs, perrs)
         await ctx.close()
 
-        # ── Non-admin: nothing changes on the page ──
+        # ── Signed-in member who is not an admin: same card (COMPS_PUBLIC) ──
         ctx, page, calls, errors = await make_page(b, (1440, 900), email='member@example.com')
-        check('non-admin: teasers still visible', await page.is_visible('#ps-teaser-lookup') and await page.is_visible('#ps-teaser-comps'))
-        check('non-admin: no comp buttons', await page.locator('.ps-comp-lead-btn').count() == 0 and await page.locator('#ps-comp-lookup').count() == 0)
-        check('non-admin: no JS errors', not errors, errors)
+        check('member: Comp a Property card is visible', await page.is_visible('#ps-comp-lookup') and not await page.is_visible('#ps-teaser-lookup'))
+        check('member: comp buttons on results', await page.locator('.ps-lead-card .ps-comp-lead-btn').count() == 3)
+        member_hint = await page.inner_text('#ps-comp-lookup .ps-comp-hint')
+        check('member hint does not say admin preview', 'Admin preview' not in member_hint and 'rentcast' not in member_hint.lower(), member_hint)
+        check('member: no JS errors', not errors, errors)
         await ctx.close()
 
         # ── Error states ──

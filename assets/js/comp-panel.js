@@ -67,6 +67,7 @@
   function init(opts) {
     const o = opts || {};
     ctx.getToken = typeof o.getToken === 'function' ? o.getToken : () => null;
+    ctx.onChange = typeof o.onChange === 'function' ? o.onChange : null;
     ctx.email = String(o.email || '').toLowerCase();
     ctx.enabled = !!E && !!ctx.email && (COMPS_PUBLIC || ADMIN_EMAILS.includes(ctx.email));
     if (!ctx.enabled) return false;
@@ -206,7 +207,7 @@
     card.id = 'ps-comp-lookup';
     card.innerHTML = `
       <h3>Comp a Property</h3>
-      <div class="ps-comp-hint">Recorded sales within 1 mi / 90 days, plus a FORGE Cast valuation. Admin preview.</div>
+      <div class="ps-comp-hint">Recorded sales within 1 mi / 90 days, plus a FORGE Cast valuation. A FORGE ARV is an estimate, not an appraisal.</div>
       <form id="ps-comp-form" novalidate>
         <label class="ps-comp-field"><span>Street</span><input class="ps-comp-input" id="ps-comp-street" autocomplete="street-address" placeholder="733 N Main St" required></label>
         <div class="ps-comp-row2">
@@ -287,6 +288,12 @@
     setTimeout(() => { const c = $('#ps-comp-close', els.panel); if (c) c.focus(); }, 50);
   }
 
+  function notify() {
+    if (S && S.restored) return;
+    if (typeof ctx.onChange !== 'function') return;
+    try { ctx.onChange(); } catch (e) {}
+  }
+
   function close() {
     if (!els) return;
     els.overlay.classList.remove('open');
@@ -295,6 +302,7 @@
     clearInterval(stepTimer);
     flushSave();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
+    notify();
   }
 
   // ── open: one orchestrated pull (up to 3 lookups, or $0 when cached) ─
@@ -319,6 +327,7 @@
     S.budget = body.budget || null;
     renderAll();
     requestBestUse(false);   // automatic (John, Oct 13); cached on the report after the first run
+    notify();
   }
 
   // ── rendering ───────────────────────────────────────────────────────
@@ -467,7 +476,7 @@
     updateMap(r);
     renderHow(r);
     renderBudget();
-    if (!(opts && opts.initial)) scheduleSave();
+    if (!(opts && opts.initial)) { scheduleSave(); notify(); }
     els.live.textContent = r.arv ? `FORGE ARV ${money(r.arv)}, ${r.compCount} comps, ${r.confidence} confidence` : 'Not enough comps for an ARV';
     return r;
   }
@@ -852,10 +861,18 @@
     { id: 'comps', label: 'Comps' },
     { id: 'rent', label: 'Rent' },
     { id: 'market', label: 'Market' },
-    { id: 'property', label: 'Property' },
+    { id: 'property', label: 'Property details' },
   ];
 
-  function switchTab(id) {
+  function holdCachedTab(id, label, loader) {
+    const panel = $('#ps-comp-tab-' + id);
+    if (!panel) return;
+    panel.innerHTML = `<div class="ps-comp-notice">${esc(label)} was not saved with this report. <button type="button" class="ps-comp-link" id="ps-comp-hold-${id}">Load it (uses 1 lookup)</button></div>`;
+    const b = $('#ps-comp-hold-' + id);
+    if (b) b.addEventListener('click', () => loader());
+  }
+
+  function switchTab(id, opts) {
     if (!S || !TABS.some(t => t.id === id)) return;
     S.tab = id;
     TABS.forEach(t => {
@@ -867,9 +884,19 @@
     const ft = $('#ps-comp-filters-toggle');
     if (ft) ft.style.display = id === 'comps' ? '' : 'none';
     if (id === 'comps' && compMap) setTimeout(() => compMap.invalidateSize(), 50);
-    if (id === 'rent') loadRent();
-    if (id === 'market') loadMarket();
+    const noFetch = !!(opts && opts.noFetch);
+    if (id === 'rent') {
+      if (S.rent && S.rent.status === 'ok') renderRent();
+      else if (noFetch) holdCachedTab('rent', 'The rent estimate', loadRent);
+      else loadRent();
+    }
+    if (id === 'market') {
+      if (S.market && S.market.status === 'ok') renderMarket();
+      else if (noFetch) holdCachedTab('market', 'Market data', loadMarket);
+      else loadMarket();
+    }
     if (id === 'property') renderProperty();
+    if (!(opts && opts.silent)) notify();
   }
 
   const skel = h => `<div class="ps-comp-skel" style="height:${h}px"></div>`;
@@ -1045,11 +1072,37 @@
 
   // ── Property ─────────────────────────────────────────────────────────
   const FEATURE_LABELS = { architectureType: 'Architecture', cooling: 'Cooling', coolingType: 'Cooling type', exteriorType: 'Exterior', fireplace: 'Fireplace', floorCount: 'Floors', foundationType: 'Foundation', garage: 'Garage', garageSpaces: 'Garage spaces', garageType: 'Garage type', heating: 'Heating', heatingType: 'Heating type', pool: 'Pool', roofType: 'Roof', roomCount: 'Rooms', unitCount: 'Units' };
+
+  // Beds, baths, size, year, type, and last sale live on the subject (and
+  // last sale also on propertySection). The header line is easy to miss, so
+  // the Property details tab leads with them. Owner, taxes, and history stay
+  // in the sections below and are still left off shared reports.
+  function propertyDetailsSection(subj, p) {
+    const salePrice = (p && p.lastSalePrice != null) ? p.lastSalePrice : subj.lastSalePrice;
+    const saleDate = (p && p.lastSaleDate) || subj.lastSaleDate || null;
+    const saleBits = [salePrice ? money(salePrice) : null, saleDate ? shortDate(saleDate) : null].filter(Boolean);
+    const sqft = subj.sqft ? Number(subj.sqft).toLocaleString('en-US') : '—';
+    const cell = (label, value) => `<div><span>${esc(label)}</span><strong>${value == null || value === '' ? '—' : esc(value)}</strong></div>`;
+    return `
+      <section class="ps-comp-section" id="ps-comp-details">
+        <div class="ps-comp-section-title"><span>Property details</span></div>
+        <div class="ps-comp-kv">
+          ${cell('Type', subj.propertyType || '—')}
+          ${cell('Beds', subj.beds != null ? String(subj.beds) : '—')}
+          ${cell('Baths', subj.baths != null ? String(subj.baths) : '—')}
+          ${cell('Sq ft', sqft)}
+          ${cell('Year built', subj.yearBuilt ? String(subj.yearBuilt) : '—')}
+          ${cell('Last sale', saleBits.length ? saleBits.join(' · ') : '—')}
+        </div>
+      </section>`;
+  }
+
   function renderProperty() {
     const panel = $('#ps-comp-tab-property');
     const p = S.resp.property;
     const subj = S.resp.subject || {};
-    if (!p) { panel.innerHTML = '<div class="ps-comp-notice">No public record details for this address.</div>'; return; }
+    const details = propertyDetailsSection(subj, p);
+    if (!p) { panel.innerHTML = details + '<div class="ps-comp-notice">No public record details for this address. Owner, tax, and sale history are not on file.</div>'; return; }
     const owner = p.owner || {};
     const mail = owner.mailingAddress || {};
     const mailLine = mail.formattedAddress || [mail.addressLine1, mail.city, mail.state, mail.zipCode].filter(Boolean).join(', ');
@@ -1058,6 +1111,7 @@
     const feats = Object.entries(p.features || {}).filter(([, v]) => v !== null && v !== undefined && v !== '');
     const yn = v => v === true ? 'Yes' : v === false ? 'No' : esc(v);
     panel.innerHTML = `
+      ${details}
       <section class="ps-comp-section">
         <div class="ps-comp-section-title"><span>Owner</span><span class="ps-comp-budget">From the first pull — no lookup used</span></div>
         <div class="ps-comp-kv">
@@ -1081,7 +1135,6 @@
       <section class="ps-comp-section">
         <div class="ps-comp-section-title"><span>Features</span></div>
         <div class="ps-comp-kv">
-          ${subj.yearBuilt ? `<div><span>Year built</span><strong>${esc(subj.yearBuilt)}</strong></div>` : ''}
           ${feats.map(([k, v]) => `<div><span>${esc(FEATURE_LABELS[k] || k)}</span><strong>${yn(v)}</strong></div>`).join('') || '<div><span>Features</span><strong>—</strong></div>'}
         </div>
       </section>`;
@@ -1123,6 +1176,12 @@
     if (!box || !S) return;
     const st = S.bestUse;
     const head = '<div class="ps-comp-section-title"><span>Best use · ARIS</span></div>';
+    if (st && st.status === 'deferred') {
+      box.innerHTML = `${head}<div class="ps-comp-notice">ARIS ranking was not saved with this report. <button type="button" class="ps-comp-link" id="ps-comp-bu-retry">Rank strategies</button></div>`;
+      const again = $('#ps-comp-bu-retry');
+      if (again) again.addEventListener('click', () => requestBestUse(false));
+      return;
+    }
     if (!st || st.status === 'loading') {
       box.innerHTML = `${head}<div class="ps-comp-bu"><div class="ps-comp-step-text" aria-live="polite">ARIS is ranking exit strategies for this property…</div>${skel(70)}</div>`;
       return;
@@ -1261,6 +1320,9 @@
     try { localStorage.setItem('forge-transfer', JSON.stringify({ tab, fields, source: 'comps', timestamp: Date.now() })); }
     catch (e) { toast('Could not hand off to the Deal Analyzer', true); return; }
     flushSave();
+    // Save the open report before leaving so Back returns to this panel
+    // without a new FORGE Cast lookup.
+    try { if (typeof window.__forgeSavePropertySearch === 'function') window.__forgeSavePropertySearch(); } catch (e) {}
     window.location.href = 'deal-analyzer.html';
   }
 
@@ -1528,5 +1590,83 @@
     if (btn) openLead(btn.getAttribute('data-comp-kind'), btn.getAttribute('data-comp-id'));
   }
 
-  window.ForgeComps = { init, buttonFor, popupButton, openLead, fromButton, open, close, _state: () => S, _buildPdf: () => buildPdf() };
+  // What Property Search writes into the session. Null when the panel is
+  // closed or the report has not come back yet — a half-loaded panel must
+  // not be reopened with action:'comp', which can spend a lookup on a miss.
+  function snapshot() {
+    if (!els || !els.panel.classList.contains('open') || !S || !S.resp) return null;
+    const tab = TABS.some(t => t.id === S.tab) ? S.tab : 'comps';
+    return {
+      address: S.address || '',
+      overrides: S.overrides || {},
+      reportId: S.resp.reportId || null,
+      tab: tab,
+      resp: S.resp,
+      filters: S.filters,
+      ladder: S.ladder,
+      manual: S.manual,
+      adjustments: S.adjustments,
+      sort: S.sort,
+      showExcluded: !!S.showExcluded,
+      equity: S.equity,
+      pulled: S.pulled || null,
+      rent: S.rent && S.rent.status === 'ok' ? S.rent : null,
+      market: S.market && S.market.status === 'ok' ? S.market : null,
+      rentals: S.rentals && S.rentals.status === 'ok' ? S.rentals : null,
+      bestUse: S.bestUse && S.bestUse.status === 'ok' ? S.bestUse : null,
+    };
+  }
+
+  // Reopen from the cached report already on the snapshot. Does not call
+  // the comp, rent, market, or listings actions. Rent and Market tabs that
+  // were not already loaded stay closed until the member asks.
+  function restore(raw) {
+    if (!ctx.enabled || !E) return false;
+    let snap;
+    try { snap = JSON.parse(JSON.stringify(raw)); }
+    catch (e) { return false; }
+    if (!snap || !snap.resp || typeof snap.resp !== 'object') return false;
+    if (!Array.isArray(snap.resp.comps)) snap.resp.comps = [];
+    if (!snap.resp.subject || typeof snap.resp.subject !== 'object') {
+      snap.resp.subject = { address: snap.address || '' };
+    }
+    const tab = TABS.some(t => t.id === snap.tab) ? snap.tab : 'comps';
+    buildPanel();
+    if (!els) return false;
+    S = {
+      address: snap.address || (snap.resp.subject && snap.resp.subject.address) || '',
+      overrides: snap.overrides || {},
+      resp: snap.resp,
+      filters: Object.assign({}, E.DEFAULT_FILTERS, snap.filters || {}),
+      ladder: Array.isArray(snap.ladder) ? snap.ladder.slice() : [],
+      manual: snap.manual && typeof snap.manual === 'object' ? Object.assign({}, snap.manual) : {},
+      adjustments: Object.assign({ adjRate: E.ADJ_RATE_DEFAULT, perBed: 0, perBath: 0 }, snap.adjustments || {}),
+      sort: snap.sort && snap.sort.key ? snap.sort : { key: 'similarity', dir: 'desc' },
+      showExcluded: !!snap.showExcluded,
+      focusId: null,
+      busy: false,
+      tab: tab,
+      rent: snap.rent && snap.rent.status === 'ok' ? snap.rent : null,
+      market: snap.market && snap.market.status === 'ok' ? snap.market : null,
+      rentals: snap.rentals && snap.rentals.status === 'ok' ? snap.rentals : null,
+      bestUse: snap.bestUse && snap.bestUse.status === 'ok' ? snap.bestUse : { status: 'deferred' },
+      equity: snap.equity || null,
+      pulled: snap.pulled || snap.resp.pulled || { radius: 2, soldWithinDays: 365, listings: true },
+      budget: snap.resp.budget || null,
+      restored: true,
+    };
+    try {
+      renderAll();
+      show();
+      if (tab !== 'comps') switchTab(tab, { noFetch: true, silent: true });
+    } catch (e) {
+      S.restored = false;
+      close();
+      return false;
+    }
+    S.restored = false;
+    return true;
+  }
+
+  window.ForgeComps = { init, buttonFor, popupButton, openLead, fromButton, open, close, snapshot, restore, _state: () => S, _buildPdf: () => buildPdf() };
 }());

@@ -125,8 +125,10 @@ test('education inline script still parses', () => {
 test('session dates, studio durations, and video ids stay on the published uploads', () => {
   const { api } = loadCoaching('');
   const replays = api.GROUP_COACHING_REPLAYS;
-  assert.deepEqual(json(replays.map((s) => s.session)), [7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(json(replays.map((s) => s.session)), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
   assert.deepEqual(json(replays.map((s) => s.youtubeId)), [
+    'jLqna4xsFwI',
+    'uK7ceAESd4c',
     'iFnOAI2p96g',
     '-z8SHWsxr-w',
     't-PRLfCXFTc',
@@ -348,6 +350,120 @@ test('session dates, studio durations, and video ids stay on the published uploa
     }
   }
 
+  const s8 = session(api, 8);
+  assert.equal(s8.date, '2026-12-02');
+  assert.equal(api.coachingDate(s8.date), 'Dec 2, 2026');
+  assert.equal(s8.duration, '56:23');
+  assert.equal(s8.thumbnail, '/assets/group-coaching-session-8.jpg');
+  assert.equal(s8.title, 'Talking to Sellers: The BOOST Framework, Seller Scripts & ARIS Role-Play | FORGE Group Coaching');
+  assert.deepEqual(json(s8.clips), []);
+  assert.equal(s8.description, 'FORGE Group Coaching Session 8 (Dec 2, 2026): talking to sellers, from the first call to a deal you can track. John lays out BOOST, the five-step framework he has used for 30 years on every seller conversation: Build trust and rapport, Observe the situation with empathy, craft the Offer from what you observe, Secure the deal, and Track everything in your CRM. He pulls a live pre-foreclosure in Property Search, runs instant comps, equity, and rent comps with ARIS, saves the lead to Deal CRM, and walks through the Seller Lead Sheet: opening questions, the company pitch, questions sellers can say no to, motivation and price, and why a notice of default makes ready capital so powerful. Then he practices live with the ARIS AI Coach and a Real Estate Lab role-play, where ARIS grades the call a 4 out of 10 for quoting a price too early. Homework: complete 2 Real Estate Lab scenarios, download and study the Seller Lead Sheet, and make 3 real seller calls this week using the script.');
+  assert.deepEqual(json(s8.chapters), [
+    ['0:00', 'Welcome & Tonight\'s Topic: Talking to Sellers'],
+    ['2:33', 'Before You Call: Skip Trace Owner Contacts in FORGE'],
+    ['3:21', 'A 30-Year System for Seller Conversations'],
+    ['4:25', 'B: Build Trust & Rapport'],
+    ['5:10', 'O: Observe Like a Listener'],
+    ['6:18', 'Property Search: Distressed Seller Lead Types'],
+    ['6:57', 'It\'s Almost Always a Financial Problem: Lead With Empathy'],
+    ['8:22', 'O: Craft the Offer From What You Observe'],
+    ['8:51', 'Live Example: Pulling a Houston Pre-Foreclosure'],
+    ['10:42', 'Instant Comps, Equity & Rent Comps With ARIS'],
+    ['12:55', 'Building the Offer & Why the Prior Owner Should Move Out'],
+    ['15:03', 'S: Secure the Deal'],
+    ['16:33', 'T: Track It From the Property Command Center to the CRM'],
+    ['18:43', 'Saving the Lead to Deal CRM & Syncing Your Calendar'],
+    ['20:43', 'Don\'t Sound Scripted: The Seller Lead Sheet'],
+    ['23:04', 'Opening Questions: Name, Marketing Source & Contact Info'],
+    ['24:37', 'Empathy Through Tonality & Micro-Expressions'],
+    ['26:29', 'Motivation & Price: Your Company Pitch'],
+    ['27:27', 'Ask Questions They Can Say No To'],
+    ['28:07', 'Why Are They Selling? Lead With What You Know'],
+    ['30:07', 'Timeframe: Notice of Default, Sheriff Sale & Ready Capital'],
+    ['31:16', 'Q&A: How Do I Avoid Sounding Mechanical?'],
+    ['33:53', 'Price Questions: Number in Mind, Flexibility & Liens'],
+    ['35:21', 'Practice Method 1: ARIS AI Coach'],
+    ['38:59', 'Practice Method 2: Real Estate Lab Role-Play'],
+    ['40:15', 'Live Role-Play: Motivated Seller Call'],
+    ['49:50', 'ARIS Debrief: Graded 4/10 for Quoting a Price Too Early'],
+    ['53:26', 'Why Research Before the Call Matters'],
+    ['53:57', 'Homework: 2 Lab Scenarios, the Seller Script & 3 Seller Calls'],
+  ]);
+  const s8Secs = s8.chapters.map(([time]) => time.split(':').reduce((acc, part) => acc * 60 + Number(part), 0));
+  assert.equal(s8Secs[0], 0);
+  for (let i = 1; i < s8Secs.length; i += 1) assert.ok(s8Secs[i] - s8Secs[i - 1] >= 10);
+  assert.ok(s8Secs[s8Secs.length - 1] < 3384);
+  {
+    const liveBlock8 = html.slice(html.indexOf('const LIVE_COACHING_VIDEOS'), html.indexOf('let liveCoachingRendered'));
+    const session8Clips = [
+      ['q4DItzpMOv4', 'The BOOST Framework: 5 Steps to Every Seller Conversation'],
+      ['L-HqjoaHrYk', 'Lead With Empathy: What 90% of Distressed Sellers Are Really Facing'],
+      ['RuuGmgjpBXw', '“Is Now a Bad Time?” Why Easy No\'s Lead to the Yes on Seller Calls'],
+      ['6_A3x8O1u_0', 'Beat the Sheriff Sale: Why Ready Capital Makes You the Hero in Pre-Foreclosure'],
+      ['NEDOkOAkeBU', 'The #1 Seller Call Mistake: Quoting a Price Too Early (ARIS Graded Me 4/10)'],
+    ];
+    let at8 = liveBlock8.indexOf('u83YFINDEPM');
+    assert.ok(at8 > 0);
+    for (const [id, title] of session8Clips) {
+      const at = liveBlock8.indexOf(id);
+      assert.ok(at > at8, id);
+      assert.ok(liveBlock8.includes(title), title);
+      at8 = at;
+    }
+  }
+
+  const s9 = session(api, 9);
+  assert.equal(s9.date, '2026-12-09');
+  assert.equal(api.coachingDate(s9.date), 'Dec 9, 2026');
+  assert.equal(s9.duration, '1:00:55');
+  assert.equal(s9.title, 'Year-End Tax Planning for Real Estate Investors: Write-Offs, Entities & ARIS | FORGE Group Coaching');
+  assert.deepEqual(json(s9.clips), []);
+  assert.equal(s9.description, 'FORGE Group Coaching Session 9 (Dec 9, 2026): year-end tax planning for real estate investors. John explains what to get in front of your CPA before December 31, including capital improvements vs. operating expenses, depreciation on the 27.5-year schedule, expenses you can prepay, carrying losses forward, and concessions as a marketing expense. He also covers how LLCs, S corps, C corps, and trusts are taxed, and why real estate in a self-directed IRA, 401k, or SPE is different. Then he has ARIS build a year-end document checklist and a list of CPA questions live, including a checklist for an LLC with no property yet and documenting personal spending on education and tools as capital contributions before December 31. Homework: ask ARIS for your own year-end tax document list and CPA questions, and take both to your accountant. This is education, not tax advice. Talk to your own CPA.');
+  assert.deepEqual(json(s9.chapters), [
+    ['0:00', 'Welcome & Tonight\'s Topic: Year-End Tax Planning'],
+    ['4:50', 'Accountant vs. CPA vs. Bookkeeper'],
+    ['6:09', 'Why December 31st Matters'],
+    ['8:41', 'Capital Improvements vs. Operating Expenses'],
+    ['11:28', 'Earn, Tax, Spend: Why an Entity Flips the Script'],
+    ['15:30', 'Self-Directed IRA & SPE: Tax-Advantaged Gains'],
+    ['17:48', 'Depreciation & the 27.5-Year Schedule'],
+    ['20:45', 'Repairs vs. Improvements: Why NOI Matters'],
+    ['22:13', 'Expenses to Prepay Before December 31'],
+    ['24:26', 'Had a Bad Year? Carry Losses Forward'],
+    ['26:02', 'Closing Docs, Collections & Concessions as Marketing'],
+    ['33:50', 'Record Keeping: Everything in One Place'],
+    ['39:36', 'How Each Entity Is Taxed: LLC, S Corp, C Corp'],
+    ['43:20', 'Structuring Trusts, Holding Companies & LLCs'],
+    ['46:46', 'ARIS Live: Your Year-End Document Checklist'],
+    ['52:13', 'ARIS Questions to Bring to Your CPA'],
+    ['55:25', 'An LLC With No Property Yet: Your Checklist'],
+    ['57:51', 'Capital Contributions: Document Before Dec 31'],
+    ['59:15', 'Q&A: Can Contributions Offset W-2 Income?'],
+  ]);
+  const s9Secs = s9.chapters.map(([time]) => time.split(':').reduce((acc, part) => acc * 60 + Number(part), 0));
+  assert.equal(s9Secs[0], 0);
+  for (let i = 1; i < s9Secs.length; i += 1) assert.ok(s9Secs[i] - s9Secs[i - 1] >= 10);
+  assert.ok(s9Secs[s9Secs.length - 1] < 3656);
+  {
+    const liveBlock9 = html.slice(html.indexOf('const LIVE_COACHING_VIDEOS'), html.indexOf('let liveCoachingRendered'));
+    const session9Clips = [
+      ['x-mHKibu3XQ', 'Your CPA Files the Paperwork: How to Legally Pay Less in Taxes'],
+      ['Dgbh_nsyG50', 'Real Estate Depreciation Explained: How a $1M Property Lowers Your Taxable Income'],
+      ['OEvW2wpXsVc', 'Prepay Expenses Before December 31: A Year-End Tax Move for Real Estate Investors'],
+      ['8Bir2iz2hSw', 'Let ARIS Build Your Year-End Tax Document List for Your CPA'],
+      ['iJjpM0Qea3M', 'Capital Contributions to Your LLC: Document Them Before December 31'],
+      ['nUhVcaaFBrU', 'Concessions Are a Marketing Expense: Track Every Giveaway in Your Real Estate Business'],
+    ];
+    let at9 = liveBlock9.indexOf('NEDOkOAkeBU');
+    assert.ok(at9 > 0);
+    for (const [id, title] of session9Clips) {
+      const at = liveBlock9.indexOf(id);
+      assert.ok(at > at9, id);
+      assert.ok(liveBlock9.includes(title), title);
+      at9 = at;
+    }
+  }
+
   const liveStart = html.indexOf('const LIVE_COACHING_VIDEOS');
   const liveEnd = html.indexOf('let liveCoachingRendered');
   const liveBlock = html.slice(liveStart, liveEnd);
@@ -464,11 +580,12 @@ test('member gate still hides replays, and a verified player renders one summary
   assert.match(card, /Session 1/);
   assert.match(card, /Oct 14, 2026/);
   assert.match(card, /src="\/assets\/group-coaching-session-5\.jpg"/);
+  assert.match(card, /src="\/assets\/group-coaching-session-8\.jpg"/);
   assert.equal((card.match(/i\.ytimg\.com\/vi\/t-PRLfCXFTc\/hqdefault\.jpg/g) || []).length, 0);
-  for (const id of ['iFnOAI2p96g', '-z8SHWsxr-w', 'F5NGUHBeAQw', 'Dp8cqmMoHg4', 'hUWw3BUte5Y', 'SxgQqVXivNI']) {
+  for (const id of ['jLqna4xsFwI', 'iFnOAI2p96g', '-z8SHWsxr-w', 'F5NGUHBeAQw', 'Dp8cqmMoHg4', 'hUWw3BUte5Y', 'SxgQqVXivNI']) {
     assert.match(card, new RegExp(`i\\.ytimg\\.com/vi/${id}/hqdefault\\.jpg`));
   }
-  assert.equal(topicBlockCount(card), 7);
+  assert.equal(topicBlockCount(card), 9);
   assert.equal((card.match(/coaching-topics-placeholder/g) || []).length, 0);
   assert.equal(card.includes('Group Coaching Call Brief'), false);
   assert.equal(card.includes('re-recorded this short lesson'), false);

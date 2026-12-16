@@ -180,6 +180,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/property-watches"
+  to = "/.netlify/functions/property-watches"
+  status = 200
+
+[[redirects]]
   from = "/api/marketing-access"
   to = "/.netlify/functions/marketing-access"
   status = 200
@@ -240,6 +245,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/lender-directory"
+  to = "/.netlify/functions/lender-directory"
+  status = 200
+
+[[redirects]]
   from = "/api/skip-trace-credits"
   to = "/.netlify/functions/skip-trace-credits"
   status = 200
@@ -278,6 +288,49 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
+# /foundry is the unlisted Foundry live-training offer page (foundry.html).
+[[headers]]
+  for = "/foundry"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/foundry/"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/foundry.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+# /plan2027 is the unlisted registration page for The Foundry: 2027 Real Estate Investor Planning Edition (plan2027.html).
+[[headers]]
+  for = "/plan2027"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/plan2027/"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/plan2027.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+# Example watches for deploy-preview review. No member data.
+[[headers]]
+  for = "/property-watch-preview"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/property-watch-preview.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [functions.fwn-checkout]
   timeout = 26
 
@@ -307,6 +360,16 @@
 
 [functions.aris-talk-pack-webhook]
   timeout = 26
+
+# Monthly check for a new FDIC, NCUA, or SBA quarter. The 15th at 09:00 UTC.
+# This handler only starts lender-directory-refresh-background.
+[functions.lender-directory-refresh]
+  schedule = "0 9 15 * *"
+
+# Hourly property-watch trigger. The handler returns immediately unless
+# PROPERTY_WATCH_RUN=1, then it starts property-watch-run-background.
+[functions.property-watch-run]
+  schedule = "15 * * * *"
 
 # Forced 404s for source and other non-web files. These rules are below
 # every /api/* rewrite. A splat matches only at the end of a segment, so
@@ -478,6 +541,12 @@
   force = true
 
 [[redirects]]
+  from = "/add-property-watches.sql"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
   from = "/CRM-SETUP-NOTES.md"
   to = "/404.html"
   status = 404
@@ -508,14 +577,21 @@
   force = true
 
 [[redirects]]
+  from = "/docs/meta-tracking.md"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
   from = "/assets/marketing/stock/LICENSES.md"
   to = "/404.html"
   status = 404
   force = true
 
-# /book is a 302 from netlify/edge-functions/book.js. A static redirect
-# cannot add utm_source, utm_content, and utm_medium without dropping or
-# overwriting the query string GHL needs for attribution.
+# /book is an HTML page from netlify/edge-functions/book.js. It embeds the
+# GHL calendar and keeps src, ref, and utm_* on the iframe URL. A static
+# redirect cannot add utm_source, utm_content, and utm_medium without dropping
+# or overwriting the query string GHL needs for attribution.
 
 # FWN index. The FWN pages live under /fwn/ (997, 1797, accelerator, launch,
 # thank-you, 4-numbers-deal-sheet.pdf) but there is no /fwn/index.html, so
@@ -530,5 +606,50 @@
 [[redirects]]
   from = "/fwn/"
   to = "/fwn-webinar"
+  status = 302
+  force = true
+
+# /foundry and /foundry/ both serve foundry.html with HTTP 200. A trailing
+# slash must not 404, and the query string (including src) stays on the URL.
+# Pretty URLs also serve /foundry from foundry.html. These rewrites keep
+# both shapes on 200 when a slash is present.
+[[redirects]]
+  from = "/foundry"
+  to = "/foundry.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/foundry/"
+  to = "/foundry.html"
+  status = 200
+  force = true
+
+# /plan2027 and /plan2027/ both serve plan2027.html with HTTP 200. The query
+# string (including src) stays on the URL.
+[[redirects]]
+  from = "/plan2027"
+  to = "/plan2027.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/plan2027/"
+  to = "/plan2027.html"
+  status = 200
+  force = true
+
+# Nancy's vanity referral link. /nancy and /nancy/ 302 to the Foundry
+# webinar registration with src=nancy and the referral UTM params, so the
+# form's src reader tags the registrant src-nancy in FORGE GHL.
+[[redirects]]
+  from = "/nancy"
+  to = "/webinar/register?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/nancy/"
+  to = "/webinar/register?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry"
   status = 302
   force = true

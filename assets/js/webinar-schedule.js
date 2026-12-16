@@ -1,13 +1,17 @@
 /* Public non-FWN live webinar cadence.
- * Tuesdays at 8:00 PM America/Chicago, except: Tuesday, November 24, 2026 is
- * skipped (Thanksgiving week) and Monday, November 30, 2026 replaces Tuesday,
- * December 1. Dec 22 and Dec 29 run as normal Tuesdays.
+ * Tuesdays at 8:00 PM America/Chicago. Tuesday, November 24, 2026 is skipped
+ * (Thanksgiving week). Monday, November 30, 2026 was a one-night stand-in for
+ * Tuesday, December 1 and is retired: it is not an upcoming session. The next
+ * session after November 17 is Tuesday, December 8, 2026 at 8:00 PM CT, then
+ * December 15, 22, and 29, and the Tuesday cadence after that. December 1
+ * stays off this list.
  *
  * This list is the schedule the homepage banner reads. Registration still
  * pins a single next date with WEBINAR_NEXT_DATE (default: the first date
- * here) and does not auto-advance. The banner ignores a pin that is not in
- * this list, or that has already ended, so a stale env date cannot put an
- * expired session or a skipped Tuesday back on the public page.
+ * here) and rolls a missing, invalid, ended, or retired pin forward. The
+ * banner ignores a pin that is not in this list, or that has already ended,
+ * so a stale env date cannot put an expired session, the retired Monday, or
+ * a skipped Tuesday back on the public page.
  */
 (function (root, factory) {
   var api = factory();
@@ -18,11 +22,11 @@
   var TIME_LABEL = '8:00 PM CT';
   var START_HOUR = 20;
   var DURATION_MS = 2 * 60 * 60 * 1000;
-  // Explicit dates. Do not generate these from "every Tuesday" — 2026-11-30
-  // is the Monday exception and must not be replaced by 2026-12-01.
+  // Explicit dates. Do not generate these from "every Tuesday".
+  // 2026-11-24 and 2026-12-01 stay skipped. 2026-11-30 is retired.
+  var RETIRED = ['2026-11-30'];
   var DATES = [
     '2026-11-17',
-    '2026-11-30',
     '2026-12-08',
     '2026-12-15',
     '2026-12-22',
@@ -117,6 +121,9 @@
       }
     }
     for (var j = 0; j < list.length; j++) {
+      // Dec 29, 2026 is the special 2027 Planning Edition (/plan2027 only), not a
+      // regular Foundry. The unpinned next regular session after Dec 22 is Jan 5, 2027.
+      if (list[j].date === '2026-12-29') continue;
       if (list[j].endsAt.getTime() > t) return list[j];
     }
     return null;
@@ -138,6 +145,7 @@
   // Listed sessions are always 8:00 PM CT. There is no "coming up soon".
   function sessionLabel(now, pinnedDate, pinnedTime) {
     var t = now instanceof Date ? now : new Date(now);
+    if (RETIRED.indexOf(pinnedDate) !== -1) pinnedDate = '';
     if (pinnedDate && isValidDate(pinnedDate) && DATES.indexOf(pinnedDate) === -1) {
       return formatSession(pinnedDate, pinnedTime || TIME_LABEL);
     }
@@ -155,22 +163,24 @@
   function bannerText(now, pinnedDate) {
     var list = sessions();
     var session = featuredSession(now, pinnedDate);
-    if (!session) return 'Live Weekly Webinars, Tuesdays at ' + TIME_LABEL + '.';
+    var name = 'The Foundry — Live with John Dessauer';
+    if (!session) return name + ', Tuesdays at ' + TIME_LABEL + '.';
     var when = whenLabel(session);
     var t = now instanceof Date ? now.getTime() : new Date(now).getTime();
     if (session.date === list[0].date && t < session.startsAt.getTime()) {
-      return 'Live Weekly Webinars start ' + when + '.';
+      return name + ' starts ' + when + '.';
     }
     if (t >= session.startsAt.getTime() && t < session.endsAt.getTime()) {
-      return 'Live Weekly Webinar: ' + when + '.';
+      return name + ' is live: ' + when + '.';
     }
-    return 'Next Live Weekly Webinar: ' + when + '.';
+    return name + '. Next session: ' + when + '.';
   }
 
   return {
     TIME_ZONE: TIME_ZONE,
     TIME_LABEL: TIME_LABEL,
     DATES: DATES.slice(),
+    RETIRED: RETIRED.slice(),
     FIRST_DATE: DATES[0],
     sessions: sessions,
     featuredSession: featuredSession,

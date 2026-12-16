@@ -3,5 +3,5 @@
 const { registerHandler } = require('./_Lib/webinar-register');
 
 exports.handler = function (event) {
-  return registerHandler(event);
+  return registerHandler(event, { headers: event && event.headers });
 };

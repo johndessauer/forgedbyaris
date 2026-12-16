@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Foundry enrollment | FORGE</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Choose FORGE Foundation or FORGE Empire after The Foundry live training. Foundation is $997 today, then $97/mo. Empire is $1,797 today, then $97/mo. There is no free trial and no free months.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="shortcut icon" href="/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/fwn.css">
+<script src="/assets/js/meta-pixel.js"></script>
+<script src="/assets/js/ref-capture.js"></script>
+<style>
+  .page { justify-content: flex-start; padding: 28px 16px 48px; }
+  .foundry-hero { width: 100%; max-width: 760px; text-align: center; margin-bottom: 18px; }
+  .foundry-hero h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(42px, 10vw, 68px);
+    letter-spacing: 1px;
+    line-height: 0.95;
+    margin: 0 0 10px;
+  }
+  .foundry-hero .auth-sub { margin-bottom: 0; }
+  .bonus, .offer-row, .fine-print, .safety {
+    width: 100%;
+    max-width: 980px;
+  }
+  .bonus {
+    background: rgba(200,155,60,0.12);
+    border: 1px solid rgba(200,155,60,0.55);
+    border-radius: 14px;
+    padding: 16px 16px 14px;
+    margin-bottom: 18px;
+  }
+  .bonus h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(26px, 6vw, 34px);
+    letter-spacing: 0.6px;
+    color: var(--gold);
+    line-height: 1;
+    margin: 0 0 8px;
+  }
+  .bonus p { font-size: 15px; line-height: 1.55; color: var(--white); margin: 0; }
+  .bonus p.bonus-for {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 6px;
+  }
+  .bonus strong { color: var(--gold); font-weight: 600; }
+  .countdown {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 14px;
+  }
+  .countdown[hidden],
+  .countdown-expired[hidden] { display: none !important; }
+  .countdown-unit {
+    background: var(--navy);
+    border: 1px solid rgba(200,155,60,0.4);
+    border-radius: 10px;
+    padding: 10px 6px 8px;
+    text-align: center;
+    min-width: 0;
+  }
+  .countdown-unit span {
+    display: block;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(32px, 8vw, 42px);
+    letter-spacing: 0.5px;
+    line-height: 0.9;
+    color: var(--orange);
+  }
+  .countdown-unit small {
+    display: block;
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .bonus p.countdown-expired,
+  .countdown-expired {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--white);
+    background: var(--navy);
+    border: 1px solid rgba(255,107,43,0.55);
+  }
+  .bonus ul {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    color: var(--white);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .bonus li { margin: 0 0 6px; }
+  .plan-coaching {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .plan-coaching[hidden],
+  .empire-fast-action[hidden] { display: none !important; }
+  .empire-only {
+    margin-top: 0;
+    padding: 14px 14px 12px;
+    border-radius: 12px;
+    background: rgba(15,32,53,0.55);
+    border: 1px solid rgba(255,107,43,0.7);
+    box-shadow: 0 0 0 1px rgba(232,197,106,0.18);
+  }
+  .bonus .empire-only p.empire-only-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--orange);
+    margin: 0 0 6px;
+  }
+  .bonus .empire-only p { font-size: 15px; line-height: 1.5; }
+  .bonus .empire-only p + p { margin-top: 6px; }
+  .foundation-also {
+    padding: 10px 12px 8px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .bonus .foundation-also p.foundation-also-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    margin: 0 0 6px;
+  }
+  .bonus .foundation-also p { font-size: 13px; line-height: 1.45; color: #D1D5DB; }
+  .bonus .foundation-also strong { color: var(--white); font-weight: 600; }
+  .bonus p.bonus-walk {
+    margin: 12px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--gold);
+  }
+  .empire-fast-action {
+    margin: 0 0 14px;
+    padding: 2px 0 2px 10px;
+    border-left: 2px solid var(--orange);
+    color: var(--white);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .empire-fast-action span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--orange);
+  }
+  .empire-fast-action strong { color: var(--gold); font-weight: 600; }
+  .offer-row { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 22px; }
+  .offer {
+    position: relative;
+    background: var(--navy);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px;
+    padding: 20px 16px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .offer--foundation .founding-badge {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.22);
+    color: #E5E7EB;
+  }
+  .offer--foundation .price { color: var(--white); }
+  .offer--foundation .includes { color: #D1D5DB; }
+  .offer--foundation .price-note {
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.12);
+  }
+  .offer--foundation li::marker { color: #9CA3AF; }
+  .offer--empire {
+    border: 2px solid var(--gold);
+    padding-top: 32px;
+    background:
+      radial-gradient(120% 90px at 50% 0%, rgba(232,197,106,0.42), transparent 72%),
+      linear-gradient(180deg, rgba(200,155,60,0.24), rgba(15,32,53,0) 190px),
+      var(--navy);
+    box-shadow:
+      0 18px 40px rgba(0,0,0,0.42),
+      0 0 0 1px rgba(232,197,106,0.28),
+      0 0 42px rgba(200,155,60,0.26);
+  }
+  .offer--empire .founding-badge {
+    background: rgba(200,155,60,0.16);
+    border-color: rgba(200,155,60,0.55);
+  }
+  .offer--empire .price-note {
+    background: rgba(200,155,60,0.12);
+    border-color: rgba(200,155,60,0.4);
+  }
+  .offer--empire li::marker { color: var(--gold); }
+  .offer-standout {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: calc(100% - 24px);
+    background: linear-gradient(180deg, #F0D48A 0%, var(--gold) 100%);
+    color: var(--black);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    line-height: 1;
+    padding: 7px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 8px 18px rgba(200,155,60,0.38);
+  }
+  .offer h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    letter-spacing: 0.6px;
+    line-height: 1;
+    margin: 0 0 8px;
+  }
+  .price {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(26px, 7vw, 34px);
+    letter-spacing: 0.4px;
+    line-height: 1.05;
+    color: var(--gold);
+    margin: 0 0 10px;
+  }
+  .price-note { margin-bottom: 14px; }
+  .price-note p { margin-top: 0; }
+  .price-note p + p { margin-top: 8px; }
+  .includes {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 8px;
+  }
+  .offer ul {
+    margin: 0 0 14px;
+    padding-left: 18px;
+    color: var(--grey-l);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .offer li { margin: 0 0 8px; }
+  .offer li strong { color: var(--white); font-weight: 600; }
+  .arv-note { font-size: 12px; color: var(--grey); line-height: 1.5; margin: -6px 0 14px; }
+  a.btn-primary,
+  a.btn-outline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 52px;
+    margin-top: auto;
+    margin-bottom: 0;
+    border-radius: 8px;
+    padding: 14px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 17px;
+    letter-spacing: 2px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .offer--empire a.btn-primary {
+    box-shadow: 0 8px 20px rgba(255,107,43,0.28);
+  }
+  .offer--empire a.btn-primary:hover {
+    background: #e55a1c;
+    box-shadow: 0 10px 24px rgba(255,107,43,0.42);
+  }
+  a.btn-outline {
+    background: transparent;
+    border: 1.5px solid rgba(255,255,255,0.78);
+    color: var(--white);
+  }
+  a.btn-outline:hover {
+    background: rgba(255,255,255,0.1);
+    border-color: var(--white);
+    color: var(--white);
+  }
+  a.btn-outline:active {
+    background: rgba(255,255,255,0.16);
+  }
+  a.btn-primary:focus-visible,
+  a.btn-outline:focus-visible,
+  .safety a:focus-visible,
+  .fine-print a:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+  .fine-print { margin-top: 16px; }
+  .safety {
+    margin-top: 8px;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--white);
+  }
+  .safety a { color: var(--gold); font-weight: 600; }
+  @media (max-width: 380px) {
+    .offer-standout { letter-spacing: 1.1px; font-size: 10px; padding: 6px 12px; }
+  }
+  @media (min-width: 840px) {
+    .page { padding: 36px 24px 56px; }
+    .offer-row { grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; padding-top: 18px; }
+    .offer { padding: 24px 22px 18px; }
+    .offer--empire { padding-top: 36px; }
+    .bonus { padding: 18px 22px; }
+  }
+  @media (min-width: 520px) {
+    .countdown { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="glow"></div>
+<div class="glow-2"></div>
+
+<div class="page">
+  <a class="logo-area" href="/">
+    <img src="/assets/logo-icon.png" alt="FORGE">
+    <div class="wordmark">F<span>O</span>RGE</div>
+    <div class="tagline">Powered by ARIS</div>
+  </a>
+
+  <header class="foundry-hero">
+    <div class="founding-badge">The Foundry live training</div>
+    <h1>Choose your FORGE plan</h1>
+    <p class="auth-sub">You are on the enrollment page for The Foundry. Pick Empire or Foundation, then continue to checkout.</p>
+  </header>
+
+  <section class="bonus" aria-label="24-hour fast-action bonus">
+    <p class="bonus-for">Foundation and Empire</p>
+    <h2>24-hour fast-action bonus</h2>
+    <div class="countdown" id="fast-action-countdown" role="timer" aria-live="off" data-deadline="2026-12-17T02:00:00Z">
+      <div class="countdown-unit">
+        <span data-countdown="days">--</span>
+        <small>Days</small>
+      </div>
+      <div class="countdown-unit">
+        <span data-countdown="hours">--</span>
+        <small>Hours</small>
+      </div>
+      <div class="countdown-unit">
+        <span data-countdown="minutes">--</span>
+        <small>Minutes</small>
+      </div>
+      <div class="countdown-unit">
+        <span data-countdown="seconds">--</span>
+        <small>Seconds</small>
+      </div>
+    </div>
+    <p class="countdown-expired" id="fast-action-expired" hidden role="status">Fast-action bonus window has closed</p>
+    <p>Enroll by <strong>Wednesday, December 16, 2026 at 8:00 PM CT</strong> to receive a <strong>Private 1-on-1 First-Deal Launch Call (20–30 min)</strong> with the FORGE team.</p>
+    <p class="bonus-walk">You walk away with:</p>
+    <ul>
+      <li>Set up your target market in Property Search</li>
+      <li>Pull your first live lead list into Deal CRM</li>
+      <li>Run your first deal analysis + lender match in ARIS together</li>
+    </ul>
+    <div class="plan-coaching" data-fast-action-offer>
+      <div class="empire-only">
+        <p class="empire-only-label">Empire · larger bonus</p>
+        <p>Anyone who enrolls in <strong>FORGE Empire</strong> within this 24-hour window also receives <strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>. Use them within the first 90 days of enrollment. This is in addition to the First-Deal Launch Call.</p>
+      </div>
+      <div class="foundation-also">
+        <p class="foundation-also-label">Foundation</p>
+        <p>Anyone who enrolls in <strong>FORGE Foundation</strong> within this 24-hour window also receives <strong>1 Private 1-on-1 Coaching Call with John Dessauer</strong>. Use it within the first 90 days of enrollment. This is in addition to the First-Deal Launch Call.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="offer-row">
+    <article class="offer offer--empire" id="empire-plan">
+      <p class="offer-standout">Most popular</p>
+      <div class="founding-badge">Full residential + commercial</div>
+      <h2>FORGE Empire</h2>
+      <p class="price">$1,797 today, then $97/mo</p>
+      <div class="price-note">
+        <p>$1,797 due today, including the first month. Then $97/month. There is no free trial and no free months.</p>
+      </div>
+      <p class="includes">Everything in FORGE Foundation, plus</p>
+      <ul>
+        <li>Commercial real estate deal education: Multifamily 5+, Self-Storage, Mobile Home Parks, Mixed-Use, Office &amp; Industrial, Hotels &amp; Hospitality, Syndication, Build-to-Rent, and New Construction</li>
+        <li><strong>Deal Analyzer</strong> commercial calculators: Apartments (5+ Units), Self-Storage, Mobile Home Parks, Mixed-Use, Office &amp; Industrial, and Hotels &amp; Hospitality</li>
+        <li>Comps and ARV</li>
+        <li>Get Owner Contact Info (skip tracing)</li>
+        <li><strong>Deal Network</strong></li>
+      </ul>
+      <p class="arv-note">A FORGE ARV is an estimate from recorded sales, not an appraisal.</p>
+      <p class="empire-fast-action" data-fast-action-offer><span>Fast-action bonus</span><strong>3 Private 1-on-1 Coaching Calls with John Dessauer</strong>, used within the first 90 days, in addition to your First-Deal Launch Call.</p>
+      <a class="btn-primary" data-checkout="1797" data-plan="pln_forge-webinar-1-797-uf10b07" data-price="prc_forge-webinar-1-797-97-s830bts" href="/webinar/1797?src=foundry" aria-label="Continue to checkout for FORGE Empire, $1,797 today, then $97 per month">Continue to Checkout</a>
+    </article>
+
+    <article class="offer offer--foundation" id="foundation-plan">
+      <div class="founding-badge">Residential</div>
+      <h2>FORGE Foundation</h2>
+      <p class="price">$997 today, then $97/mo</p>
+      <div class="price-note">
+        <p>$997 due today, including the first month. Then $97/month. There is no free trial and no free months.</p>
+        <p>Empire tools are not included in this plan.</p>
+      </div>
+      <p class="includes">Included</p>
+      <ul>
+        <li>Residential real estate deal education</li>
+        <li>Property Search</li>
+        <li><strong>Deal Analyzer</strong> residential calculators: Wholesale, Fix &amp; Flip, LT Rental, STR / MTR, 2–4 Units, Lease Option, Subject-To, and Loan Assumption</li>
+        <li><strong>Deal CRM</strong></li>
+        <li>ARIS AI Coach</li>
+        <li>Weekly Group Coaching</li>
+        <li>Lender Directory</li>
+      </ul>
+      <p class="empire-fast-action" data-fast-action-offer><span>Fast-action bonus</span><strong>1 Private 1-on-1 Coaching Call with John Dessauer</strong>, used within the first 90 days, in addition to your First-Deal Launch Call.</p>
+      <a class="btn-outline" data-checkout="997-foundation" data-plan="pln_forge-webinar-997-foundation-ry00fq6" data-price="prc_forge-webinar-997-foundation-97-i910fkd" href="/webinar/997-foundation?src=foundry" aria-label="Continue to checkout for FORGE Foundation, $997 today, then $97 per month">Continue to Checkout</a>
+    </article>
+  </div>
+
+  <p class="terms-note fine-print">The next page creates your account, then opens checkout. By continuing you agree to our <a href="/terms.html">Terms of Service</a>, <a href="/privacy-policy.html">Privacy Policy</a>, and <a href="/earnings-disclaimer.html">Earnings Disclaimer</a>.</p>
+
+  <p class="safety">Still have a question? <a href="https://forgedbyaris.com/book?src=foundry">Book 15 minutes with our team</a></p>
+
+  <div class="footer-note">
+    <a href="/">ForgedByAris.com</a> &nbsp;·&nbsp;
+    <a href="mailto:support@forgedbyaris.com">support@forgedbyaris.com</a>
+  </div>
+</div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  function clean(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64);
+  }
+  var ref = '';
+  try {
+    ref = window.ForgeRef && window.ForgeRef.getRef ? (window.ForgeRef.getRef(window) || '') : '';
+  } catch (err) {
+    ref = '';
+  }
+  if (!ref) ref = clean(params.get('ref'));
+  var rep = '';
+  try {
+    rep = window.ForgeRef && window.ForgeRef.getRep ? (window.ForgeRef.getRep(window) || '') : '';
+  } catch (err) {
+    rep = '';
+  }
+  if (!rep) rep = clean(params.get('rep'));
+  var sold = clean(params.get('sold_by'));
+  if (sold !== 'cart' && sold !== 'john' && sold !== 'rep') sold = '';
+  var links = document.querySelectorAll('a[data-checkout]');
+  for (var i = 0; i < links.length; i++) {
+    var href = links[i].getAttribute('href') || '';
+    var base = href.split('?')[0];
+    var query = 'src=foundry';
+    if (ref) query += '&ref=' + encodeURIComponent(ref);
+    if (rep) query += '&rep=' + encodeURIComponent(rep);
+    if (sold) query += '&sold_by=' + encodeURIComponent(sold);
+    links[i].href = base + '?' + query;
+  }
+})();
+</script>
+<script src="/assets/js/foundry-fast-action.js"></script>
+</body>
+</html>

@@ -166,6 +166,7 @@ export const config = {
     '/deal-analyzer', '/deal-analyzer.html',
     '/deal-network', '/deal-network.html',
     '/capital-radar', '/capital-radar.html',
+    '/lender-directory', '/lender-directory.html',
     '/market-oracle', '/market-oracle.html',
     '/education', '/education.html',
     '/unlocks/rookie', '/unlocks/rookie.html',

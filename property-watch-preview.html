@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Property Watches preview | FORGE</title>
+<link rel="icon" href="/assets/logo-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/property-watches.css">
+<style>
+  :root { --black:#0D1B2A; --navy:#0f2035; --orange:#FF6B2B; --gold:#C89B3C; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; max-width: 100%; overflow-x: hidden; background: var(--black); color: #fff; font-family: Inter, sans-serif; }
+  main { min-width: 0; max-width: 100%; }
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; background: var(--navy); padding: 20px 14px; border-right: 1px solid rgba(255,255,255,0.06); }
+  .sidebar img { width: 140px; }
+  .nav { display: block; color: #9CA3AF; text-decoration: none; padding: 9px 10px; border-radius: 6px; font-size: 13px; }
+  .nav.active { background: rgba(255,107,43,0.12); color: var(--orange); }
+  main { flex: 1; padding: 28px 32px 48px; }
+  h1 { font-family: 'Bebas Neue', sans-serif; letter-spacing: 2px; margin: 0; font-size: 32px; }
+  .sub { color: #9CA3AF; font-size: 13px; margin-top: 4px; overflow-wrap: anywhere; }
+  .search-card { background: #13283f; border: 1px solid rgba(200,155,60,0.25); border-radius: 12px; padding: 16px; max-width: 360px; }
+  .search-card label { font-size: 10px; letter-spacing: 1.4px; color: var(--gold); }
+  .search-card input { width: 100%; margin-top: 8px; background: #0D1B2A; border: 1px solid rgba(255,255,255,0.1); color: #fff; border-radius: 6px; padding: 10px 12px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row button { flex: 1; border-radius: 6px; padding: 10px; font-weight: 700; }
+  .go { background: var(--orange); color: #fff; border: 0; }
+  .clear { background: transparent; color: #E5E7EB; border: 1px solid rgba(255,255,255,0.14); }
+  #pw-search[hidden], #pw-watches[hidden] { display: none; }
+  .banner { font-size: 12px; color: #9CA3AF; margin-bottom: 12px; }
+  @media (max-width: 800px) {
+    .sidebar { display: none; }
+    main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <img src="/assets/forge-logo-wide.png" alt="FORGE">
+    <a class="nav active" href="property-watch-preview.html">Property Search</a>
+    <a class="nav" href="property-search.html">Live Property Search</a>
+  </aside>
+  <main>
+    <div class="banner">Mockup — example data. Memberstack login does not work on deploy previews, so this page is the reviewable watch flow. Nothing here buys records or sends email.</div>
+    <h1>PROPERTY SEARCH</h1>
+    <div class="sub">Find motivated sellers by city, state, ZIP, or address — pick a lead type, get a map and a working list.</div>
+    <div class="ps-tabs" style="margin-top:18px;">
+      <button type="button" class="ps-tab" id="tab-search">Search</button>
+      <button type="button" class="ps-tab active" id="tab-watches">My Watches <span class="ps-tab-badge">3</span></button>
+    </div>
+    <section id="pw-search" hidden>
+      <div class="search-card">
+        <label>SEARCH ANY MARKET</label>
+        <input id="pw-market" value="Milwaukee, WI" readonly>
+        <div class="row">
+          <button class="go" type="button">Search</button>
+          <button class="clear" type="button">Clear Search</button>
+        </div>
+        <button type="button" class="ps-watch-btn" data-pw-open data-pw-anchor style="width:100%;margin-top:10px;background:transparent;color:#C89B3C;border:1px solid rgba(200,155,60,0.7);border-radius:8px;padding:10px;font-weight:700;cursor:pointer;">Watch This Area</button>
+        <p class="sub">Strategies on this example: Pre-Foreclosures and Active Listing. A watch matches if a property fits any of them.</p>
+      </div>
+    </section>
+    <section id="pw-watches">
+      <div data-pw-panel></div>
+    </section>
+    <h2 style="font-family:'Bebas Neue',sans-serif;letter-spacing:1px;margin-top:36px;">Digest email</h2>
+    <p class="sub" data-pw-email-note>The same three matches as My Watches. Email alerts are coming soon.</p>
+    <div data-pw-email></div>
+  </main>
+</div>
+<script src="/assets/js/lead-filters.js"></script>
+<script src="/assets/js/property-watch-shared.js"></script>
+<script src="/assets/js/property-watches-ui.js"></script>
+<script>
+  var search = document.getElementById('tab-search');
+  var watches = document.getElementById('tab-watches');
+  var searchPane = document.getElementById('pw-search');
+  var watchPane = document.getElementById('pw-watches');
+  function show(which) {
+    var onSearch = which === 'search';
+    search.classList.toggle('active', onSearch);
+    watches.classList.toggle('active', !onSearch);
+    searchPane.hidden = !onSearch;
+    watchPane.hidden = onSearch;
+  }
+  search.addEventListener('click', function () { show('search'); });
+  watches.addEventListener('click', function () { show('watches'); });
+  window.ForgePropertyWatches.renderPreview(document);
+</script>
+</body>
+</html>

@@ -37,19 +37,19 @@ test('feed is dated, linked, and free of vendor names', () => {
   assert.equal(comps.requires, 'empire');
   assert.match(comps.description, /estimate from recorded sales, not an appraisal/);
   assert.equal(items.some((item) => /skip trace|document image/i.test(item.title + item.description)), false);
-  assert.equal(whatsNew.newestId(items), 'aris-member-memory');
+  assert.equal(whatsNew.newestId(items), 'lender-directory-private-lenders');
 });
 
 test('dismissal is per member and follows the newest item id', () => {
   const items = JSON.parse(read('assets/whats-new.json'));
   const storage = memoryStorage();
   assert.equal(whatsNew.isDismissed(storage, 'mem_a', items), false);
-  assert.equal(whatsNew.dismiss(storage, 'mem_a', items), 'aris-member-memory');
-  assert.equal(storage.dump()[whatsNew.memberKey('mem_a')], 'aris-member-memory');
+  assert.equal(whatsNew.dismiss(storage, 'mem_a', items), 'lender-directory-private-lenders');
+  assert.equal(storage.dump()[whatsNew.memberKey('mem_a')], 'lender-directory-private-lenders');
   assert.equal(whatsNew.isDismissed(storage, 'mem_a', items), true);
   assert.equal(whatsNew.isDismissed(storage, 'mem_b', items), false);
 
-  const newer = [{ id: 'next-feature', date: '2026-12-01', title: 'Next', description: 'Later.', link: 'dashboard.html' }].concat(items);
+  const newer = [{ id: 'next-feature', date: '2026-12-20', title: 'Next', description: 'Later.', link: 'dashboard.html' }].concat(items);
   assert.equal(whatsNew.newestId(newer), 'next-feature');
   assert.equal(whatsNew.isDismissed(storage, 'mem_a', newer), false);
 });
@@ -122,7 +122,7 @@ test('mount shows the panel, dismisses it for that member, and wires upgrade', (
   grid._fn({ target: { closest: function () { return {}; } } });
   assert.deepEqual(clicks, ['upgrade']);
   button._fn();
-  dismissed = section.hidden === true && storage.dump()[whatsNew.memberKey('mem_foundation')] === 'aris-member-memory';
+  dismissed = section.hidden === true && storage.dump()[whatsNew.memberKey('mem_foundation')] === 'lender-directory-private-lenders';
   assert.equal(dismissed, true);
   const again = whatsNew.mount({
     section: { hidden: false, style: { display: '' } },
@@ -177,17 +177,35 @@ test('public pages describe live capabilities and keep the comp disclaimer', () 
   }
   assert.match(index, /past chats, markets, deals, goals, and buy box/i);
   assert.match(index, /Past chats/);
+  assert.match(index, /Download PDF, Save to Deal, or Share a response/);
+  assert.equal(/Talk Mode|Marketing/.test(index), false);
   assert.match(index, /lease option, subject-to, and loan assumption/i);
   assert.match(index, /capital stack/i);
   assert.match(index, /Loan and lien records/i);
+  assert.match(index, /estimated loan maturity dates/);
+  assert.match(index, /Get Owner Contact Info \(skip tracing, Empire\)/);
+  assert.match(index, /Comp a Property/);
+  assert.match(index, /property details \(Empire\)/);
   assert.match(index, /FORGE Cast/);
   assert.match(index, /estimate from recorded sales, not an appraisal/);
-  assert.equal(/skip-?trac/i.test(index), false);
+  assert.match(index, /ELEVEN TOOLS\. ONE AI PARTNER\./);
+  assert.match(index, /Eleven tools\. One login\./);
+  assert.equal(/TEN TOOLS|Ten tools|\b10 tools\b/.test(index), false);
+  assert.equal((index.match(/class="card tool-card"/g) || []).length, 11);
+  assert.match(index, /Lender Directory/);
+  assert.match(index, /Video Lesson Library/);
+  assert.match(index, /18-lesson Fix &amp; Flip path/);
+  assert.equal(/A curriculum, not a video library/.test(index), false);
   assert.match(about, /Past chats/);
   assert.match(founding, /past chats/i);
+  assert.equal(/ELEVEN TOOLS|Lender Directory/.test(founding), false);
+  assert.match(salesPrompt, /Eleven tools, one AI partner/);
+  assert.equal(/Ten tools/.test(salesPrompt), false);
   assert.match(salesPrompt, /Property Search — live/);
   assert.equal(/Property Search \(coming soon\)/.test(salesPrompt), false);
   assert.equal(/skip-traced/i.test(salesPrompt), false);
+  assert.match(salesPrompt, /Get Owner Contact Info \(skip tracing\)/);
   assert.match(salesPrompt, /estimate, not an appraisal/);
+  assert.match(salesPrompt, /11\. Lender Directory/);
   assert.match(sales, /A FORGE ARV is an estimate, not an appraisal/);
 });

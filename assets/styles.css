@@ -584,6 +584,15 @@ img { max-width: 100%; display: block; }
 @media (max-width: 720px) {
   .tools-layout .grid-5 { grid-template-columns: 1fr; }
 }
+/* Eleven cards. Desktop is two columns beside the screenshots, so the last
+   card would sit alone on the left. Center it at the width of one column. */
+@media (min-width: 1021px) {
+  .tools-layout .grid-5 > .tool-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    width: calc((100% - var(--gap)) / 2);
+    justify-self: center;
+  }
+}
 
 .tool-card { padding: 22px 18px; }
 .tool-card svg { margin-bottom: 12px; }
@@ -772,7 +781,7 @@ p.body-copy { font-size: 15px; color: var(--light-grey); line-height: 1.85; marg
 
 /* ===================================================================
    ANNOUNCEMENT BARS (homepage). Two stacked promos: evergreen weekly
-   Group Coaching, and the live weekly webinar. Navy bar, bold white
+   Group Coaching, and The Foundry live session. Navy bar, bold white
    sentence, gold-outlined pill. Each row dismisses on its own.
    =================================================================== */
 .announcement-bar {

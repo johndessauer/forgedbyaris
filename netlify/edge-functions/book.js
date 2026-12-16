@@ -1,7 +1,9 @@
-// /book used to be a Netlify 302 that forwarded the query string unchanged.
-// GHL only stores standard utm_* keys on the contact, so src and ref were
-// left on lastAttributionSource.url. This keeps those params and adds the
-// matching UTM keys when the caller did not already set them.
+// /book used to 302 to the GHL calendar. The visitor then left
+// forgedbyaris.com, so the Meta pixel could not see the page or a completed
+// booking. This serves a full-viewport page on our domain, embeds the same
+// widget, and keeps src/ref/utm on the iframe URL. GHL still stores the
+// standard utm_* keys. meta-booking.js listens for the widget's
+// msgsndr-booking-complete postMessage.
 
 const WIDGET = 'https://api.leadconnectorhq.com/widget/booking/JlM6SoqbqCKmDois6PHx';
 const MAX = 64;
@@ -27,12 +29,43 @@ function bookLocation(search) {
   return next ? WIDGET + '?' + next : WIDGET;
 }
 
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function bookPage(widgetUrl) {
+  const src = escapeAttr(widgetUrl);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Book a call | FORGE</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<script src="/assets/js/meta-pixel.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0D1B2A; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<iframe title="Book a call with FORGE" src="${src}"></iframe>
+<script src="/assets/js/meta-booking.js"></script>
+</body>
+</html>`;
+}
+
 export default async function book(request) {
   const url = new URL(request.url);
-  return new Response(null, {
-    status: 302,
+  return new Response(bookPage(bookLocation(url.search)), {
+    status: 200,
     headers: {
-      Location: bookLocation(url.search),
+      'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
     },
   });
@@ -42,4 +75,4 @@ export const config = {
   path: ['/book', '/book/'],
 };
 
-export { WIDGET, bookLocation, sanitize };
+export { WIDGET, bookLocation, bookPage, sanitize };
