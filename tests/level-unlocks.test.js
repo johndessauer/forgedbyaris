@@ -334,7 +334,7 @@ test('Divide & Conquer is a Mogul lesson with the thumbnail, and the player stay
   const openCard = openMogul.slice(openLessonAt, openStatusAt);
   assert.match(openCard, /data-state="unlocked"/);
   assert.match(openCard, /src="\/assets\/mogul-divide-and-conquer-thumbnail\.png"/);
-  assert.match(openCard, /alt="Lesson thumbnail: Divide &amp; Conquer, a Mogul unlock. Buy wholesale, sell retail. A \$2\.5M project in Lafayette, Indiana."/);
+  assert.match(openCard, /alt="Lesson thumbnail: Divide &amp; Conquer, a Mogul unlock. Buy wholesale, sell retail. A \$2\.5M profit in Lafayette, Indiana."/);
   assert.match(openCard, /data-video-embed="https:\/\/www\.youtube-nocookie\.com\/embed\/uGEbgg8znAI\?rel=0&amp;cc_load_policy=0"/);
   assert.match(openCard, />Watch the lesson</);
   assert.doesNotMatch(openCard, /Earn Mogul badge to unlock/);

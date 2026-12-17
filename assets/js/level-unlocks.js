@@ -128,7 +128,7 @@
       blocksProgress: false,
       eyebrow: 'Mogul unlock',
       title: 'Divide & Conquer',
-      body: 'Watch the Mogul lesson on buying wholesale and selling retail, including the $2.5M project in Lafayette, Indiana. This does not change your lessons or your level.',
+      body: 'Watch the Mogul lesson on buying wholesale and selling retail, including the $2.5M profit in Lafayette, Indiana. This does not change your lessons or your level.',
       lockedBody: 'Divide & Conquer stays locked until the Mogul badge is earned. The other Mogul perks are noted below.',
       lockedCta: 'Earn Mogul badge to unlock',
       disclosure: 'Educational overview only.',
@@ -140,7 +140,7 @@
       external: false,
       cover: {
         src: '/assets/mogul-divide-and-conquer-thumbnail.png',
-        alt: 'Lesson thumbnail: Divide & Conquer, a Mogul unlock. Buy wholesale, sell retail. A $2.5M project in Lafayette, Indiana.',
+        alt: 'Lesson thumbnail: Divide & Conquer, a Mogul unlock. Buy wholesale, sell retail. A $2.5M profit in Lafayette, Indiana.',
         width: 1280,
         height: 720,
         kind: 'thumb',
