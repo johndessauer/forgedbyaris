@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Level Unlocks — FORGE | Powered by ARIS</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://static.memberstack.com/scripts/v1/memberstack.js" data-memberstack-app="app_cmr41qq5500q80tsx94pj61rc" defer></script>
+<script src="/assets/js/level-unlocks.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --black:#0D1B2A;
+  --navy:#0f2035;
+  --navy-light:#162840;
+  --navy-mid:#1a3350;
+  --orange:#FF6B2B;
+  --orange-dim:rgba(255,107,43,0.12);
+  --gold:#C89B3C;
+  --gold-dim:rgba(200,155,60,0.15);
+  --cream:#F7F5F0;
+  --white:#FFFFFF;
+  --grey:#6B7280;
+  --grey-light:#9CA3AF;
+  --border:rgba(200,155,60,0.18);
+  --border-sub:rgba(255,255,255,0.06);
+  --sidebar-w:260px;
+}
+html,body{height:100%;background:var(--black);color:var(--white);font-family:'Inter',sans-serif;overflow:hidden}
+.app{display:flex;height:100vh;width:100vw}
+.sidebar{width:var(--sidebar-w);min-width:var(--sidebar-w);background:var(--navy);border-right:1px solid var(--border-sub);display:flex;flex-direction:column;overflow:auto}
+.sidebar-logo{padding:24px 20px 20px;border-bottom:1px solid var(--border-sub);display:flex;align-items:center;gap:12px}
+.logo-mark{width:144px;height:144px;background:transparent;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-mark img{width:100%;height:100%;object-fit:contain;display:block}
+.sidebar-section{padding:20px 14px 8px}
+.sidebar-section-label{font-size:9px;letter-spacing:2.5px;text-transform:uppercase;color:var(--grey);padding:0 6px;margin-bottom:6px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;color:var(--grey-light);transition:background .15s,color .15s;text-decoration:none;user-select:none}
+.nav-item:hover{background:var(--border-sub);color:var(--white)}
+.nav-item.active{background:var(--orange-dim);color:var(--orange);border:1px solid rgba(255,107,43,0.2)}
+.nav-icon{font-size:15px;width:18px;text-align:center;flex-shrink:0}
+.sidebar-footer{margin-top:auto;padding:16px 14px;border-top:1px solid var(--border-sub)}
+.profile-chip{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;background:var(--border-sub);cursor:pointer;transition:background .15s}
+.profile-chip:hover{background:var(--navy-mid)}
+.user-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a07820);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--black);overflow:hidden;border:2px solid var(--gold);flex-shrink:0}
+.user-avatar img{width:100%;height:100%;object-fit:cover}
+.user-info{line-height:1.2;min-width:0}
+.user-name{font-size:12px;font-weight:600;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-tier{font-size:10px;color:var(--gold);letter-spacing:1px;text-transform:uppercase}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:#0D1B2A}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--border-sub);flex-shrink:0}
+.topbar-left{display:flex;align-items:center;gap:14px}
+.topbar-avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a07820);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--black);overflow:hidden;border:2px solid var(--gold);flex-shrink:0}
+.topbar-avatar img{width:100%;height:100%;object-fit:cover}
+.topbar-greeting{line-height:1.2}
+.topbar-welcome{font-size:11px;color:var(--grey);letter-spacing:1px}
+.topbar-name{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:3px;color:var(--cream)}
+.topbar-date{font-size:11px;color:var(--grey)}
+.hub-scroll{flex:1;overflow-y:auto;padding:28px 32px 48px}
+.hub-scroll::-webkit-scrollbar{width:4px}
+.hub-scroll::-webkit-scrollbar-thumb{background:var(--border-sub);border-radius:2px}
+.page-eyebrow{font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+.page-title{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:48px;letter-spacing:1px;line-height:0.95;color:var(--cream);margin:0 0 10px}
+.page-title span{color:var(--gold)}
+.page-lede{max-width:68ch;font-size:14px;line-height:1.6;color:var(--grey-light);margin:0 0 22px}
+.hub-loading{font-size:14px;color:var(--grey-light)}
+@media (max-width:800px){
+  .app{display:block;height:auto;min-height:100vh;overflow:auto}
+  html,body{overflow:auto}
+  .sidebar{width:100%;min-width:0;border-right:0;border-bottom:1px solid var(--border-sub)}
+  .logo-mark{width:96px;height:96px}
+  .hub-scroll{padding:20px 16px 40px}
+  .page-title{font-size:40px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <a class="logo-mark" href="dashboard.html"><img src="/assets/forge-logo-wide.png" alt="FORGE"></a>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Navigation</div>
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon">🏠</span>Dashboard</a>
+      <a class="nav-item" href="aris-coach.html"><span class="nav-icon">⚡</span>ARIS AI Coach</a>
+      <a class="nav-item" href="deal-analyzer.html"><span class="nav-icon">🔍</span>Deal Analyzer</a>
+      <a class="nav-item" href="property-search.html"><span class="nav-icon">📍</span>Property Search</a>
+      <a class="nav-item" href="crm.html"><span class="nav-icon">📋</span>Deal CRM</a>
+      <a class="nav-item" href="deal-network.html"><span class="nav-icon">🤝</span>Deal Network</a>
+      <a class="nav-item" href="capital-radar.html"><span class="nav-icon">🎯</span>Capital Radar</a>
+      <a class="nav-item" href="lender-directory.html"><span class="nav-icon">🏦</span>Lender Directory</a>
+      <a class="nav-item" href="market-oracle.html"><span class="nav-icon">🔮</span>Market Oracle</a>
+      <a class="nav-item" href="document-vault.html"><span class="nav-icon">📂</span>Document Vault</a>
+      <a class="nav-item" href="education.html"><span class="nav-icon">🏛</span>Education</a>
+      <div class="nav-item active"><span class="nav-icon">🔓</span>Level Unlocks</div>
+      <a class="nav-item" href="real-estate-lab.html"><span class="nav-icon">🎭</span>Real Estate Lab</a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="profile-chip" onclick="window.location.href='profile.html'">
+        <div class="user-avatar" id="sidebar-avatar"><span id="sidebar-initials">JD</span></div>
+        <div class="user-info">
+          <div class="user-name" id="sidebar-name">Member</div>
+          <div class="user-tier" id="sidebar-tier">Member</div>
+        </div>
+      </div>
+      <button onclick="handleLogout()" style="width:100%;margin-top:10px;background:transparent;border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:8px;font-size:11px;color:#6B7280;cursor:pointer;font-family:Inter,sans-serif;letter-spacing:0.5px;">Sign Out</button>
+      <a href="mailto:support@forgedbyaris.com" style="display:block;text-align:center;margin-top:8px;font-size:10px;color:#6B7280;text-decoration:none;font-family:Inter,sans-serif;letter-spacing:0.3px;">Support: support@forgedbyaris.com</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-avatar" id="topbar-avatar"><span id="topbar-initials">JD</span></div>
+        <div class="topbar-greeting">
+          <div class="topbar-welcome">Level Unlocks</div>
+          <div class="topbar-name" id="topbar-name">Member</div>
+        </div>
+      </div>
+      <div class="topbar-date" id="topbar-date"></div>
+    </div>
+    <div class="hub-scroll">
+      <p class="page-eyebrow">Rookie · Investor · Mogul</p>
+      <h1 class="page-title">Level <span>Unlocks</span></h1>
+      <p class="page-lede">Every reward you have earned stays on this page. Setting a card aside earlier does not remove it. Locked rewards show the level that opens them.</p>
+      <div id="level-unlock-hub">
+        <p class="hub-loading" id="hub-loading">Checking your levels…</p>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function setDate() {
+  var el = document.getElementById('topbar-date');
+  if (el) el.textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function waitForMemberstack(maxWaitMs) {
+  return new Promise(function (resolve, reject) {
+    var start = Date.now();
+    (function check() {
+      if (window.$memberstackDom && window.$memberstackDom.getCurrentMember) resolve(window.$memberstackDom);
+      else if (Date.now() - start > (maxWaitMs || 6000)) reject(new Error('timeout'));
+      else setTimeout(check, 100);
+    })();
+  });
+}
+
+function hubMessage(text) {
+  var hub = document.getElementById('level-unlock-hub');
+  if (hub) hub.innerHTML = '<p class="hub-loading">' + text + '</p>';
+}
+
+async function bookCoaching(button, token) {
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  var status = button.parentElement && button.parentElement.querySelector('[data-coaching-status]');
+  if (status) status.textContent = 'Opening the booking page…';
+  try {
+    var res = await fetch('/api/book-download?book=apartment-confidential&part=coaching', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    var data = {};
+    try { data = await res.json(); } catch (err) { data = {}; }
+    if (!res.ok || !data.url) {
+      if (status) status.textContent = (data && data.error) || 'The booking page did not open. Try again in a moment.';
+      button.disabled = false;
+      return;
+    }
+    window.open(data.url, '_blank', 'noopener');
+    if (status) status.textContent = 'Your booking page should open in a new tab.';
+    button.disabled = false;
+  } catch (err) {
+    if (status) status.textContent = 'The booking page did not open. Try again in a moment.';
+    button.disabled = false;
+  }
+}
+
+function bindCoaching(root, token) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  var buttons = root.querySelectorAll('[data-coaching-book]');
+  Array.prototype.forEach.call(buttons, function (button) {
+    button.addEventListener('click', function () { bookCoaching(button, token); });
+  });
+}
+
+async function loadHub(token) {
+  var res = await fetch('/api/education-data?action=list', {
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  if (!res.ok) throw new Error('badges');
+  var list = await res.json();
+  var hub = document.getElementById('level-unlock-hub');
+  if (window.ForgeLevelUnlocks) {
+    ForgeLevelUnlocks.renderHub(hub, list.badges || {});
+    bindCoaching(hub, token);
+  }
+}
+
+window.addEventListener('load', async function () {
+  setDate();
+  try {
+    var memberstack = await waitForMemberstack();
+    var memberRes = await memberstack.getCurrentMember();
+    var member = memberRes && memberRes.data;
+    if (!member) {
+      window.location.href = 'login.html';
+      return;
+    }
+    var FOUNDING_MEMBER_PRICE_IDS = ['prc_497-97-3m13d01j8', 'prc_247-97-ne13e01d6', 'prc_997-97-5fmt0nr5', 'prc_-97-direct-ka9b0lq3'];
+    var FOUNDING_MEMBER_PLAN_ID = 'pln_founding-member-a1p70rff';
+    var FOUNDING_MEMBER_VIP_PLAN_ID = 'pln_founding-member-vip--mzs707z3';
+    var FORGE_ZERO_PLAN_ID = 'pln_forge-zero-psnx0aea';
+    var EMPIRE_PLAN_ID = 'pln_empire--871c00ah3';
+    var FOUNDATION_EMPIRE_PLAN_ID = 'pln_foundation-empire-eh1bv0h3e';
+    var FOUNDATION_EMPIRE_MANUAL_PLAN_ID = 'pln_foundation-empire-manual--ztoj0c72';
+    var FOUNDATION_PLAN_ID = 'pln_foundation--s11cv0hs9';
+    var WEBINAR_997_FOUNDATION_PLAN_ID = 'pln_forge-webinar-997-foundation-ry00fq6';
+    var FOUNDATION_180_PLAN_ID = 'pln_foundation-180-month-payment-plan--gy4q09u4';
+    var FORTIVA_1997_PLAN_ID = 'pln_fortiva-foundation-1997-xt5g037j';
+    var FORTIVA_1497_PLAN_ID = 'pln_fortiva-foundation-1497-3k4v0yug';
+    var FWN_LAUNCH_PLAN_ID = 'pln_forge-launch-fwn--md00xzj';
+    var FWN_ACCELERATOR_PLAN_ID = 'pln_forge-accelerator-fwn--dz20xmt';
+    var FWN_997_PLAN_ID = 'pln_forge-fwn-997-9x30xu2';
+    var FWN_1797_PLAN_ID = 'pln_forge-fwn-1-797-es40xk6';
+    var WEBINAR_997_PLAN_ID = 'pln_forge-webinar-997-lw00b81';
+    var WEBINAR_1797_PLAN_ID = 'pln_forge-webinar-1-797-uf10b07';
+    var WEBINAR_2997_RICH_PLAN_ID = 'pln_forge-webinar-2-997-empire-rich-groves-k90037e';
+    var hasActiveMembership = (member.planConnections || []).some(
+      function (pc) {
+        return (FOUNDING_MEMBER_PRICE_IDS.indexOf(pc.payment && pc.payment.priceId) !== -1 || pc.planId === FORGE_ZERO_PLAN_ID || pc.planId === FOUNDATION_PLAN_ID || pc.planId === WEBINAR_997_FOUNDATION_PLAN_ID || pc.planId === FOUNDATION_180_PLAN_ID || pc.planId === FOUNDATION_EMPIRE_PLAN_ID || pc.planId === FOUNDATION_EMPIRE_MANUAL_PLAN_ID || pc.planId === FORTIVA_1997_PLAN_ID || pc.planId === FORTIVA_1497_PLAN_ID || pc.planId === FOUNDING_MEMBER_PLAN_ID || pc.planId === FOUNDING_MEMBER_VIP_PLAN_ID || pc.planId === FWN_LAUNCH_PLAN_ID || pc.planId === FWN_ACCELERATOR_PLAN_ID || pc.planId === FWN_997_PLAN_ID || pc.planId === FWN_1797_PLAN_ID || pc.planId === WEBINAR_997_PLAN_ID || pc.planId === WEBINAR_1797_PLAN_ID || pc.planId === WEBINAR_2997_RICH_PLAN_ID) && (pc.status === 'ACTIVE' || pc.status === 'TRIALING');
+      }
+    );
+    if (!hasActiveMembership) {
+      var planNeedsPayment = (member.planConnections || []).some(function (pc) {
+        if (!pc) return false;
+        var status = String(pc.status || '').toUpperCase();
+        return status !== 'ACTIVE' && status !== 'TRIALING';
+      });
+      window.location.href = planNeedsPayment ? 'billing.html?payment=failed' : 'signup.html';
+      return;
+    }
+    var activeConn = (member.planConnections || []).find(function (pc) {
+      return (FOUNDING_MEMBER_PRICE_IDS.indexOf(pc.payment && pc.payment.priceId) !== -1 || pc.planId === FORGE_ZERO_PLAN_ID || pc.planId === FOUNDATION_PLAN_ID || pc.planId === WEBINAR_997_FOUNDATION_PLAN_ID || pc.planId === FOUNDATION_180_PLAN_ID || pc.planId === FOUNDATION_EMPIRE_PLAN_ID || pc.planId === FOUNDATION_EMPIRE_MANUAL_PLAN_ID || pc.planId === FORTIVA_1997_PLAN_ID || pc.planId === FORTIVA_1497_PLAN_ID || pc.planId === FOUNDING_MEMBER_PLAN_ID || pc.planId === FOUNDING_MEMBER_VIP_PLAN_ID || pc.planId === FWN_LAUNCH_PLAN_ID || pc.planId === FWN_ACCELERATOR_PLAN_ID || pc.planId === FWN_997_PLAN_ID || pc.planId === FWN_1797_PLAN_ID || pc.planId === WEBINAR_997_PLAN_ID || pc.planId === WEBINAR_1797_PLAN_ID || pc.planId === WEBINAR_2997_RICH_PLAN_ID) && (pc.status === 'ACTIVE' || pc.status === 'TRIALING');
+    });
+    var PLAN_NAME_OVERRIDES = {};
+    PLAN_NAME_OVERRIDES[FORGE_ZERO_PLAN_ID] = 'FORGE Zero';
+    PLAN_NAME_OVERRIDES[FOUNDATION_PLAN_ID] = 'Foundation';
+    PLAN_NAME_OVERRIDES[WEBINAR_997_FOUNDATION_PLAN_ID] = 'Foundation';
+    PLAN_NAME_OVERRIDES[FOUNDATION_180_PLAN_ID] = 'Foundation';
+    PLAN_NAME_OVERRIDES[FORTIVA_1997_PLAN_ID] = 'Foundation';
+    PLAN_NAME_OVERRIDES[FORTIVA_1497_PLAN_ID] = 'Foundation';
+    PLAN_NAME_OVERRIDES[FOUNDATION_EMPIRE_PLAN_ID] = 'Foundation & Empire';
+    PLAN_NAME_OVERRIDES[FOUNDATION_EMPIRE_MANUAL_PLAN_ID] = 'Foundation & Empire';
+    PLAN_NAME_OVERRIDES[EMPIRE_PLAN_ID] = 'Empire';
+    PLAN_NAME_OVERRIDES[FOUNDING_MEMBER_PLAN_ID] = 'Founding Member';
+    PLAN_NAME_OVERRIDES[FOUNDING_MEMBER_VIP_PLAN_ID] = 'Founding Member VIP';
+    PLAN_NAME_OVERRIDES[FWN_LAUNCH_PLAN_ID] = 'FORGE Launch';
+    PLAN_NAME_OVERRIDES[FWN_ACCELERATOR_PLAN_ID] = 'FORGE Accelerator';
+    PLAN_NAME_OVERRIDES[FWN_997_PLAN_ID] = 'FORGE 997';
+    PLAN_NAME_OVERRIDES[FWN_1797_PLAN_ID] = 'FORGE 1,797';
+    PLAN_NAME_OVERRIDES[WEBINAR_997_PLAN_ID] = 'FORGE Webinar 997';
+    PLAN_NAME_OVERRIDES[WEBINAR_1797_PLAN_ID] = 'FORGE Webinar 1,797';
+    PLAN_NAME_OVERRIDES[WEBINAR_2997_RICH_PLAN_ID] = 'FORGE Webinar 2,997 (Rich Groves)';
+    var baseConnHasEmpireBuiltIn = activeConn && (
+      activeConn.planId === FOUNDATION_EMPIRE_PLAN_ID ||
+      activeConn.planId === FOUNDATION_EMPIRE_MANUAL_PLAN_ID ||
+      FOUNDING_MEMBER_PRICE_IDS.indexOf(activeConn.payment && activeConn.payment.priceId) !== -1 ||
+      activeConn.planId === FORGE_ZERO_PLAN_ID ||
+      activeConn.planId === FOUNDING_MEMBER_PLAN_ID ||
+      activeConn.planId === FOUNDING_MEMBER_VIP_PLAN_ID ||
+      activeConn.planId === FWN_LAUNCH_PLAN_ID ||
+      activeConn.planId === FWN_ACCELERATOR_PLAN_ID ||
+      activeConn.planId === FWN_997_PLAN_ID ||
+      activeConn.planId === FWN_1797_PLAN_ID ||
+      activeConn.planId === WEBINAR_997_PLAN_ID ||
+      activeConn.planId === WEBINAR_1797_PLAN_ID ||
+      activeConn.planId === WEBINAR_2997_RICH_PLAN_ID
+    );
+    var hasSeparateEmpireConn = (member.planConnections || []).some(function (pc) {
+      return pc.planId === EMPIRE_PLAN_ID && (pc.status === 'ACTIVE' || pc.status === 'TRIALING');
+    });
+    var baseName = PLAN_NAME_OVERRIDES[activeConn && activeConn.planId] || 'Member';
+    var planName = (hasSeparateEmpireConn && !baseConnHasEmpireBuiltIn) ? (baseName + ' + Empire') : baseName;
+    var customFields = member.customFields || {};
+    var fullName = customFields['full-name'] || (customFields['first-name'] ? customFields['first-name'] + ' ' + (customFields['last-name'] || '') : null) || (member.auth && member.auth.email) || 'Member';
+    var nameEl = document.getElementById('sidebar-name');
+    if (nameEl) nameEl.textContent = fullName;
+    var topbarNameEl = document.getElementById('topbar-name');
+    if (topbarNameEl) topbarNameEl.textContent = fullName;
+    var parts = String(fullName).trim().split(/\s+/).filter(Boolean);
+    var letters = parts.length ? (parts[0].charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase() : '';
+    ['sidebar-initials', 'topbar-initials'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && letters) el.textContent = letters;
+    });
+    var tierEl = document.getElementById('sidebar-tier');
+    if (tierEl) tierEl.textContent = planName;
+    var token = await memberstack.getMemberCookie();
+    await loadHub(token);
+  } catch (err) {
+    hubMessage('Could not check your levels. Refresh the page to try again.');
+  }
+});
+
+async function handleLogout() {
+  document.cookie = 'forge_ms=; Path=/; Max-Age=0; SameSite=Lax';
+  try {
+    var memberstack = window.$memberstackDom;
+    await memberstack.logout();
+  } catch (e) {}
+  window.location.href = 'login.html';
+}
+</script>
+</body>
+</html>

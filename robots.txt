@@ -26,6 +26,8 @@ Disallow: /deal-analyzer.html
 Disallow: /deal-network.html
 Disallow: /document-vault.html
 Disallow: /education.html
+Disallow: /level-unlocks.html
+Disallow: /level-unlocks
 Disallow: /education-admin.html
 Disallow: /lab-admin.html
 Disallow: /market-oracle.html

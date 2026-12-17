@@ -84,6 +84,7 @@ const SAFE_PATHS = [
   '/index.html',
   '/education',
   '/education.html',
+  '/level-unlocks.html',
   '/assets/js/level-unlocks.js',
   '/assets/styles.css',
   '/assets/whats-new.json',

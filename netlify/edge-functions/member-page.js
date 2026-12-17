@@ -169,6 +169,7 @@ export const config = {
     '/lender-directory', '/lender-directory.html',
     '/market-oracle', '/market-oracle.html',
     '/education', '/education.html',
+    '/level-unlocks', '/level-unlocks.html',
     '/unlocks/rookie', '/unlocks/rookie.html',
     '/unlocks/investor', '/unlocks/investor.html',
     '/document-vault', '/document-vault.html',
