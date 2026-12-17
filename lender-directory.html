@@ -99,6 +99,7 @@ button { font: inherit; cursor: pointer; }
     <div class="sidebar-logo">
       <a href="dashboard.html"><img src="/assets/forge-logo-wide.png" alt="FORGE"></a>
     </div>
+    <div class="sidebar-scroll">
     <div class="sidebar-section">
       <div class="sidebar-section-label">Navigation</div>
       <a class="nav-item" href="dashboard.html"><span class="nav-icon">🏠</span>Dashboard</a>
@@ -113,6 +114,31 @@ button { font: inherit; cursor: pointer; }
       <a class="nav-item" href="document-vault.html"><span class="nav-icon">📂</span>Document Vault</a>
       <a class="nav-item" href="education.html"><span class="nav-icon">🏛</span>Education</a>
       <a class="nav-item" href="real-estate-lab.html"><span class="nav-icon">🎭</span>Real Estate Lab</a>
+    </div>
+    </div>
+    <div class="sidebar-section sidebar-section-soon" data-coming-soon-nav="1">
+      <div class="sidebar-section-label">Coming Soon</div>
+      <button type="button" class="nav-item is-soon" aria-disabled="true">
+        <span class="nav-icon" aria-hidden="true">🏘️</span>
+        <span class="nav-soon-copy">
+          <span class="nav-label">Property Management</span>
+          <span class="nav-badge">Coming Soon</span>
+        </span>
+      </button>
+      <button type="button" class="nav-item is-soon" aria-disabled="true">
+        <span class="nav-icon" aria-hidden="true">📒</span>
+        <span class="nav-soon-copy">
+          <span class="nav-label">Accounting</span>
+          <span class="nav-badge">Coming Soon</span>
+        </span>
+      </button>
+      <button type="button" class="nav-item is-soon" aria-disabled="true">
+        <span class="nav-icon" aria-hidden="true">🏗️</span>
+        <span class="nav-soon-copy">
+          <span class="nav-label">Developers &amp; Contractors</span>
+          <span class="nav-badge">Coming Soon</span>
+        </span>
+      </button>
     </div>
     <div class="sidebar-footer">
       <div class="user-chip">
@@ -213,5 +239,6 @@ window.onload = async function () {
   window.ForgeLenderDirectory.start({ token: token });
 };
 </script>
+<link rel="stylesheet" href="/assets/css/coming-soon-nav.css">
 </body>
 </html>
