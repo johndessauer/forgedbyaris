@@ -1,8 +1,9 @@
 /* Upcoming core features in the member left rail.
-   These rows are not links: the tools are not built yet. */
+   These rows are not links: the tools are not built yet.
+   They sit in the same scroll region as the live links, after Marketing,
+   so a pinned block cannot cover the last live item. The profile chip
+   stays pinned under that scroll region. */
 
-/* Viewport-height rail: live links scroll, upcoming rows and the
-   profile chip stay on screen. */
 aside.sidebar {
   height: 100vh;
   max-height: 100vh;
@@ -11,6 +12,42 @@ aside.sidebar {
   position: sticky;
   top: 0;
   overflow: hidden;
+}
+
+aside.sidebar .sidebar-logo,
+aside.sidebar .logo-row {
+  flex-shrink: 0;
+  padding: 8px 16px 6px;
+}
+
+aside.sidebar .logo-mark {
+  width: 104px;
+  height: 60px;
+}
+
+aside.sidebar .sidebar-logo img,
+aside.sidebar .logo-row img,
+aside.sidebar .logo-mark img {
+  display: block;
+  max-width: 100%;
+  max-height: 56px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+aside.sidebar .sidebar-section {
+  padding: 6px 12px 2px;
+}
+
+aside.sidebar .sidebar-section-label {
+  margin-bottom: 2px;
+}
+
+aside.sidebar .nav-item {
+  gap: 8px;
+  padding: 4px 8px;
+  line-height: 1.25;
 }
 
 .sidebar-scroll {
@@ -28,11 +65,17 @@ aside.sidebar {
 
 aside.sidebar .sidebar-footer {
   flex-shrink: 0;
+  margin-top: auto;
+  padding: 8px 12px;
+}
+
+aside.sidebar .profile-chip,
+aside.sidebar .user-chip {
+  padding: 6px 8px;
 }
 
 .sidebar-section.sidebar-section-soon {
-  flex-shrink: 0;
-  padding-top: 12px;
+  padding: 6px 12px 4px;
   margin-top: 4px;
   border-top: 1px solid var(--border-sub, rgba(255, 255, 255, 0.06));
 }
@@ -41,12 +84,14 @@ aside.sidebar .sidebar-footer {
   align-items: flex-start;
   width: 100%;
   margin: 0;
+  padding: 3px 8px;
   background: transparent;
   border: 0;
   color: var(--grey-light, #9CA3AF);
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.25;
   text-align: left;
   cursor: default;
   appearance: none;
@@ -69,19 +114,19 @@ aside.sidebar .sidebar-footer {
   width: 18px;
   text-align: center;
   flex-shrink: 0;
-  line-height: 1.35;
+  line-height: 1.25;
 }
 
 .sidebar-section-soon .nav-soon-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
 }
 
 .sidebar-section-soon .nav-label {
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .sidebar-section-soon .nav-badge {
@@ -91,7 +136,7 @@ aside.sidebar .sidebar-footer {
   text-transform: uppercase;
   background: var(--border-sub, rgba(255, 255, 255, 0.06));
   color: var(--grey, #6B7280);
-  padding: 2px 6px;
+  padding: 1px 5px;
   border-radius: 3px;
   white-space: nowrap;
   flex-shrink: 0;
