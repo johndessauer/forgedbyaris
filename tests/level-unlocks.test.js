@@ -246,6 +246,36 @@ test('the hub keeps dismissed IRA cards and shows locked rewards', () => {
   assert.match(ready, /not live on this page yet/);
 });
 
+test('hub headings show the same Rookie, Investor, and Mogul badge icons as the member pages', () => {
+  const icons = [
+    ['rookie', 'Rookie', '🔰'],
+    ['investor', 'Investor', '💼'],
+    ['mogul', 'Mogul', '👑'],
+  ];
+  const hub = unlocks.hubMarkup({ mogul: true });
+  for (const [id, label, icon] of icons) {
+    const start = hub.indexOf(`data-level="${id}"`);
+    const section = hub.slice(start, hub.indexOf('level-hub__cards', start));
+    const badgeAt = section.indexOf('level-hub__badge');
+    const labelAt = section.indexOf(`${label} Unlocks`);
+    assert.ok(badgeAt >= 0 && labelAt > badgeAt, id);
+    assert.match(section, new RegExp(`class="level-hub__badge" aria-hidden="true">${icon}</span>`));
+    assert.match(section, new RegExp(`class="level-hub__label">${label} Unlocks</span>`));
+  }
+  assert.match(unlocks.CSS, /\.level-hub__title\{[^}]*display:flex[^}]*align-items:center/);
+  assert.match(unlocks.CSS, /\.level-hub__badge\{[^}]*align-items:center/);
+  assert.match(unlocks.CSS, /@media \(max-width:640px\)\{\.level-hub__title\{gap:10px/);
+
+  for (const page of ['dashboard.html', 'education.html', 'profile.html']) {
+    const html = read(page);
+    for (const [, , icon] of icons) assert.ok(html.includes(icon), page);
+  }
+  const why = read('why-forge.html');
+  assert.match(why, /&#129297;/);
+  assert.match(why, /&#128188;/);
+  assert.match(why, /&#128081;/);
+});
+
 test('the IRA lesson card shows the lesson thumbnail beside the book covers', () => {
   const lesson = findUnlock('rookie-ira-lesson');
   assert.equal(lesson.cover.src, '/assets/rookie-ira-lesson-thumbnail.png');
