@@ -27,6 +27,8 @@
  * player matches the Rookie IRA lesson: youtube-nocookie embed, rel=0,
  * and cc_load_policy=0 so captions stay off until the member turns them on.
  * The other Mogul perks are still noted on the hub and are not live links.
+ * Each hub heading uses the same badge glyph as Dashboard, Education, and
+ * Profile: Rookie 🔰, Investor 💼, Mogul 👑.
  */
 (function (root, factory) {
   var api = factory();
@@ -188,10 +190,11 @@
     },
   ];
 
+  // Same glyphs as the member badge chips on dashboard.html, education.html, and profile.html.
   var LEVELS = [
-    { id: 'rookie', label: 'Rookie' },
-    { id: 'investor', label: 'Investor' },
-    { id: 'mogul', label: 'Mogul' },
+    { id: 'rookie', label: 'Rookie', icon: '🔰' },
+    { id: 'investor', label: 'Investor', icon: '💼' },
+    { id: 'mogul', label: 'Mogul', icon: '👑' },
   ];
 
   function escapeHtml(str) {
@@ -456,7 +459,10 @@
       return '<section class="level-hub__section" data-level="' + escapeHtml(level.id) + '" data-state="' +
         (earned ? 'unlocked' : 'locked') + '">' +
         '<header class="level-hub__head">' +
-          '<h2 class="level-hub__title">' + escapeHtml(level.label) + ' Unlocks</h2>' +
+          '<h2 class="level-hub__title">' +
+            '<span class="level-hub__badge" aria-hidden="true">' + escapeHtml(level.icon) + '</span>' +
+            '<span class="level-hub__label">' + escapeHtml(level.label) + ' Unlocks</span>' +
+          '</h2>' +
           '<span class="level-hub__state ' + (earned ? 'is-unlocked' : 'is-locked') + '">' +
             (earned ? 'Unlocked' : 'Locked') +
           '</span>' +
@@ -530,8 +536,11 @@
     'font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:1.2px;text-decoration:none;padding:12px 18px;border-radius:8px;white-space:nowrap;}',
     '.level-unlock-entry__cta:hover{filter:brightness(1.06);}',
     '.level-hub{display:flex;flex-direction:column;gap:28px;}',
-    '.level-hub__head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;}',
-    '.level-hub__title{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:32px;letter-spacing:1px;color:#F7F5F0;margin:0;}',
+    '.level-hub__head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}',
+    '.level-hub__title{display:flex;align-items:center;gap:12px;min-width:0;margin:0;font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:32px;letter-spacing:1px;line-height:1;color:#F7F5F0;}',
+    '.level-hub__badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:36px;height:36px;font-size:28px;line-height:1;letter-spacing:0;}',
+    '.level-hub__label{min-width:0;}',
+    '@media (max-width:640px){.level-hub__title{gap:10px;font-size:28px;}.level-hub__badge{width:32px;height:32px;font-size:24px;}}',
     '.level-hub__state{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;}',
     '.level-hub__state.is-unlocked{color:#C89B3C;}',
     '.level-hub__state.is-locked{color:#9CA3AF;}',
