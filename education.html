@@ -485,6 +485,11 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 }
 .coaching-chip:hover { border-color: var(--gold); background: var(--gold-dim); }
 .coaching-chip-time { font-variant-numeric: tabular-nums; color: var(--gold); font-weight: 700; }
+/* Session downloads: one-click PDF buttons under the player */
+.coaching-downloads { margin: 12px 0 4px; }
+.coaching-download-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.coaching-download { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--gold); background: var(--gold-dim); color: var(--gold); font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.15s ease; }
+.coaching-download:hover { background: var(--gold); color: var(--navy, #0b1220); }
 /* Training clips row */
 .coaching-clips { margin-bottom: 22px; }
 .coaching-clips-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 240px); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
@@ -863,10 +868,65 @@ const WEBINAR_HIGHLIGHT_VIDEOS = [
 //   summary     Short bullets used only when topics is absent, so a replay never
 //               renders two topic lists. Leave it off when topics is already set.
 //   chapters    [['0:00', 'Label'], ...]  always shown as chips
+//   downloads   OPTIONAL [{ label, href }] files from the call (PDF handouts).
+//               Shown as download buttons right under the player.
 //   clips       OPTIONAL short training clips cut from the same video:
 //               [{ title, start: '2:04', end: '3:06', topic: 'Strategy' }, ...]
 //               Each clip plays the session embed from start to end.
 const GROUP_COACHING_REPLAYS = [
+  {
+    session: 10,
+    youtubeId: 'xhyzD7PASVY',
+    title: 'Contracts 101 for Real Estate Investors: Buyer & Seller Contract Terms | FORGE Group Coaching',
+    date: '2026-12-16',
+    duration: '1:00:56',
+    description: 'FORGE Group Coaching Session 10 (Dec 16, 2026): Contracts 101 for real estate investors. In real estate, the contract is the deal. John walks through the purchase agreement from the buyer\'s side (naming the right buyer or LLC, price and earnest money, contingencies as exit ramps, closing date and possession, as-is language, closing costs, default, title and deeds, addendums, and time is of the essence) and shows how a full-month rent credit and a late-month closing can turn an $8,000 proration into roughly $20,000 on a 10-unit building. Then he flips to the seller\'s side: buyer qualification, earnest money terms, short contingency periods, extensions in writing, disclosures, default remedies, title and payoff coordination, and the kick-out clause. He explains why every buyer should keep an assignability clause, the common mistakes that cost investors money, and how much earnest money to offer on an LOI. Download the Buyer and Seller Contract Guides below the player. Homework: download the purchase and assignment templates from the Document Vault and ask ARIS to explain a clause in plain English. John is not an attorney, and this is education, not legal advice. Have an attorney review your contracts.',
+    topics: [
+      'The contract is the deal: earnest money and consideration',
+      'Naming the right buyer or LLC, and vesting',
+      'Contingencies as your exit ramps',
+      'Full-month rent credit and late-month closing strategy',
+      'Property condition, as-is language, and inspections',
+      'Closing costs, default, title and deeds, and addendums',
+      'Time is of the essence: every deadline is absolute',
+      'What sellers want: buyer qualification, earnest money, and short contingencies',
+      'The kick-out clause',
+      'Why every buyer should keep an assignability clause',
+      'Common mistakes: skipping inspections and appraisals',
+      'Earnest money on an LOI: the 1% to 3% rule of thumb',
+    ],
+    chapters: [
+      ['0:00', 'Welcome & Tonight\'s Topic: Contracts 101'],
+      ['1:45', 'Disclaimer: I\'m Not an Attorney (AI vs. Attorneys)'],
+      ['2:39', 'What a Contract Is: It\'s the Deal'],
+      ['3:41', 'Earnest Money & Why It Makes a Contract Valid'],
+      ['4:53', 'Take Contracts Seriously: State Forms, AI & Attorney Review'],
+      ['7:19', 'Ask ARIS: What Matters Most in a Buyer Contract'],
+      ['9:38', 'ARIS\'s Buyer Answer: Parties, Vesting & Assignment'],
+      ['12:13', 'Buyer Whiteboard: The 5 Core Contract Terms'],
+      ['14:55', 'Closing Date Strategy: The Full-Month Rent Credit'],
+      ['21:29', 'Property Condition, As-Is & Inspections'],
+      ['23:22', 'Closing Costs: Who Pays for What'],
+      ['24:50', 'Default, Title & Deeds, Addendums, Time Is of the Essence'],
+      ['29:57', 'The Seller Side of the Contract'],
+      ['31:56', 'Seller Priorities: Buyer Qualification, Earnest Money & Contingencies'],
+      ['38:16', 'Negotiation Trick: The Outrageous Clause'],
+      ['41:15', 'Property Condition & Disclosures (Seller)'],
+      ['43:04', 'ARIS: Turning These Lists Into Contract Guides'],
+      ['43:52', 'Seller Default, Title & the Kick-Out Clause'],
+      ['48:32', 'Why Every Buyer Needs an Assignability Clause'],
+      ['51:36', 'Common Mistakes: Skipping Inspections & Appraisals'],
+      ['54:16', 'Homework: Have ARIS Explain a Contract Clause'],
+      ['57:34', 'Q&A: How Much Earnest Money on an LOI?'],
+      ['59:46', 'New in FORGE: The Lender Directory'],
+      ['1:00:11', 'Next Week\'s Holiday Call'],
+    ],
+    downloads: [
+      { label: 'Download Buyer Contract Guide (PDF)', href: '/assets/group-coaching-session-10-buyer-contract-guide.pdf' },
+      { label: 'Download Seller Contract Guide (PDF)', href: '/assets/group-coaching-session-10-seller-contract-guide.pdf' },
+    ],
+    clips: [],
+  },
   {
     session: 9,
     youtubeId: 'jLqna4xsFwI',
@@ -1349,6 +1409,15 @@ function renderCoachingReplays() {
   renderCoachingFeatured(false);
 }
 
+function coachingDownloadsHtml(s) {
+  const files = (s.downloads || []).filter(d => d && d.href && d.label);
+  if (!files.length) return '';
+  return `<div class="coaching-downloads">
+        <div class="coaching-section-label">📄 Downloads from this session</div>
+        <div class="coaching-download-row">${files.map(d => `<a class="coaching-download" href="${escapeHtml(d.href)}" download>⬇ ${escapeHtml(d.label)}</a>`).join('')}</div>
+      </div>`;
+}
+
 function renderCoachingFeatured(autoplay) {
   const s = GROUP_COACHING_REPLAYS[coachingCurrent];
   const clip = coachingCurrentClip != null ? (s.clips || [])[coachingCurrentClip] : null;
@@ -1366,6 +1435,7 @@ function renderCoachingFeatured(autoplay) {
     <div class="coaching-featured">
       <div class="coaching-player">
         <div class="coaching-embed" id="coaching-embed">${coachingIframe(s, opts)}</div>
+        ${coachingDownloadsHtml(s)}
         ${coachingBriefHtml(s)}
       </div>
       <div>
