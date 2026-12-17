@@ -1,0 +1,98 @@
+/* Upcoming core features in the member left rail.
+   These rows are not links: the tools are not built yet. */
+
+/* Viewport-height rail: live links scroll, upcoming rows and the
+   profile chip stay on screen. */
+aside.sidebar {
+  height: 100vh;
+  max-height: 100vh;
+  min-height: 0;
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+}
+
+.sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sidebar-scroll::-webkit-scrollbar { width: 4px; }
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+}
+
+aside.sidebar .sidebar-footer {
+  flex-shrink: 0;
+}
+
+.sidebar-section.sidebar-section-soon {
+  flex-shrink: 0;
+  padding-top: 12px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-sub, rgba(255, 255, 255, 0.06));
+}
+
+.sidebar-section-soon .nav-item.is-soon {
+  align-items: flex-start;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  color: var(--grey-light, #9CA3AF);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: default;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.sidebar .nav-item.is-soon:hover,
+.sidebar .nav-item.is-soon:focus {
+  background: transparent;
+  color: var(--grey-light, #9CA3AF);
+}
+
+.sidebar-section-soon .nav-item.is-soon:focus-visible {
+  outline: 1px solid rgba(200, 155, 60, 0.45);
+  outline-offset: 1px;
+}
+
+.sidebar-section-soon .nav-icon {
+  font-size: 15px;
+  width: 18px;
+  text-align: center;
+  flex-shrink: 0;
+  line-height: 1.35;
+}
+
+.sidebar-section-soon .nav-soon-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sidebar-section-soon .nav-label {
+  line-height: 1.25;
+}
+
+.sidebar-section-soon .nav-badge {
+  margin-left: 0;
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  background: var(--border-sub, rgba(255, 255, 255, 0.06));
+  color: var(--grey, #6B7280);
+  padding: 2px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
