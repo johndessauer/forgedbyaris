@@ -17,13 +17,16 @@
  * function (?part=coaching). The calendar URL is not stored in this file.
  * Covers: /assets/real-estate-h2o-cover.jpg on the Rookie book card,
  * /assets/rookie-ira-lesson-thumbnail.png on the Self-Directed IRA lesson
- * card, and /assets/apartment-confidential-cover-3d.jpg on the Investor
- * book card.
+ * card, /assets/apartment-confidential-cover-3d.jpg on the Investor book
+ * card, and /assets/mogul-divide-and-conquer-thumbnail.png on the Mogul
+ * Divide & Conquer lesson card.
  * The public page apartment-confidential.html keeps its own cover file.
  * Apartment Confidential's public PDF is not the member download.
  * The Empire lesson path stays behind the Empire plan.
- * Mogul rewards are not built yet. The hub shows the earned badge and the
- * perks that will live here later.
+ * Divide & Conquer plays on the hub once the Mogul badge is earned. The
+ * player matches the Rookie IRA lesson: youtube-nocookie embed, rel=0,
+ * and cc_load_policy=0 so captions stay off until the member turns them on.
+ * The other Mogul perks are still noted on the hub and are not live links.
  */
 (function (root, factory) {
   var api = factory();
@@ -115,6 +118,32 @@
         width: 800,
         height: 1032,
         kind: '3d',
+      },
+    },
+    {
+      id: 'mogul-divide-and-conquer',
+      level: 'mogul',
+      kind: 'video',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Mogul unlock',
+      title: 'Divide & Conquer',
+      body: 'Watch the Mogul lesson on buying wholesale and selling retail, including the $2.5M project in Lafayette, Indiana. This does not change your lessons or your level.',
+      lockedBody: 'Divide & Conquer stays locked until the Mogul badge is earned. The other Mogul perks are noted below.',
+      lockedCta: 'Earn Mogul badge to unlock',
+      disclosure: 'Educational overview only.',
+      cta: 'Watch the lesson',
+      dismiss: '',
+      href: '',
+      youtubeId: 'uGEbgg8znAI',
+      watchUrl: 'https://www.youtube.com/watch?v=uGEbgg8znAI',
+      external: false,
+      cover: {
+        src: '/assets/mogul-divide-and-conquer-thumbnail.png',
+        alt: 'Lesson thumbnail: Divide & Conquer, a Mogul unlock. Buy wholesale, sell retail. A $2.5M project in Lafayette, Indiana.',
+        width: 1280,
+        height: 720,
+        kind: 'thumb',
       },
     },
   ];
@@ -254,7 +283,38 @@
     });
   }
 
+  function videoEmbedUrl(youtubeId) {
+    return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(youtubeId) + '?rel=0&cc_load_policy=0';
+  }
+
+  function videoTriggerMarkup(unlock, part) {
+    var embed = videoEmbedUrl(unlock.youtubeId);
+    var attrs = ' data-video-lesson="' + escapeHtml(unlock.id) + '" data-video-embed="' + escapeHtml(embed) +
+      '" data-video-title="' + escapeHtml(unlock.title) + '"';
+    if (part === 'cover') {
+      return '<button type="button" class="level-unlock-card__cover-link"' + attrs + ' aria-label="' +
+        escapeHtml(unlock.cta || 'Watch the lesson') + '">' + coverImage(unlock) + '</button>';
+    }
+    return '<button type="button" class="level-unlock-card__cta"' + attrs + '>' + escapeHtml(unlock.cta) + '</button>';
+  }
+
+  function videoModalMarkup() {
+    return '<div class="level-unlock-modal" data-video-modal hidden>' +
+      '<button type="button" class="level-unlock-modal__backdrop" data-video-close aria-label="Close lesson"></button>' +
+      '<div class="level-unlock-modal__panel" role="dialog" aria-modal="true" aria-labelledby="level-unlock-video-title">' +
+        '<div class="level-unlock-modal__bar">' +
+          '<h2 class="level-unlock-modal__title" id="level-unlock-video-title" data-video-title></h2>' +
+          '<button type="button" class="level-unlock-modal__close" data-video-close>Close</button>' +
+        '</div>' +
+        '<div class="level-unlock-modal__frame">' +
+          '<iframe title="Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function actionMarkup(unlock) {
+    if (unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock);
     // A placeholder is never an anchor, even if href is filled in later by mistake.
     if (unlock.kind === 'placeholder' || !unlock.href) {
       return '<button type="button" class="level-unlock-card__cta is-disabled" disabled aria-disabled="true">' +
@@ -279,6 +339,7 @@
 
   function coverMarkup(unlock) {
     if (!unlock.cover) return '';
+    if (unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock, 'cover');
     var img = coverImage(unlock);
     if (unlock.href && !unlock.external) {
       return '<a class="level-unlock-card__cover-link" href="' + escapeHtml(unlock.href) + '">' + img + '</a>';
@@ -287,7 +348,7 @@
   }
 
   function cardMarkup(unlock) {
-    var placeholder = unlock.kind === 'placeholder' || !unlock.href;
+    var placeholder = unlock.kind !== 'video' && (unlock.kind === 'placeholder' || !unlock.href);
     var disclosure = unlock.disclosure
       ? '<p class="level-unlock-card__disclosure">' + escapeHtml(unlock.disclosure) + '</p>'
       : '';
@@ -337,9 +398,11 @@
 
   function hubActionMarkup(unlock, earned) {
     if (!earned) {
-      return '<button type="button" class="level-unlock-card__cta is-disabled" disabled aria-disabled="true">Unlocks at ' +
-        escapeHtml(levelLabel(unlock.level)) + '</button>';
+      var lockedLabel = unlock.lockedCta || ('Unlocks at ' + levelLabel(unlock.level));
+      return '<button type="button" class="level-unlock-card__cta is-disabled" disabled aria-disabled="true">' +
+        escapeHtml(lockedLabel) + '</button>';
     }
+    if (unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock);
     if (unlock.kind === 'coaching') {
       return '<button type="button" class="level-unlock-card__cta" data-coaching-book="apartment-confidential">' +
         escapeHtml(unlock.cta) + '</button>' +
@@ -353,6 +416,7 @@
 
   function hubCoverMarkup(unlock, earned) {
     if (!unlock.cover) return '';
+    if (earned && unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock, 'cover');
     var img = coverImage(unlock);
     if (earned && unlock.href && !unlock.external) {
       return '<a class="level-unlock-card__cover-link" href="' + escapeHtml(unlock.href) + '">' + img + '</a>';
@@ -383,6 +447,9 @@
   // Permanent catalog. Dismissed ids in localStorage are ignored on purpose.
   function hubMarkup(badges) {
     var levels = cascadeBadges(badges);
+    var earnedVideo = hubItems().some(function (item) {
+      return item.kind === 'video' && item.youtubeId && isEarned(item, levels);
+    });
     return '<div class="level-hub">' + LEVELS.map(function (level) {
       var earned = !!levels[level.id];
       var cards = hubItems().filter(function (item) { return item.level === level.id; });
@@ -398,7 +465,57 @@
           return hubCardMarkup(item, earned);
         }).join('') + '</div>' +
         '</section>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' + (earnedVideo ? videoModalMarkup() : '');
+  }
+
+  function bindVideoLessons(container) {
+    if (!container || typeof container.querySelector !== 'function') return;
+    var doc = container.ownerDocument;
+    var modal = container.querySelector('[data-video-modal]');
+    if (doc && typeof doc.getElementById === 'function') {
+      var stale = doc.getElementById('level-unlock-video-modal');
+      if (stale && stale !== modal) stale.remove();
+    }
+    if (!modal) return;
+    modal.id = 'level-unlock-video-modal';
+    if (doc && doc.body && modal.parentNode !== doc.body) doc.body.appendChild(modal);
+    var frame = modal.querySelector('iframe');
+    var titleEl = modal.querySelector('[data-video-title]');
+    function close() {
+      modal.hidden = true;
+      if (frame) frame.removeAttribute('src');
+    }
+    function open(trigger) {
+      var embed = trigger.getAttribute('data-video-embed');
+      if (!embed || !frame) return;
+      var title = trigger.getAttribute('data-video-title') || 'Lesson';
+      frame.src = embed;
+      frame.title = title;
+      if (titleEl) titleEl.textContent = title;
+      modal.hidden = false;
+      var closeBtn = modal.querySelector('.level-unlock-modal__close');
+      if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+    }
+    Array.prototype.forEach.call(container.querySelectorAll('[data-video-lesson]'), function (el) {
+      el.addEventListener('click', function (event) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault();
+        open(el);
+      });
+    });
+    Array.prototype.forEach.call(modal.querySelectorAll('[data-video-close]'), function (el) {
+      el.addEventListener('click', close);
+    });
+    if (doc && typeof doc.addEventListener === 'function' && !doc.__forgeLevelVideoKeys) {
+      doc.__forgeLevelVideoKeys = true;
+      doc.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape' || typeof doc.getElementById !== 'function') return;
+        var openModal = doc.getElementById('level-unlock-video-modal');
+        if (!openModal || openModal.hidden) return;
+        openModal.hidden = true;
+        var iframe = openModal.querySelector('iframe');
+        if (iframe) iframe.removeAttribute('src');
+      });
+    }
   }
 
   var CSS = [
@@ -430,6 +547,17 @@
     '.level-unlock-card__cover{display:block;width:74px;height:auto;border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,0.4);}',
     '.level-unlock-card__cover--3d{width:86px;background:#fff;border-radius:8px;padding:4px;box-shadow:0 8px 18px rgba(0,0,0,0.28);}',
     '.level-unlock-card__cover--thumb{width:220px;max-width:100%;height:auto;border-radius:8px;object-fit:cover;}',
+    'button.level-unlock-card__cover-link{background:transparent;border:0;padding:0;cursor:pointer;}',
+    'button.level-unlock-card__cta{cursor:pointer;}',
+    '.level-unlock-modal[hidden]{display:none !important;}',
+    '.level-unlock-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px;}',
+    '.level-unlock-modal__backdrop{position:absolute;inset:0;background:rgba(13,27,42,0.82);border:0;padding:0;cursor:pointer;}',
+    '.level-unlock-modal__panel{position:relative;width:min(960px,100%);background:#0f2035;border:1px solid rgba(200,155,60,0.55);border-radius:12px;padding:16px 16px 18px;}',
+    '.level-unlock-modal__bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}',
+    '.level-unlock-modal__title{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:28px;letter-spacing:1px;color:#F7F5F0;margin:0;}',
+    '.level-unlock-modal__close{background:transparent;border:1px solid rgba(255,255,255,0.16);color:#F7F5F0;font-family:Inter,sans-serif;font-size:12px;font-weight:600;padding:8px 12px;border-radius:8px;cursor:pointer;}',
+    '.level-unlock-modal__frame{position:relative;width:100%;padding-top:56.25%;background:#0D1B2A;border-radius:8px;overflow:hidden;}',
+    '.level-unlock-modal__frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}',
     '@media (max-width:640px){.level-unlock-card__cover{width:64px}.level-unlock-card__cover--3d{width:74px}.level-unlock-card__cover--thumb{width:min(100%,280px)}.level-unlock-card__actions{flex:1 1 100%;}}',
     '.level-unlock-card[data-placeholder="true"]{border-style:dashed;}',
     '.level-unlock-card__copy{flex:1 1 280px;min-width:0;}',
@@ -470,6 +598,7 @@
     ensureStyles(container.ownerDocument);
     var html = hubMarkup(badges);
     show(container, html);
+    bindVideoLessons(container);
     return html;
   }
 
@@ -546,6 +675,7 @@
     cascadeBadges: cascadeBadges,
     hubItems: hubItems,
     summarize: summarize,
+    videoEmbedUrl: videoEmbedUrl,
     visibleUnlocks: visibleUnlocks,
     cardMarkup: cardMarkup,
     entryMarkup: entryMarkup,
