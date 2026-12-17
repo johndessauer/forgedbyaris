@@ -2,7 +2,14 @@
    These rows are not links: the tools are not built yet.
    They sit in the same scroll region as the live links, after Marketing,
    so a pinned block cannot cover the last live item. The profile chip
-   stays pinned under that scroll region. */
+   stays pinned under that scroll region.
+
+   Vertical rhythm: items, the brand header, and Coming Soon keep a
+   comfortable minimum padding. Extra height inside the scroll region
+   is shared between the live links so the rail fills the sidebar
+   instead of packing into a tight cluster with an empty void below.
+   When the viewport is shorter than that content, the auto margins
+   collapse and the list scrolls above the pinned profile. */
 
 aside.sidebar {
   height: 100vh;
@@ -17,12 +24,12 @@ aside.sidebar {
 aside.sidebar .sidebar-logo,
 aside.sidebar .logo-row {
   flex-shrink: 0;
-  padding: 8px 16px 6px;
+  padding: 10px 18px 8px;
 }
 
 aside.sidebar .logo-mark {
-  width: 104px;
-  height: 60px;
+  width: 120px;
+  height: 58px;
 }
 
 aside.sidebar .sidebar-logo img,
@@ -30,23 +37,23 @@ aside.sidebar .logo-row img,
 aside.sidebar .logo-mark img {
   display: block;
   max-width: 100%;
-  max-height: 56px;
+  max-height: 54px;
   width: auto;
   height: auto;
   object-fit: contain;
 }
 
 aside.sidebar .sidebar-section {
-  padding: 6px 12px 2px;
+  padding: 8px 14px 6px;
 }
 
 aside.sidebar .sidebar-section-label {
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 
 aside.sidebar .nav-item {
-  gap: 8px;
-  padding: 4px 8px;
+  gap: 10px;
+  padding: 6px 10px;
   line-height: 1.25;
 }
 
@@ -55,6 +62,19 @@ aside.sidebar .nav-item {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-scroll > .sidebar-section:not(.sidebar-section-soon) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: min-content;
+}
+
+.sidebar-scroll > .sidebar-section:not(.sidebar-section-soon) > .nav-item {
+  margin-top: auto;
 }
 
 .sidebar-scroll::-webkit-scrollbar { width: 4px; }
@@ -65,18 +85,19 @@ aside.sidebar .nav-item {
 
 aside.sidebar .sidebar-footer {
   flex-shrink: 0;
-  margin-top: auto;
-  padding: 8px 12px;
+  margin-top: 0;
+  padding: 10px 14px 8px;
 }
 
 aside.sidebar .profile-chip,
 aside.sidebar .user-chip {
-  padding: 6px 8px;
+  padding: 6px 10px;
 }
 
 .sidebar-section.sidebar-section-soon {
-  padding: 6px 12px 4px;
-  margin-top: 4px;
+  flex: 0 0 auto;
+  padding: 8px 14px 6px;
+  margin-top: 0;
   border-top: 1px solid var(--border-sub, rgba(255, 255, 255, 0.06));
 }
 
@@ -84,7 +105,7 @@ aside.sidebar .user-chip {
   align-items: flex-start;
   width: 100%;
   margin: 0;
-  padding: 3px 8px;
+  padding: 5px 10px;
   background: transparent;
   border: 0;
   color: var(--grey-light, #9CA3AF);
@@ -121,7 +142,7 @@ aside.sidebar .user-chip {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -136,7 +157,7 @@ aside.sidebar .user-chip {
   text-transform: uppercase;
   background: var(--border-sub, rgba(255, 255, 255, 0.06));
   color: var(--grey, #6B7280);
-  padding: 1px 5px;
+  padding: 2px 6px;
   border-radius: 3px;
   white-space: nowrap;
   flex-shrink: 0;
