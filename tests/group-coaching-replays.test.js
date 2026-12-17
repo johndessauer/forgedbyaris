@@ -125,8 +125,9 @@ test('education inline script still parses', () => {
 test('session dates, studio durations, and video ids stay on the published uploads', () => {
   const { api } = loadCoaching('');
   const replays = api.GROUP_COACHING_REPLAYS;
-  assert.deepEqual(json(replays.map((s) => s.session)), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(json(replays.map((s) => s.session)), [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
   assert.deepEqual(json(replays.map((s) => s.youtubeId)), [
+    'xhyzD7PASVY',
     'jLqna4xsFwI',
     'uK7ceAESd4c',
     'iFnOAI2p96g',
@@ -412,6 +413,18 @@ test('session dates, studio durations, and video ids stay on the published uploa
     }
   }
 
+  const s10 = session(api, 10);
+  assert.equal(s10.date, '2026-12-16');
+  assert.equal(api.coachingDate(s10.date), 'Dec 16, 2026');
+  assert.equal(s10.duration, '1:00:56');
+  assert.equal(s10.title, 'Contracts 101 for Real Estate Investors: Buyer & Seller Contract Terms | FORGE Group Coaching');
+  assert.deepEqual(json(s10.clips), []);
+  assert.deepEqual(json(s10.chapters), [["0:00", "Welcome & Tonight's Topic: Contracts 101"], ["1:45", "Disclaimer: I'm Not an Attorney (AI vs. Attorneys)"], ["2:39", "What a Contract Is: It's the Deal"], ["3:41", "Earnest Money & Why It Makes a Contract Valid"], ["4:53", "Take Contracts Seriously: State Forms, AI & Attorney Review"], ["7:19", "Ask ARIS: What Matters Most in a Buyer Contract"], ["9:38", "ARIS's Buyer Answer: Parties, Vesting & Assignment"], ["12:13", "Buyer Whiteboard: The 5 Core Contract Terms"], ["14:55", "Closing Date Strategy: The Full-Month Rent Credit"], ["21:29", "Property Condition, As-Is & Inspections"], ["23:22", "Closing Costs: Who Pays for What"], ["24:50", "Default, Title & Deeds, Addendums, Time Is of the Essence"], ["29:57", "The Seller Side of the Contract"], ["31:56", "Seller Priorities: Buyer Qualification, Earnest Money & Contingencies"], ["38:16", "Negotiation Trick: The Outrageous Clause"], ["41:15", "Property Condition & Disclosures (Seller)"], ["43:04", "ARIS: Turning These Lists Into Contract Guides"], ["43:52", "Seller Default, Title & the Kick-Out Clause"], ["48:32", "Why Every Buyer Needs an Assignability Clause"], ["51:36", "Common Mistakes: Skipping Inspections & Appraisals"], ["54:16", "Homework: Have ARIS Explain a Contract Clause"], ["57:34", "Q&A: How Much Earnest Money on an LOI?"], ["59:46", "New in FORGE: The Lender Directory"], ["1:00:11", "Next Week's Holiday Call"]]);
+  const s10Secs = s10.chapters.map(([time]) => time.split(':').reduce((acc, part) => acc * 60 + Number(part), 0));
+  assert.equal(s10Secs[0], 0);
+  for (let i = 1; i < s10Secs.length; i += 1) assert.ok(s10Secs[i] - s10Secs[i - 1] >= 10);
+  assert.deepEqual(json(s10.downloads.map((d) => d.href)), ['/assets/group-coaching-session-10-buyer-contract-guide.pdf', '/assets/group-coaching-session-10-seller-contract-guide.pdf']);
+
   const s9 = session(api, 9);
   assert.equal(s9.date, '2026-12-09');
   assert.equal(api.coachingDate(s9.date), 'Dec 9, 2026');
@@ -582,10 +595,10 @@ test('member gate still hides replays, and a verified player renders one summary
   assert.match(card, /src="\/assets\/group-coaching-session-5\.jpg"/);
   assert.match(card, /src="\/assets\/group-coaching-session-8\.jpg"/);
   assert.equal((card.match(/i\.ytimg\.com\/vi\/t-PRLfCXFTc\/hqdefault\.jpg/g) || []).length, 0);
-  for (const id of ['jLqna4xsFwI', 'iFnOAI2p96g', '-z8SHWsxr-w', 'F5NGUHBeAQw', 'Dp8cqmMoHg4', 'hUWw3BUte5Y', 'SxgQqVXivNI']) {
+  for (const id of ['xhyzD7PASVY', 'jLqna4xsFwI', 'iFnOAI2p96g', '-z8SHWsxr-w', 'F5NGUHBeAQw', 'Dp8cqmMoHg4', 'hUWw3BUte5Y', 'SxgQqVXivNI']) {
     assert.match(card, new RegExp(`i\\.ytimg\\.com/vi/${id}/hqdefault\\.jpg`));
   }
-  assert.equal(topicBlockCount(card), 9);
+  assert.equal(topicBlockCount(card), 10);
   assert.equal((card.match(/coaching-topics-placeholder/g) || []).length, 0);
   assert.equal(card.includes('Group Coaching Call Brief'), false);
   assert.equal(card.includes('re-recorded this short lesson'), false);
@@ -636,4 +649,25 @@ test('member gate still hides replays, and a verified player renders one summary
   assert.match(html, /cc_load_policy=0&rel=0/);
   assert.equal(html.includes('cc_load_policy=1'), false);
   assert.equal(html.includes("cc_load_policy: '1'"), false);
+});
+
+test('session 10 shows one-click Buyer and Seller contract guide downloads under the player', () => {
+  const open = loadCoaching('#group-coaching/session-10');
+  open.api.setMembership(true);
+  open.api.setRendered(false);
+  open.api.renderCoachingReplays();
+  const view = open.elements['coaching-featured-container'].innerHTML;
+  assert.ok(view.includes('embed/xhyzD7PASVY?'));
+  assert.match(view, /cc_load_policy=0/);
+  const iframeAt = view.indexOf('<iframe');
+  const dlAt = view.indexOf('coaching-downloads');
+  const briefAt = view.indexOf('>Group Coaching Call Brief<');
+  assert.ok(iframeAt >= 0 && dlAt > iframeAt && briefAt > dlAt);
+  assert.ok(view.includes('href="/assets/group-coaching-session-10-buyer-contract-guide.pdf" download>'));
+  assert.ok(view.includes('href="/assets/group-coaching-session-10-seller-contract-guide.pdf" download>'));
+  assert.ok(view.includes('Download Buyer Contract Guide (PDF)'));
+  assert.ok(view.includes('Download Seller Contract Guide (PDF)'));
+  open.api.setCurrent(1, null);
+  open.api.renderCoachingFeatured(false);
+  assert.equal(open.elements['coaching-featured-container'].innerHTML.includes('coaching-downloads'), false);
 });
