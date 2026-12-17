@@ -5,14 +5,25 @@
  * lesson, a quiz, or the next badge. education-data.js remains the only
  * place that decides whether the next tier opens.
  *
+ * Dashboard and Education show one entry card that links to
+ * level-unlocks.html. That page lists every reward, including cards a
+ * member previously dismissed. Dismiss state only hides optional cards
+ * from render() and renderUnlock().
+ *
  * Book cards open the member unlock pages. The PDF itself is not linked
  * here. Download goes through /api/book-download, which reads Netlify Blobs
  * after checking the same education badge.
- * Covers: /assets/real-estate-h2o-cover.jpg on the Rookie book card, and
- * /assets/apartment-confidential-cover-3d.jpg on the Investor book card.
+ * Investor coaching is booked from level-unlocks.html through that same
+ * function (?part=coaching). The calendar URL is not stored in this file.
+ * Covers: /assets/real-estate-h2o-cover.jpg on the Rookie book card,
+ * /assets/rookie-ira-lesson-thumbnail.png on the Self-Directed IRA lesson
+ * card, and /assets/apartment-confidential-cover-3d.jpg on the Investor
+ * book card.
  * The public page apartment-confidential.html keeps its own cover file.
  * Apartment Confidential's public PDF is not the member download.
  * The Empire lesson path stays behind the Empire plan.
+ * Mogul rewards are not built yet. The hub shows the earned badge and the
+ * perks that will live here later.
  */
 (function (root, factory) {
   var api = factory();
@@ -54,6 +65,13 @@
       dismiss: 'Not now',
       href: '/unlocks/rookie#ira-lesson',
       external: false,
+      cover: {
+        src: '/assets/rookie-ira-lesson-thumbnail.png',
+        alt: 'Lesson thumbnail: Real Estate with Your IRA or Solo-K, a Rookie unlock covering 2026 rules and limits',
+        width: 1280,
+        height: 720,
+        kind: 'thumb',
+      },
     },
     {
       id: 'real-estate-h2o',
@@ -101,6 +119,52 @@
     },
   ];
 
+  // Hub-only rewards. Coaching never carries a calendar URL. The page asks
+  // /api/book-download?part=coaching after the Investor check passes.
+  var HUB_EXTRAS = [
+    {
+      id: 'investor-coaching',
+      level: 'investor',
+      kind: 'coaching',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Investor unlock',
+      title: '3 Investor Coaching Calls',
+      body: 'Three private 1:1 coaching calls with John, to work through your multifamily deals. Book the first call whenever you are ready. This does not change your lessons or your level.',
+      lockedBody: 'Three private 1:1 coaching calls with John unlock at Investor, along with Apartment Confidential.',
+      disclosure: '',
+      cta: 'Book a coaching call',
+      dismiss: '',
+    },
+    {
+      id: 'mogul-status',
+      level: 'mogul',
+      kind: 'status',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Mogul unlock',
+      title: 'Mogul status',
+      body: 'Mogul is earned. Your badge stays on your account. Founder calls, mastermind events, and priority access to new opportunities are not live on this page yet.',
+      lockedBody: 'Pass every Mogul topic you can take to earn this badge. The perks below are not live yet.',
+      disclosure: '',
+      cta: '',
+      dismiss: '',
+      perks: [
+        'Mastermind-level events',
+        'Priority access to new investment opportunities',
+        '1-on-1 call with the FORGE Founder',
+        'Mogul-exclusive special events',
+        'Invitation to A Night of Divide & Conquer',
+      ],
+    },
+  ];
+
+  var LEVELS = [
+    { id: 'rookie', label: 'Rookie' },
+    { id: 'investor', label: 'Investor' },
+    { id: 'mogul', label: 'Mogul' },
+  ];
+
   function escapeHtml(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -137,6 +201,50 @@
     });
   }
 
+  function levelLabel(id) {
+    for (var i = 0; i < LEVELS.length; i++) {
+      if (LEVELS[i].id === id) return LEVELS[i].label;
+    }
+    return id;
+  }
+
+  function cascadeBadges(badges) {
+    var out = {
+      rookie: !!(badges && badges.rookie),
+      investor: !!(badges && badges.investor),
+      mogul: !!(badges && badges.mogul),
+    };
+    if (out.mogul) out.investor = true;
+    if (out.investor) out.rookie = true;
+    return out;
+  }
+
+  function hubItems() {
+    var items = [];
+    LEVELS.forEach(function (level) {
+      UNLOCKS.forEach(function (unlock) {
+        if (unlock.level === level.id) items.push(unlock);
+      });
+      HUB_EXTRAS.forEach(function (unlock) {
+        if (unlock.level === level.id) items.push(unlock);
+      });
+    });
+    return items;
+  }
+
+  function summarize(badges) {
+    var levels = cascadeBadges(badges);
+    return {
+      levels: levels,
+      levelsEarned: LEVELS.filter(function (level) { return levels[level.id]; }).length,
+      rewardsReady: hubItems().filter(function (item) { return isEarned(item, levels); }).length,
+    };
+  }
+
+  function countPhrase(n, singular, plural) {
+    return n + ' ' + (n === 1 ? singular : plural);
+  }
+
   function visibleUnlocks(badges, storage) {
     var dismissed = readDismissed(storage);
     return UNLOCKS.filter(function (unlock) {
@@ -157,11 +265,21 @@
       escapeHtml(unlock.cta) + '</a>';
   }
 
+  function coverKindClass(unlock) {
+    if (!unlock.cover) return '';
+    if (unlock.cover.kind === '3d') return ' level-unlock-card__cover--3d';
+    if (unlock.cover.kind === 'thumb') return ' level-unlock-card__cover--thumb';
+    return '';
+  }
+
+  function coverImage(unlock) {
+    return '<img class="level-unlock-card__cover' + coverKindClass(unlock) + '" src="' + escapeHtml(unlock.cover.src) +
+      '" alt="' + escapeHtml(unlock.cover.alt) + '" width="' + unlock.cover.width + '" height="' + unlock.cover.height + '">';
+  }
+
   function coverMarkup(unlock) {
     if (!unlock.cover) return '';
-    var kindClass = unlock.cover.kind === '3d' ? ' level-unlock-card__cover--3d' : '';
-    var img = '<img class="level-unlock-card__cover' + kindClass + '" src="' + escapeHtml(unlock.cover.src) +
-      '" alt="' + escapeHtml(unlock.cover.alt) + '" width="' + unlock.cover.width + '" height="' + unlock.cover.height + '">';
+    var img = coverImage(unlock);
     if (unlock.href && !unlock.external) {
       return '<a class="level-unlock-card__cover-link" href="' + escapeHtml(unlock.href) + '">' + img + '</a>';
     }
@@ -194,15 +312,125 @@
     return visibleUnlocks(badges, storage).map(cardMarkup).join('');
   }
 
+  function entryMarkup(badges) {
+    var summary = summarize(badges);
+    return '<article class="level-unlock-entry">' +
+      '<div class="level-unlock-entry__copy">' +
+        '<div class="level-unlock-entry__eyebrow">Level Unlocks</div>' +
+        '<h2 class="level-unlock-entry__title">Your rewards, in one place</h2>' +
+        '<p class="level-unlock-entry__meta">' +
+          escapeHtml(countPhrase(summary.levelsEarned, 'level earned', 'levels earned')) +
+          ' · ' +
+          escapeHtml(countPhrase(summary.rewardsReady, 'reward ready', 'rewards ready')) +
+        '</p>' +
+      '</div>' +
+      '<a class="level-unlock-entry__cta" href="level-unlocks.html">Open Level Unlocks</a>' +
+      '</article>';
+  }
+
+  function perkMarkup(unlock) {
+    if (!unlock.perks || !unlock.perks.length) return '';
+    return '<ul class="level-unlock-card__perks">' + unlock.perks.map(function (perk) {
+      return '<li>' + escapeHtml(perk) + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  function hubActionMarkup(unlock, earned) {
+    if (!earned) {
+      return '<button type="button" class="level-unlock-card__cta is-disabled" disabled aria-disabled="true">Unlocks at ' +
+        escapeHtml(levelLabel(unlock.level)) + '</button>';
+    }
+    if (unlock.kind === 'coaching') {
+      return '<button type="button" class="level-unlock-card__cta" data-coaching-book="apartment-confidential">' +
+        escapeHtml(unlock.cta) + '</button>' +
+        '<p class="level-unlock-card__status" data-coaching-status role="status"></p>';
+    }
+    if (unlock.kind === 'status' || !unlock.href) {
+      return '<span class="level-unlock-card__ready">Ready</span>';
+    }
+    return actionMarkup(unlock);
+  }
+
+  function hubCoverMarkup(unlock, earned) {
+    if (!unlock.cover) return '';
+    var img = coverImage(unlock);
+    if (earned && unlock.href && !unlock.external) {
+      return '<a class="level-unlock-card__cover-link" href="' + escapeHtml(unlock.href) + '">' + img + '</a>';
+    }
+    return img;
+  }
+
+  function hubCardMarkup(unlock, earned) {
+    var body = earned ? unlock.body : (unlock.lockedBody || (unlock.title + ' unlocks at ' + levelLabel(unlock.level) + '.'));
+    var disclosure = earned && unlock.disclosure
+      ? '<p class="level-unlock-card__disclosure">' + escapeHtml(unlock.disclosure) + '</p>'
+      : '';
+    return '<article class="level-unlock-card ' + (earned ? 'is-unlocked' : 'is-locked') + '" data-unlock-id="' +
+      escapeHtml(unlock.id) + '" data-level="' + escapeHtml(unlock.level) + '" data-state="' +
+      (earned ? 'unlocked' : 'locked') + '">' +
+      hubCoverMarkup(unlock, earned) +
+      '<div class="level-unlock-card__copy">' +
+        '<div class="level-unlock-card__eyebrow">' + escapeHtml(unlock.eyebrow) + '</div>' +
+        '<h3 class="level-unlock-card__title">' + escapeHtml(unlock.title) + '</h3>' +
+        '<p class="level-unlock-card__body">' + escapeHtml(body) + '</p>' +
+        disclosure +
+        perkMarkup(unlock) +
+      '</div>' +
+      '<div class="level-unlock-card__actions">' + hubActionMarkup(unlock, earned) + '</div>' +
+      '</article>';
+  }
+
+  // Permanent catalog. Dismissed ids in localStorage are ignored on purpose.
+  function hubMarkup(badges) {
+    var levels = cascadeBadges(badges);
+    return '<div class="level-hub">' + LEVELS.map(function (level) {
+      var earned = !!levels[level.id];
+      var cards = hubItems().filter(function (item) { return item.level === level.id; });
+      return '<section class="level-hub__section" data-level="' + escapeHtml(level.id) + '" data-state="' +
+        (earned ? 'unlocked' : 'locked') + '">' +
+        '<header class="level-hub__head">' +
+          '<h2 class="level-hub__title">' + escapeHtml(level.label) + ' Unlocks</h2>' +
+          '<span class="level-hub__state ' + (earned ? 'is-unlocked' : 'is-locked') + '">' +
+            (earned ? 'Unlocked' : 'Locked') +
+          '</span>' +
+        '</header>' +
+        '<div class="level-hub__cards">' + cards.map(function (item) {
+          return hubCardMarkup(item, earned);
+        }).join('') + '</div>' +
+        '</section>';
+    }).join('') + '</div>';
+  }
+
   var CSS = [
     '#level-unlocks[hidden]{display:none !important;}',
-    '#level-unlocks{display:flex;flex-direction:column;gap:12px;margin:0 0 18px;}',
+    '#level-unlocks{margin:0 0 18px;}',
+    '.level-unlock-entry{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 18px;',
+    'background:#0D1B2A;border:1px solid rgba(200,155,60,0.55);border-radius:12px;padding:14px 16px;}',
+    '.level-unlock-entry__eyebrow{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#C89B3C;margin-bottom:4px;}',
+    '.level-unlock-entry__title{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:28px;letter-spacing:1px;line-height:1;color:#F7F5F0;margin:0 0 6px;}',
+    '.level-unlock-entry__meta{margin:0;font-size:13px;line-height:1.4;color:#F7F5F0;}',
+    '.level-unlock-entry__cta{display:inline-flex;align-items:center;justify-content:center;background:#C89B3C;color:#0D1B2A;',
+    'font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:1.2px;text-decoration:none;padding:12px 18px;border-radius:8px;white-space:nowrap;}',
+    '.level-unlock-entry__cta:hover{filter:brightness(1.06);}',
+    '.level-hub{display:flex;flex-direction:column;gap:28px;}',
+    '.level-hub__head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;}',
+    '.level-hub__title{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:32px;letter-spacing:1px;color:#F7F5F0;margin:0;}',
+    '.level-hub__state{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;}',
+    '.level-hub__state.is-unlocked{color:#C89B3C;}',
+    '.level-hub__state.is-locked{color:#9CA3AF;}',
+    '.level-hub__cards{display:flex;flex-direction:column;gap:12px;}',
+    '.level-unlock-card.is-locked{border-style:dashed;}',
+    '.level-unlock-card__perks{margin:10px 0 0;padding-left:18px;color:#F7F5F0;font-size:13px;line-height:1.6;}',
+    '.level-unlock-card__ready{display:inline-flex;align-items:center;justify-content:center;color:#0D1B2A;background:#C89B3C;',
+    'font-family:"Bebas Neue",sans-serif;font-size:16px;letter-spacing:1.2px;padding:8px 12px;border-radius:8px;}',
+    '.level-unlock-card__status{margin:0;min-height:1em;font-size:12px;line-height:1.4;color:#9CA3AF;}',
     '.level-unlock-card{display:flex;flex-wrap:wrap;gap:16px 20px;align-items:center;justify-content:space-between;',
     'background:var(--navy,#0f2035);border:1px solid rgba(200,155,60,0.45);border-radius:12px;padding:16px 18px;}',
     '.level-unlock-card__cover-link{flex:0 0 auto;line-height:0;}',
     '.level-unlock-card__cover{display:block;width:74px;height:auto;border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,0.4);}',
     '.level-unlock-card__cover--3d{width:86px;background:#fff;border-radius:8px;padding:4px;box-shadow:0 8px 18px rgba(0,0,0,0.28);}',
-    '@media (max-width:640px){.level-unlock-card__cover{width:64px}.level-unlock-card__cover--3d{width:74px}.level-unlock-card__actions{flex:1 1 100%;}}',
+    '.level-unlock-card__cover--thumb{width:220px;max-width:100%;height:auto;border-radius:8px;object-fit:cover;}',
+    '@media (max-width:640px){.level-unlock-card__cover{width:64px}.level-unlock-card__cover--3d{width:74px}.level-unlock-card__cover--thumb{width:min(100%,280px)}.level-unlock-card__actions{flex:1 1 100%;}}',
     '.level-unlock-card[data-placeholder="true"]{border-style:dashed;}',
     '.level-unlock-card__copy{flex:1 1 280px;min-width:0;}',
     '.level-unlock-card__eyebrow{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--gold,#C89B3C);margin-bottom:6px;}',
@@ -227,6 +455,22 @@
     style.textContent = CSS;
     var parent = doc.head || doc.documentElement;
     if (parent && typeof parent.appendChild === 'function') parent.appendChild(style);
+  }
+
+  function renderEntry(container, badges) {
+    if (!container) return '';
+    ensureStyles(container.ownerDocument);
+    var html = entryMarkup(badges);
+    show(container, html);
+    return html;
+  }
+
+  function renderHub(container, badges) {
+    if (!container) return '';
+    ensureStyles(container.ownerDocument);
+    var html = hubMarkup(badges);
+    show(container, html);
+    return html;
   }
 
   function render(container, badges, storage) {
@@ -294,13 +538,22 @@
     DISMISS_KEY: DISMISS_KEY,
     DIRECTED_IRA_URL: DIRECTED_IRA_URL,
     UNLOCKS: UNLOCKS,
+    HUB_EXTRAS: HUB_EXTRAS,
     CSS: CSS,
     readDismissed: readDismissed,
     dismiss: dismiss,
+    isEarned: isEarned,
+    cascadeBadges: cascadeBadges,
+    hubItems: hubItems,
+    summarize: summarize,
     visibleUnlocks: visibleUnlocks,
     cardMarkup: cardMarkup,
+    entryMarkup: entryMarkup,
+    hubMarkup: hubMarkup,
     markupFor: markupFor,
     render: render,
+    renderEntry: renderEntry,
+    renderHub: renderHub,
     renderUnlock: renderUnlock,
   };
 });

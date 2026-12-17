@@ -566,6 +566,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       <a class="nav-item" href="market-oracle.html"><span class="nav-icon">🔮</span>Market Oracle</a>
       <a class="nav-item" href="document-vault.html"><span class="nav-icon">📂</span>Document Vault</a>
       <div class="nav-item active"><span class="nav-icon">🏛</span>Education</div>
+      <a class="nav-item" href="level-unlocks.html"><span class="nav-icon">🔓</span>Level Unlocks</a>
       <a class="nav-item" href="real-estate-lab.html"><span class="nav-icon">🎭</span>Real Estate Lab</a>
     </div>
     <div class="sidebar-section sidebar-section-soon" data-coming-soon-nav="1">
@@ -2664,7 +2665,7 @@ async function loadModules() {
   const { modules, badges } = await res.json();
 
   renderTierBadges(badges);
-  if (window.ForgeLevelUnlocks) ForgeLevelUnlocks.render(document.getElementById('level-unlocks'), badges, localStorage);
+  if (window.ForgeLevelUnlocks) ForgeLevelUnlocks.renderEntry(document.getElementById('level-unlocks'), badges);
   allModules = modules;
   renderIncomeFilterTabs();
   renderModuleList();
