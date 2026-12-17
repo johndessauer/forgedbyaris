@@ -209,7 +209,9 @@ test('the dashboard entry is one card and does not list the rewards', () => {
 
   const mogul = unlocks.summarize({ mogul: true });
   assert.equal(mogul.levelsEarned, 3);
-  assert.equal(mogul.rewardsReady, 6);
+  assert.equal(mogul.rewardsReady, 7);
+  assert.match(unlocks.entryMarkup({ mogul: true }), /3 levels earned/);
+  assert.match(unlocks.entryMarkup({ mogul: true }), /7 rewards ready/);
   assert.equal(unlocks.summarize({}).levelsEarned, 0);
   assert.equal(unlocks.summarize({}).rewardsReady, 0);
 
@@ -276,6 +278,77 @@ test('the IRA lesson card shows the lesson thumbnail beside the book covers', ()
   assert.match(lockedLesson, /src="\/assets\/rookie-ira-lesson-thumbnail\.png"/);
   assert.equal(/<a[^>]*level-unlock-card__cover-link/.test(lockedLesson), false);
   assert.match(lockedLesson, /data-state="locked"/);
+});
+
+test('Divide & Conquer is a Mogul lesson with the thumbnail, and the player stays locked without the badge', () => {
+  const lesson = findUnlock('mogul-divide-and-conquer');
+  assert.equal(lesson.level, 'mogul');
+  assert.equal(lesson.kind, 'video');
+  assert.equal(lesson.optional, false);
+  assert.equal(lesson.blocksProgress, false);
+  assert.equal(lesson.youtubeId, 'uGEbgg8znAI');
+  assert.equal(lesson.watchUrl, 'https://www.youtube.com/watch?v=uGEbgg8znAI');
+  assert.equal(lesson.lockedCta, 'Earn Mogul badge to unlock');
+  assert.equal(lesson.cta, 'Watch the lesson');
+  assert.equal(lesson.cover.src, '/assets/mogul-divide-and-conquer-thumbnail.png');
+  assert.equal(lesson.cover.kind, 'thumb');
+  assert.equal(lesson.cover.width, 1280);
+  assert.equal(lesson.cover.height, 720);
+  assert.equal(
+    unlocks.videoEmbedUrl(lesson.youtubeId),
+    'https://www.youtube-nocookie.com/embed/uGEbgg8znAI?rel=0&cc_load_policy=0'
+  );
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/mogul-divide-and-conquer-thumbnail.png')), true);
+  assert.deepEqual(unlocks.hubItems().map((item) => item.id), [
+    'directed-ira-consult',
+    'rookie-ira-lesson',
+    'real-estate-h2o',
+    'apartment-confidential',
+    'investor-coaching',
+    'mogul-divide-and-conquer',
+    'mogul-status',
+  ]);
+
+  const locked = unlocks.hubMarkup({ investor: true });
+  const lockedMogul = locked.slice(locked.indexOf('data-level="mogul"'));
+  const lessonAt = lockedMogul.indexOf('data-unlock-id="mogul-divide-and-conquer"');
+  const statusAt = lockedMogul.indexOf('data-unlock-id="mogul-status"');
+  assert.ok(lessonAt >= 0 && lessonAt < statusAt);
+  const lockedCard = lockedMogul.slice(lessonAt, statusAt);
+  assert.match(lockedCard, /src="\/assets\/mogul-divide-and-conquer-thumbnail\.png"/);
+  assert.match(lockedCard, /level-unlock-card__cover--thumb/);
+  assert.match(lockedCard, /Earn Mogul badge to unlock/);
+  assert.match(lockedCard, /data-state="locked"/);
+  assert.equal(lockedCard.includes('uGEbgg8znAI'), false);
+  assert.equal(lockedCard.includes('youtube'), false);
+  assert.equal(lockedCard.includes('data-video-lesson'), false);
+  assert.match(lockedMogul, /1-on-1 call with the FORGE Founder/);
+  assert.match(lockedMogul, /Invitation to A Night of Divide &amp; Conquer/);
+  assert.equal(locked.includes('data-video-modal'), false);
+
+  const open = unlocks.hubMarkup({ mogul: true });
+  const openMogul = open.slice(open.indexOf('data-level="mogul"'));
+  const openLessonAt = openMogul.indexOf('data-unlock-id="mogul-divide-and-conquer"');
+  const openStatusAt = openMogul.indexOf('data-unlock-id="mogul-status"');
+  assert.ok(openLessonAt >= 0 && openLessonAt < openStatusAt);
+  const openCard = openMogul.slice(openLessonAt, openStatusAt);
+  assert.match(openCard, /data-state="unlocked"/);
+  assert.match(openCard, /src="\/assets\/mogul-divide-and-conquer-thumbnail\.png"/);
+  assert.match(openCard, /alt="Lesson thumbnail: Divide &amp; Conquer, a Mogul unlock. Buy wholesale, sell retail. A \$2\.5M profit in Lafayette, Indiana."/);
+  assert.match(openCard, /data-video-embed="https:\/\/www\.youtube-nocookie\.com\/embed\/uGEbgg8znAI\?rel=0&amp;cc_load_policy=0"/);
+  assert.match(openCard, />Watch the lesson</);
+  assert.doesNotMatch(openCard, /Earn Mogul badge to unlock/);
+  assert.match(openMogul.slice(openStatusAt), /not live on this page yet/);
+  assert.match(openMogul.slice(openStatusAt), /Invitation to A Night of Divide &amp; Conquer/);
+  assert.match(open, /data-video-modal/);
+  assert.match(open, /<iframe title="Lesson"/);
+  assert.equal(open.includes('src="https://www.youtube'), false);
+
+  const investorOnly = unlocks.markupFor({ investor: true }, memoryStorage());
+  assert.equal(investorOnly.includes('mogul-divide-and-conquer'), false);
+  const earned = unlocks.markupFor({ mogul: true }, memoryStorage());
+  assert.match(earned, /data-unlock-id="mogul-divide-and-conquer"/);
+  assert.match(earned, /cc_load_policy=0/);
 });
 
 test('member pages link to the hub, and the hub is gated', () => {
