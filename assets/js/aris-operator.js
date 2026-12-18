@@ -62,6 +62,7 @@
     { key: 'real-estate-lab', file: 'real-estate-lab.html', name: 'Real Estate Lab', aliases: ['lab'] },
     { key: 'marketing', file: 'marketing.html', name: 'Marketing' },
     { key: 'profile', file: 'profile.html', name: 'My Profile', aliases: ['my-profile', 'member-profile'] },
+    { key: 'connect-bot', file: 'connect-bot.html', name: 'Connect Your Bot', aliases: ['bot-setup', 'connect-your-bot'] },
     { key: 'my-entities', file: 'profile.html', name: 'My Entities', hash: 'entities-section', aliases: ['entities'] },
     { key: 'aris', file: 'aris-coach.html', name: 'ARIS', aliases: ['aris-coach'] },
   ];

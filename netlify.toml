@@ -294,6 +294,21 @@
   status = 200
 
 [[redirects]]
+  from = "/api/bot-kit/installer"
+  to = "/.netlify/functions/bot-kit-installer"
+  status = 200
+
+[[redirects]]
+  from = "/api/bot-kit/checkin"
+  to = "/.netlify/functions/bot-kit-checkin"
+  status = 200
+
+[[redirects]]
+  from = "/api/bot-kit/status"
+  to = "/.netlify/functions/bot-kit-status"
+  status = 200
+
+[[redirects]]
   from = "/api/skip-trace-stripe-webhook"
   to = "/.netlify/functions/skip-trace-stripe-webhook"
   status = 200
@@ -682,6 +697,19 @@
 [[redirects]]
   from = "/plan2027/"
   to = "/plan2027.html"
+  status = 200
+  force = true
+
+# Guided bot setup. /connect-bot and /connect-bot/ both serve connect-bot.html.
+[[redirects]]
+  from = "/connect-bot"
+  to = "/connect-bot.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/connect-bot/"
+  to = "/connect-bot.html"
   status = 200
   force = true
 

@@ -84,6 +84,7 @@ test('every ARIS member route points at a page that exists', () => {
     'real-estate-lab.html',
     'marketing.html',
     'profile.html',
+    'connect-bot.html',
   ].forEach(function (file) {
     assert.equal(seen.has(file), true, file);
   });

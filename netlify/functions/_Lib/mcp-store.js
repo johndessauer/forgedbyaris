@@ -32,6 +32,8 @@ function presentToken(row) {
     createdAt: row.created_at || row.createdAt,
     lastUsedAt: row.last_used_at || row.lastUsedAt || null,
     revokedAt: row.revoked_at || row.revokedAt || null,
+    kitVersion: row.kit_version != null ? row.kit_version : (row.kitVersion != null ? row.kitVersion : null),
+    kitInstalledAt: row.kit_installed_at != null ? row.kit_installed_at : (row.kitInstalledAt != null ? row.kitInstalledAt : null),
   };
 }
 
@@ -89,6 +91,8 @@ function createMemoryStore(options) {
         createdAt: input.createdAt || new Date().toISOString(),
         lastUsedAt: null,
         revokedAt: null,
+        kitVersion: null,
+        kitInstalledAt: null,
       };
       tokens.set(row.id, row);
       byHash.set(input.tokenHash, row.id);
@@ -118,6 +122,17 @@ function createMemoryStore(options) {
       if (!row) return null;
       row.lastUsedAt = at;
       return presentToken(row);
+    },
+    async recordKitCheckin(id, kitVersion, at) {
+      const row = tokens.get(id);
+      if (!row || row.revokedAt) return null;
+      row.kitVersion = kitVersion;
+      row.kitInstalledAt = at;
+      row.lastUsedAt = at;
+      return presentToken(row);
+    },
+    async listKitTokens(memberId) {
+      return this.listTokens(memberId);
     },
     async countActive(memberId) {
       let n = 0;
@@ -272,6 +287,33 @@ function createSupabaseStore(supabase) {
         .eq('id', id);
       if (error) throw error;
       return true;
+    },
+    // Kit columns are selected only here. The MCP queries above stay on
+    // PUBLIC_COLUMNS so a deploy before the bot-kit migration still serves
+    // /api/mcp. Check-in fails closed until that migration has been run.
+    async recordKitCheckin(id, kitVersion, at) {
+      const { data, error } = await supabase
+        .from('mcp_tokens')
+        .update({
+          kit_version: kitVersion,
+          kit_installed_at: at,
+          last_used_at: at,
+        })
+        .eq('id', id)
+        .is('revoked_at', null)
+        .select('id, name, prefix, kit_version, kit_installed_at, last_used_at, revoked_at');
+      if (error) throw error;
+      if (!data || !data.length) return null;
+      return presentToken(data[0]);
+    },
+    async listKitTokens(memberId) {
+      const { data, error } = await supabase
+        .from('mcp_tokens')
+        .select(PUBLIC_COLUMNS + ', kit_version, kit_installed_at')
+        .eq('memberstack_id', memberId)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []).map(presentToken);
     },
     async countActive(memberId) {
       const { count, error } = await supabase
