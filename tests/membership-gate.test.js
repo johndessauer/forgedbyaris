@@ -281,6 +281,7 @@ test('member content functions call the shared gate', () => {
     'education-data.js', 'video-library.js', 'lab-scenarios.js', 'property-search.js',
     'crm-contacts.js', 'crm-deals.js', 'crm-notes.js', 'saved-deals.js',
     'deal-documents.js', 'profile-data.js', 'member-entities.js', 'member-stats.js', 'membership-check.js',
+    'mcp-tokens.js',
     'storage-upload.js',
     'calendar-feed.js',
   ];
