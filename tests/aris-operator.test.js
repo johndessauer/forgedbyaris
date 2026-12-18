@@ -152,7 +152,7 @@ test('a client-supplied member id is stripped and the CRM write uses the session
   assert.equal(res.body.ok, true);
   assert.equal(res.body.saved.length, 2);
   assert.equal(res.body.action.title, 'Saved 2 deals to Deal CRM');
-  assert.equal(res.body.action.href, 'crm.html');
+  assert.equal(res.body.action.href, 'crm.html?from=aris');
   const creates = calls.filter(function (item) { return item.name === 'crm-deals'; });
   assert.equal(creates.length, 2);
   creates.forEach(function (item) {
