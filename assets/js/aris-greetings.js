@@ -477,6 +477,100 @@
     return FIRST_POOL;
   }
 
+  var OPERATOR_ASK = 'Would you like me to search for properties, analyze deals, save leads to your Deal CRM, or draft an LOI on your behalf?';
+  var OPERATOR_ROLE = "I'm your mentor, employee, and trusted strategist.";
+  var DEFAULT_PLACEHOLDER = 'Ask ARIS anything about real estate investing...';
+  var PLACEHOLDER_INTERVAL_MS = 5000;
+  var OPERATOR_HINTS = [
+    { id: 'search', text: 'Find houses in Lafayette, IN under $300K' },
+    { id: 'loi', text: 'Draft an LOI on 1234 Main Street' },
+    { id: 'analyze', text: 'Analyze 415 Oak Ave as a fix & flip at $185K' },
+    { id: 'crm', text: 'Save 415 Oak Ave to my Deal CRM' },
+    {
+      id: 'marketing',
+      text: 'Prep a direct mail postcard for my saved leads. Stage it for my review. Do not send it and do not charge me.',
+    },
+  ];
+  var PLACEHOLDER_HINTS = [
+    'Ask ARIS anything — e.g., Find houses in Lafayette, IN under $300K',
+    'Draft an LOI on 1234 Main Street',
+    'Analyze a deal or run FORGE Cast comps',
+    'Save 415 Oak Ave to my Deal CRM',
+    'Prep a direct mail postcard for my saved leads',
+  ];
+
+  function operatorWelcome(options) {
+    var name = resolveName(options || {});
+    var hello = name ? 'Hello, ' + name + ', welcome back! ' : 'Welcome back! ';
+    return displayResult({
+      text: hello + OPERATOR_ROLE + ' ' + OPERATOR_ASK,
+      placeholder: 'Tell me the property, the city, or the deal you want to run.',
+      tone: 'operator',
+      kind: 'operator',
+      templateId: 'operator-welcome',
+      firstOfDay: true,
+      firstName: name,
+    });
+  }
+
+  function operatorHints() {
+    return OPERATOR_HINTS.map(function (hint) {
+      return { id: hint.id, text: hint.text };
+    });
+  }
+
+  function defaultPlaceholder() {
+    return DEFAULT_PLACEHOLDER;
+  }
+
+  function placeholderHints() {
+    return PLACEHOLDER_HINTS.slice();
+  }
+
+  function nextPlaceholder(index) {
+    var length = PLACEHOLDER_HINTS.length;
+    var cursor = Number(index);
+    if (!isFinite(cursor)) cursor = 0;
+    cursor = Math.floor(cursor);
+    if (cursor < 0) cursor = 0;
+    var at = length ? ((cursor % length) + length) % length : 0;
+    return {
+      text: length ? PLACEHOLDER_HINTS[at] : DEFAULT_PLACEHOLDER,
+      next: length ? (at + 1) % length : 0,
+    };
+  }
+
+  function shouldRotatePlaceholder(state) {
+    var value = state && state.value != null ? String(state.value) : '';
+    if (value.length) return false;
+    if (state && state.focused) return false;
+    if (state && state.hidden) return false;
+    return true;
+  }
+
+  // Shared by the coach page. Puts the example in the box and leaves the caret
+  // at the end. It does not send.
+  function applyHintToInput(input, text) {
+    if (!input || text == null || !String(text)) return false;
+    input.value = String(text);
+    if (typeof input.focus === 'function') input.focus();
+    var end = input.value.length;
+    if (typeof input.setSelectionRange === 'function') input.setSelectionRange(end, end);
+    return true;
+  }
+
+  function rotatePlaceholder(state) {
+    var current = state || {};
+    var index = Number(current.index);
+    if (!isFinite(index) || index < 0) index = 0;
+    index = Math.floor(index);
+    if (!shouldRotatePlaceholder(current)) {
+      return { placeholder: DEFAULT_PLACEHOLDER, index: index, rotate: false };
+    }
+    if (current.advance) index = nextPlaceholder(index).next;
+    return { placeholder: nextPlaceholder(index).text, index: index, rotate: true };
+  }
+
   function hiddenOpening(reason) {
     return {
       show: false,
@@ -540,5 +634,14 @@
     extractTopic: extractTopic,
     selectDashboardGreeting: selectDashboardGreeting,
     selectCoachOpening: selectCoachOpening,
+    operatorWelcome: operatorWelcome,
+    operatorHints: operatorHints,
+    defaultPlaceholder: defaultPlaceholder,
+    placeholderHints: placeholderHints,
+    nextPlaceholder: nextPlaceholder,
+    shouldRotatePlaceholder: shouldRotatePlaceholder,
+    applyHintToInput: applyHintToInput,
+    rotatePlaceholder: rotatePlaceholder,
+    PLACEHOLDER_INTERVAL_MS: PLACEHOLDER_INTERVAL_MS,
   };
 });
