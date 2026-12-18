@@ -19,6 +19,10 @@
 [functions.aris-operator]
   timeout = 26
 
+# Member self-email. One GHL upsert plus one send.
+[functions.aris-email-self]
+  timeout = 26
+
 # Signed uploads are small, but reading a large PDF or spreadsheet back
 # for analysis can take most of the function window.
 [functions.storage-upload]
@@ -191,6 +195,11 @@
 [[redirects]]
   from = "/api/aris-operator"
   to = "/.netlify/functions/aris-operator"
+  status = 200
+
+[[redirects]]
+  from = "/api/aris-email-self"
+  to = "/.netlify/functions/aris-email-self"
   status = 200
 
 [[redirects]]

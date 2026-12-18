@@ -230,6 +230,26 @@
   text-decoration: none;
 }
 
+.aris-sidekick .aris-email-bar { margin-top: 8px; }
+
+.aris-sidekick .aris-email-me {
+  background: transparent;
+  border: 1px solid rgba(200, 155, 60, 0.55);
+  color: #C89B3C;
+  border-radius: 7px;
+  font-family: 'Bebas Neue', Inter, sans-serif;
+  letter-spacing: 1.2px;
+  font-size: 13px;
+  padding: 6px 12px;
+  cursor: pointer;
+  text-align: left;
+  max-width: 100%;
+}
+
+.aris-sidekick .aris-email-me[data-state="sending"] { opacity: 0.7; cursor: default; }
+.aris-sidekick .aris-email-me[data-state="sent"] { border-color: #86efac; color: #86efac; cursor: default; }
+.aris-sidekick .aris-email-me[data-state="error"] { border-color: #fca5a5; color: #fca5a5; }
+
 .aris-sidekick-prompts {
   display: flex;
   flex-wrap: wrap;

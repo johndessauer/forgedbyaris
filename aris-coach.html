@@ -915,6 +915,25 @@
     flex-shrink: 0;
   }
   .aris-action-btn:hover { background: #e55a1c; }
+  .aris-email-bar { margin-top: 8px; }
+  .aris-email-me {
+    background: transparent;
+    border: 1px solid rgba(200, 155, 60, 0.55);
+    color: var(--gold);
+    border-radius: 7px;
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 1.2px;
+    font-size: 13px;
+    padding: 6px 12px;
+    cursor: pointer;
+    text-align: left;
+    max-width: 100%;
+  }
+  .aris-email-me:hover { border-color: #e2c27a; }
+  .aris-email-me[data-state="sending"] { opacity: 0.7; cursor: default; }
+  .aris-email-me[data-state="sent"] { border-color: #86efac; color: #86efac; cursor: default; }
+  .aris-email-me[data-state="error"] { border-color: #fca5a5; color: #fca5a5; }
+  .aris-email-me:disabled { cursor: default; }
   .aris-moving {
     margin: 0 22px 8px;
     padding: 10px 14px;
@@ -951,6 +970,7 @@
 <script src="/assets/js/aris-talk-session.js"></script>
 <script src="/assets/js/direct-upload.js"></script>
 <script src="/assets/js/aris-doc-pdf.js"></script>
+<script src="/assets/js/aris-email-self.js"></script>
 <script src="/assets/js/aris-operator.js"></script>
 </head>
 <body>
@@ -1502,6 +1522,64 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     }
   }
 
+  function inferEmailDocType(text) {
+    if (window.ForgeArisEmail && window.ForgeArisEmail.inferDocType) return window.ForgeArisEmail.inferDocType(text);
+    return 'note';
+  }
+
+  function bindEmailButton(button, text, docType) {
+    if (!button || button.getAttribute('data-bound') === '1') return;
+    button.setAttribute('data-bound', '1');
+    button.addEventListener('click', () => sendEmailMe(button, text, docType));
+  }
+
+  async function sendEmailMe(button, text, docType) {
+    const mail = window.ForgeArisEmail;
+    if (!mail) return;
+    mail.paintEmailButton(button, { state: 'sending' });
+    try {
+      if (!currentMemberToken) {
+        mail.paintEmailButton(button, { state: 'error', error: 'Log in again, then try Email me.' });
+        return;
+      }
+      const payload = mail.payloadFromText(text, docType);
+      if (payload.error) {
+        mail.paintEmailButton(button, { state: 'error', error: payload.error });
+        return;
+      }
+      const res = await fetch('/api/aris-email-self', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + currentMemberToken,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        mail.paintEmailButton(button, { state: 'error', error: data.error || 'Could not send' });
+        return;
+      }
+      mail.paintEmailButton(button, { state: 'sent', email: data.to });
+    } catch (err) {
+      mail.paintEmailButton(button, { state: 'error', error: 'Could not send' });
+    }
+  }
+
+  function attachEmailMe(hostEl, text, docType) {
+    if (!window.ForgeArisEmail || !hostEl || !String(text || '').trim()) return;
+    try {
+      const kind = docType || inferEmailDocType(text);
+      const bar = document.createElement('div');
+      bar.className = 'aris-email-bar';
+      bar.innerHTML = window.ForgeArisEmail.renderEmailButtonHtml({ state: 'idle', docType: kind });
+      hostEl.appendChild(bar);
+      bindEmailButton(bar.querySelector('[data-aris-email]'), text, kind);
+    } catch (err) {
+      console.warn('Email me unavailable:', err);
+    }
+  }
+
   function attachVoiceButton(metaEl, text) {
     if (!arisVoiceReplies) return;
     const btn = document.createElement('button');
@@ -1679,6 +1757,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     if (role === 'aris') {
       attachVoiceButton(row.querySelector('.msg-meta'), text);
       attachDocPdf(row.querySelector('.msg-content'), text, row.querySelector('.msg-meta'));
+      attachEmailMe(row.querySelector('.msg-content'), text);
     } else if (role === 'user') {
       lastUserText = String(text || '');
     }
@@ -2204,6 +2283,10 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     const card = holder.firstElementChild;
     if (!card) return;
     messages.appendChild(card);
+    if (action.kind === 'loi') {
+      const note = (opts && opts.emailText) || [action.title, action.detail, action.disclaimer].filter(Boolean).join('\n\n');
+      bindEmailButton(card.querySelector('[data-aris-email]'), note, 'loi');
+    }
     messages.scrollTop = messages.scrollHeight;
     if (opts && opts.navigate === false) return;
     const plan = window.ForgeArisOperator.navigationPlan(action, localStorage);
@@ -2225,7 +2308,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     window.ForgeArisOperator.applyClientEffects(data, { local: localStorage, session: sessionStorage });
     const view = window.ForgeArisOperator.modelView(data);
     if (view.document) appendMessage('aris', view.document);
-    if (view.action) renderOperatorCard(view.action);
+    if (view.action) renderOperatorCard(view.action, { emailText: view.document });
     return view;
   }
 
@@ -2411,6 +2494,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
         bubble.innerHTML = formatMarkdown(rawText);
         attachVoiceButton(metaEl, rawText);
         attachDocPdf(contentEl, rawText, metaEl);
+        attachEmailMe(contentEl, rawText);
         messages.scrollTop = messages.scrollHeight;
       },
       remove() { row.remove(); }
@@ -2937,7 +3021,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
         appendMessage('aris', extras.document, shown === 0);
         shown += 1;
       }
-      if (extras && extras.action) renderOperatorCard(extras.action, { navigate: false });
+      if (extras && extras.action) renderOperatorCard(extras.action, { navigate: false, emailText: extras.document || text });
     });
     const hasUser = conversationHistory.some((message) => message && message.role === 'user' && !toolResultOnly(message));
     coachFreshChat = shown === 0 && !hasUser;

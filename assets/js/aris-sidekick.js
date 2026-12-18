@@ -2,8 +2,9 @@
 //
 // The full command center stays on aris-coach.html. Everywhere else this
 // drawer keeps the same sessionStorage chat (aris-chat-history) and the
-// same Auto-navigate flag (forge-aris-autonav). It does not send email,
-// text, mail, or charges. Those stay refused by Operator Mode.
+// same Auto-navigate flag (forge-aris-autonav). Email me sends only to
+// the signed-in member. Text, mail, charges, and email to anyone else
+// stay refused by Operator Mode.
 //
 // No DOM is required to load the module. Node tests require() it.
 // The browser script mounts itself unless the page is the command center.
@@ -63,6 +64,16 @@
     if (g.ForgeArisOperator) return g.ForgeArisOperator;
     if (typeof require === 'function') {
       try { return require('./aris-operator.js'); }
+      catch (err) { return null; }
+    }
+    return null;
+  }
+
+  function emailApi() {
+    var g = typeof globalThis !== 'undefined' ? globalThis : {};
+    if (g.ForgeArisEmail) return g.ForgeArisEmail;
+    if (typeof require === 'function') {
+      try { return require('./aris-email-self.js'); }
       catch (err) { return null; }
     }
     return null;
@@ -294,29 +305,91 @@
       if (on && input) input.focus();
     }
 
+    function bindEmailButton(button, text, docType) {
+      if (!button || button.getAttribute('data-bound') === '1') return;
+      button.setAttribute('data-bound', '1');
+      button.addEventListener('click', function () {
+        sendEmailControl(button, text, docType);
+      });
+    }
+
+    async function sendEmailControl(button, text, docType) {
+      var mail = emailApi();
+      if (!mail) return;
+      mail.paintEmailButton(button, { state: 'sending' });
+      try {
+        var token = await authToken();
+        if (!token) {
+          mail.paintEmailButton(button, { state: 'error', error: 'Log in again, then try Email me.' });
+          return;
+        }
+        var payload = mail.payloadFromText(text, docType);
+        if (payload.error) {
+          mail.paintEmailButton(button, { state: 'error', error: payload.error });
+          return;
+        }
+        var res = await fetch('/api/aris-email-self', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token,
+          },
+          body: JSON.stringify(payload),
+        });
+        var data = {};
+        try { data = await res.json(); } catch (err) { data = {}; }
+        if (!res.ok || !data.ok) {
+          mail.paintEmailButton(button, { state: 'error', error: data.error || 'Could not send' });
+          return;
+        }
+        mail.paintEmailButton(button, { state: 'sent', email: data.to });
+      } catch (err) {
+        mail.paintEmailButton(button, { state: 'error', error: 'Could not send' });
+      }
+    }
+
+    function attachEmail(host, text, docType) {
+      var mail = emailApi();
+      if (!mail || !host || !String(text || '').trim()) return;
+      var bar = document.createElement('div');
+      bar.className = 'aris-email-bar';
+      bar.innerHTML = mail.renderEmailButtonHtml({ state: 'idle', docType: docType || mail.inferDocType(text) });
+      host.appendChild(bar);
+      bindEmailButton(bar.querySelector('[data-aris-email]'), text, docType || mail.inferDocType(text));
+    }
+
     function addBubble(role, text) {
+      var aris = role === 'assistant' || role === 'aris';
       var bubble = document.createElement('div');
-      bubble.className = 'aris-sidekick-msg ' + (role === 'assistant' || role === 'aris' ? 'aris' : 'user');
+      bubble.className = 'aris-sidekick-msg ' + (aris ? 'aris' : 'user');
       var who = document.createElement('div');
       who.className = 'aris-sidekick-who';
-      who.textContent = role === 'assistant' || role === 'aris' ? 'ARIS' : 'You';
+      who.textContent = aris ? 'ARIS' : 'You';
       var body = document.createElement('div');
       body.className = 'aris-sidekick-body';
       body.textContent = text || '';
       bubble.appendChild(who);
       bubble.appendChild(body);
+      if (aris) attachEmail(bubble, text);
       thread.appendChild(bubble);
       thread.scrollTop = thread.scrollHeight;
       return body;
     }
 
-    function addCard(action) {
+    function addCard(action, emailText) {
       if (!op || !action) return;
       var html = op.renderActionCardHtml(action);
       if (!html) return;
       var holder = document.createElement('div');
       holder.innerHTML = html;
-      if (holder.firstElementChild) thread.appendChild(holder.firstElementChild);
+      var card = holder.firstElementChild;
+      if (!card) return;
+      thread.appendChild(card);
+      if (action.kind === 'loi') {
+        var note = emailText || [action.title, action.detail, action.disclaimer].filter(Boolean).join('\n\n');
+        var button = card.querySelector('[data-aris-email]');
+        bindEmailButton(button, note, 'loi');
+      }
       thread.scrollTop = thread.scrollHeight;
     }
 
@@ -334,7 +407,7 @@
           shown += 1;
         }
         if (extras && extras.action) {
-          addCard(extras.action);
+          addCard(extras.action, extras.document || text);
           shown += 1;
         }
       });
@@ -456,7 +529,8 @@
 
     async function runOperator(name, input, token) {
       if (!op) return { ok: false, operator: true, error: 'ARIS navigation is still loading. Refresh this page.' };
-      if (op.isBlockedTool(name) || op.wantsOutbound(input)) {
+      if (op.isBlockedTool(name) || op.wantsOutbound(input, name)) {
+        if (op.refusalFor) return op.refusalFor(name, input);
         return { ok: false, refused: true, operator: true, error: REFUSAL };
       }
       if (!op.isOperatorTool(name)) {
@@ -548,7 +622,7 @@
         catch (err) { view = { error: 'That action did not finish.' }; }
         if (view.document) addBubble('assistant', view.document);
         if (view.action) {
-          addCard(view.action);
+          addCard(view.action, view.document);
           var plan = planNavigation(view.action, local);
           if (plan.go) leaving = plan;
           else if (view.action.navigate && view.action.href) setStatus('Auto-navigate is off. Tap the button to open it.');
