@@ -50,6 +50,7 @@
     dashboard: { file: 'dashboard.html', name: 'Dashboard' },
     'document-vault': { file: 'document-vault.html', name: 'Document Vault' },
     'deal-network': { file: 'deal-network.html', name: 'Deal Network' },
+    marketing: { file: 'marketing.html', name: 'Marketing' },
     'real-estate-lab': { file: 'real-estate-lab.html', name: 'Real Estate Lab' },
     lab: { file: 'real-estate-lab.html', name: 'Real Estate Lab' },
     profile: { file: 'profile.html', name: 'Profile' },
@@ -833,7 +834,7 @@ function plural(noun, count) {
     },
     {
       name: 'navigate_forge',
-      description: 'Move the member to a FORGE page with filters or context in the link. Pages: Property Search, Deal Analyzer, Deal CRM, Lender Directory, Capital Radar, Market Oracle, Education, Level Unlocks, Dashboard, Document Vault, Deal Network, Real Estate Lab.',
+      description: 'Move the member to a FORGE page with filters or context in the link. Pages: Property Search, Deal Analyzer, Deal CRM, Lender Directory, Capital Radar, Market Oracle, Education, Level Unlocks, Dashboard, Document Vault, Deal Network, Marketing, Real Estate Lab. Opening Marketing only shows the page so the member can review a campaign. It does not send mail or charge them.',
       input_schema: {
         type: 'object',
         properties: {

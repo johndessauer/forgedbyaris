@@ -30,6 +30,7 @@
       title: String(row.title || '').trim(),
       description: String(row.description || row.body || '').trim(),
       link: String(row.link || row.href || '').trim(),
+      cta: String(row.cta || '').trim().slice(0, 40),
       requires: requires,
     };
   }
@@ -92,9 +93,11 @@
     var item = normalize(raw);
     var locked = isLocked(item, access);
     var href = locked ? '' : safeLink(item.link);
+    var ctaLabel = item.cta || 'Open →';
+    var ctaClass = item.cta ? 'whats-new-link whats-new-cta' : 'whats-new-link';
     var action = locked
       ? '<div class="whats-new-lock"><span class="module-status soon">Empire</span><p class="whats-new-lock-note">Included with Empire and FORGE Zero.</p><button type="button" class="whats-new-upgrade" data-whats-new-upgrade="1">Unlock Empire →</button></div>'
-      : (href ? '<a class="whats-new-link" href="' + escapeHtml(href) + '">Open →</a>' : '');
+      : (href ? '<a class="' + ctaClass + '" href="' + escapeHtml(href) + '">' + escapeHtml(ctaLabel) + '</a>' : '');
     return '<article class="whats-new-card' + (locked ? ' is-locked' : '') + '" data-whats-new-id="' + escapeHtml(item.id) + '">' +
       '<div class="whats-new-date">' + escapeHtml(dateLabel(item.date)) + '</div>' +
       '<h3 class="whats-new-title">' + escapeHtml(item.title) + '</h3>' +

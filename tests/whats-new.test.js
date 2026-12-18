@@ -37,15 +37,20 @@ test('feed is dated, linked, and free of vendor names', () => {
   assert.equal(comps.requires, 'empire');
   assert.match(comps.description, /estimate from recorded sales, not an appraisal/);
   assert.equal(items.some((item) => /skip trace|document image/i.test(item.title + item.description)), false);
-  assert.equal(whatsNew.newestId(items), 'lender-directory-private-lenders');
+  assert.equal(whatsNew.newestId(items), 'aris-operator-mode');
+  const operatorCard = items.find((item) => item.id === 'aris-operator-mode');
+  assert.equal(operatorCard.link, 'aris-coach.html');
+  assert.equal(operatorCard.cta, 'Open ARIS');
+  assert.match(operatorCard.description, /mentor, employee, and trusted strategist/);
+  assert.match(operatorCard.description, /search|Deal CRM|LOI/i);
 });
 
 test('dismissal is per member and follows the newest item id', () => {
   const items = JSON.parse(read('assets/whats-new.json'));
   const storage = memoryStorage();
   assert.equal(whatsNew.isDismissed(storage, 'mem_a', items), false);
-  assert.equal(whatsNew.dismiss(storage, 'mem_a', items), 'lender-directory-private-lenders');
-  assert.equal(storage.dump()[whatsNew.memberKey('mem_a')], 'lender-directory-private-lenders');
+  assert.equal(whatsNew.dismiss(storage, 'mem_a', items), 'aris-operator-mode');
+  assert.equal(storage.dump()[whatsNew.memberKey('mem_a')], 'aris-operator-mode');
   assert.equal(whatsNew.isDismissed(storage, 'mem_a', items), true);
   assert.equal(whatsNew.isDismissed(storage, 'mem_b', items), false);
 
@@ -122,7 +127,7 @@ test('mount shows the panel, dismisses it for that member, and wires upgrade', (
   grid._fn({ target: { closest: function () { return {}; } } });
   assert.deepEqual(clicks, ['upgrade']);
   button._fn();
-  dismissed = section.hidden === true && storage.dump()[whatsNew.memberKey('mem_foundation')] === 'lender-directory-private-lenders';
+  dismissed = section.hidden === true && storage.dump()[whatsNew.memberKey('mem_foundation')] === 'aris-operator-mode';
   assert.equal(dismissed, true);
   const again = whatsNew.mount({
     section: { hidden: false, style: { display: '' } },
@@ -135,6 +140,40 @@ test('mount shows the panel, dismisses it for that member, and wires upgrade', (
     empire: false,
   });
   assert.equal(again.visible, false);
+});
+
+test('a custom call to action renders as a button link', () => {
+  const html = whatsNew.cardHtml({
+    id: 'aris-operator-mode',
+    date: '2026-12-18',
+    title: 'ARIS Operator Mode',
+    description: 'ARIS is your mentor, employee, and trusted strategist.',
+    link: 'aris-coach.html',
+    cta: 'Open ARIS',
+  }, { empire: false });
+  assert.match(html, /class="whats-new-link whats-new-cta"/);
+  assert.match(html, />Open ARIS</);
+  assert.match(html, /href="aris-coach\.html"/);
+  assert.match(html, /mentor, employee, and trusted strategist/);
+  const unsafe = whatsNew.cardHtml({
+    id: 'bad',
+    date: '2026-12-18',
+    title: 'Bad',
+    description: 'Nope',
+    link: 'aris-coach.html',
+    cta: '<script>',
+  }, { empire: true });
+  assert.match(unsafe, /&lt;script&gt;/);
+  assert.equal(unsafe.includes('<script>'), false);
+  const blocked = whatsNew.cardHtml({
+    id: 'bad-link',
+    date: '2026-12-18',
+    title: 'Bad',
+    description: 'Nope',
+    link: 'javascript:alert(1)',
+    cta: 'Open ARIS',
+  }, { empire: true });
+  assert.equal(blocked.includes('href='), false);
 });
 
 test('description and link aliases still render', () => {

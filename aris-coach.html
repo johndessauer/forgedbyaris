@@ -540,6 +540,46 @@
     color: var(--white);
   }
 
+  .operator-hints {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-top: 12px;
+    max-width: 560px;
+  }
+  .operator-hints-label {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+    color: var(--grey);
+    margin-bottom: 2px;
+  }
+  .operator-hint {
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+    color: var(--grey-light);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .operator-hint:hover {
+    color: var(--white);
+    background: rgba(255,255,255,0.04);
+    border-color: var(--border-sub);
+  }
+  .operator-hint:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
   /* ── INPUT BAR ── */
   .input-bar {
     padding: 14px 28px 20px;
@@ -895,6 +935,7 @@
     .sidebar { display: none; }
     .messages { padding: 16px 16px 10px; }
     .suggestions { padding: 0 16px 10px; }
+    .operator-hints { max-width: 100%; }
     .input-bar { padding: 10px 16px 16px; }
     .topbar { padding: 12px 16px; }
     .memory-note { padding: 6px 16px 0; }
@@ -1064,6 +1105,7 @@
         <textarea
           id="user-input"
           placeholder="Ask ARIS anything about real estate investing..."
+          aria-label="Ask ARIS anything about real estate investing"
           rows="1"
           onkeydown="handleKey(event)"
           oninput="autoResize(this)"
@@ -1125,6 +1167,7 @@
   var coachMemoryReady = false;
   var coachGreetingDecided = false;
   var coachGreetingMember = null;
+  var coachFreshChat = false;
 
   function memoryTools() {
     return window.ForgeArisMemory || {};
@@ -1295,6 +1338,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     MEMBER_WHY = (why && (why.q1 || why.q2 || why.q3 || why.experienceLevel || why.primaryStrategy || why.biggestObstacle)) ? why : null;
 
     const savedHistory = readSessionCache();
+    const quickChat = localStorage.getItem('forge-quick-chat');
     if (savedHistory && savedHistory.messages.length) {
       currentConversationId = savedHistory.id;
       if (savedHistory.id) epochConversationIds.set(chatEpoch, savedHistory.id);
@@ -1306,8 +1350,10 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     }
 
     // ── READ QUICK CHAT FROM DASHBOARD ──
-    const quickChat = localStorage.getItem('forge-quick-chat');
     if (quickChat) {
+      coachFreshChat = false;
+      const welcome = document.querySelector('[data-operator-welcome]');
+      if (welcome) welcome.remove();
       window.__forgeQuickChatHandoff = true;
       localStorage.removeItem('forge-quick-chat');
       setTimeout(() => {
@@ -1664,6 +1710,63 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   function hideSuggestions() {
     const s = document.getElementById('suggestions');
     if (s) s.style.display = 'none';
+  }
+
+  function hideOperatorStarters() {
+    const wrap = document.querySelector('[data-operator-hints]');
+    if (wrap) wrap.hidden = true;
+  }
+
+  // Puts an example in the box and focuses it. The member edits it or presses Enter.
+  function fillOperatorHint(text) {
+    const input = document.getElementById('user-input');
+    if (!window.ForgeGreetings || !window.ForgeGreetings.applyHintToInput(input, text)) return;
+    autoResize(input);
+    syncPlaceholderRotation(false);
+  }
+
+  var placeholderIndex = 0;
+  var placeholderTimer = null;
+
+  function stopPlaceholderRotation() {
+    if (placeholderTimer) {
+      clearInterval(placeholderTimer);
+      placeholderTimer = null;
+    }
+  }
+
+  function syncPlaceholderRotation(advance) {
+    const input = document.getElementById('user-input');
+    const greet = window.ForgeGreetings;
+    if (!input || !greet || typeof greet.rotatePlaceholder !== 'function') return;
+    const result = greet.rotatePlaceholder({
+      index: placeholderIndex,
+      value: input.value,
+      focused: document.activeElement === input,
+      hidden: document.hidden,
+      advance: !!advance,
+    });
+    placeholderIndex = result.index;
+    input.placeholder = result.placeholder;
+    if (!result.rotate) {
+      stopPlaceholderRotation();
+      return;
+    }
+    if (!placeholderTimer) {
+      placeholderTimer = setInterval(function () { syncPlaceholderRotation(true); }, greet.PLACEHOLDER_INTERVAL_MS || 5000);
+    }
+  }
+
+  function initPlaceholderRotation() {
+    const input = document.getElementById('user-input');
+    if (!input || input.dataset.placeholderBound) return;
+    input.dataset.placeholderBound = '1';
+    input.addEventListener('focus', function () { syncPlaceholderRotation(false); });
+    input.addEventListener('blur', function () { syncPlaceholderRotation(false); });
+    input.addEventListener('input', function () { syncPlaceholderRotation(false); });
+    document.addEventListener('visibilitychange', function () { syncPlaceholderRotation(false); });
+    window.addEventListener('pagehide', stopPlaceholderRotation);
+    syncPlaceholderRotation(false);
   }
 
   // ── FILE UPLOAD ──
@@ -2559,6 +2662,8 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     if (!text) return;
 
     hideSuggestions();
+    coachFreshChat = false;
+    hideOperatorStarters();
     appendMessage('user', text);
     input.value = '';
     autoResize(input);
@@ -2702,7 +2807,12 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
 
   // One opening bubble per page load. Not added to conversationHistory.
   function maybeShowCoachGreeting() {
-    if (!coachPageReady || !coachMemoryReady || coachGreetingDecided) return;
+    if (!coachPageReady || !coachMemoryReady) return;
+    if (coachFreshChat) {
+      paintOperatorWelcome(coachGreetingMember);
+      return;
+    }
+    if (coachGreetingDecided) return;
     coachGreetingDecided = true;
     if (userTookOver || window.__forgeQuickChatHandoff || localStorage.getItem('forge-quick-chat')) return;
     if (!window.ForgeGreetings) return;
@@ -2722,15 +2832,76 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   }
 
   function showIntro() {
+    coachFreshChat = true;
     document.getElementById('messages').innerHTML = '';
     conversationHistory.length = 0;
+    paintOperatorWelcome(coachGreetingMember);
     appendMessage('aris', ARIS_INTRO, true);
     conversationHistory.push({ role: 'assistant', content: ARIS_INTRO.replace(/\*\*/g, '') });
     const suggestions = document.getElementById('suggestions');
-    if (suggestions) suggestions.style.display = 'flex';
+    const starters = document.querySelector('[data-operator-hints]');
+    if (suggestions) suggestions.style.display = starters ? 'none' : 'flex';
+    const thread = document.getElementById('messages');
+    if (thread) thread.scrollTop = 0;
     persistedCount = 0;
     currentConversationId = null;
     writeSessionCache();
+  }
+
+  function mountOperatorStarters(row) {
+    if (!row) return false;
+    const content = row.querySelector('.msg-content');
+    if (!content) return false;
+    if (content.querySelector('[data-operator-hints]')) return true;
+    const hints = (window.ForgeGreetings && window.ForgeGreetings.operatorHints)
+      ? window.ForgeGreetings.operatorHints()
+      : [];
+    if (!hints.length) return false;
+    const wrap = document.createElement('div');
+    wrap.className = 'operator-hints';
+    wrap.dataset.operatorHints = '1';
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Try asking ARIS');
+    const label = document.createElement('div');
+    label.className = 'operator-hints-label';
+    label.textContent = 'Try asking ARIS:';
+    wrap.appendChild(label);
+    hints.forEach((hint) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'operator-hint';
+      btn.dataset.operatorHint = hint.id;
+      btn.textContent = hint.text;
+      btn.addEventListener('click', () => fillOperatorHint(hint.text));
+      wrap.appendChild(btn);
+    });
+    content.appendChild(wrap);
+    return true;
+  }
+
+  // Fresh-chat hello. Not saved and not sent to the model. The bubble text
+  // updates in place when Memberstack returns a first name.
+  function paintOperatorWelcome(member) {
+    if (!coachFreshChat) return;
+    const messages = document.getElementById('messages');
+    if (!messages) return;
+    const opening = window.ForgeGreetings && window.ForgeGreetings.operatorWelcome
+      ? window.ForgeGreetings.operatorWelcome({ member: member || null })
+      : null;
+    const text = (opening && opening.text) || "Welcome back! I'm your mentor, employee, and trusted strategist. Would you like me to search for properties, analyze deals, save leads to your Deal CRM, or draft an LOI on your behalf?";
+    if (opening && (opening.persist || opening.includeInModelHistory)) return;
+    let row = messages.querySelector('[data-operator-welcome]');
+    if (!row) {
+      paintCoachGreeting(text);
+      row = messages.querySelector('[data-forge-greeting]');
+      if (!row) return;
+      row.dataset.operatorWelcome = '1';
+      if (messages.firstElementChild !== row) messages.insertBefore(row, messages.firstElementChild);
+    } else {
+      const bubble = row.querySelector('.msg-bubble');
+      if (bubble && bubble.textContent !== text) bubble.textContent = text;
+    }
+    mountOperatorStarters(row);
   }
 
   // Memory rows include id and created_at. The model rejects those keys.
@@ -2768,8 +2939,11 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       if (extras && extras.action) renderOperatorCard(extras.action, { navigate: false });
     });
     const hasUser = conversationHistory.some((message) => message && message.role === 'user' && !toolResultOnly(message));
+    coachFreshChat = shown === 0 && !hasUser;
+    if (coachFreshChat) paintOperatorWelcome(coachGreetingMember);
     const suggestions = document.getElementById('suggestions');
-    if (suggestions) suggestions.style.display = hasUser ? 'none' : 'flex';
+    const starters = document.querySelector('[data-operator-hints]');
+    if (suggestions) suggestions.style.display = (hasUser || starters) ? 'none' : 'flex';
   }
 
   async function loadMemberWhyFromProfile() {
@@ -2973,6 +3147,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     appendNote: function (text) { appendMessage('aris', text); },
   };
   initAutoNav();
+  initPlaceholderRotation();
 </script>
 
 
