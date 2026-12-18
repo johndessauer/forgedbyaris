@@ -278,6 +278,16 @@
   status = 200
 
 [[redirects]]
+  from = "/api/mcp"
+  to = "/.netlify/functions/mcp"
+  status = 200
+
+[[redirects]]
+  from = "/api/mcp-tokens"
+  to = "/.netlify/functions/mcp-tokens"
+  status = 200
+
+[[redirects]]
   from = "/api/skip-trace-stripe-webhook"
   to = "/.netlify/functions/skip-trace-stripe-webhook"
   status = 200
@@ -370,6 +380,13 @@
   timeout = 10
 
 [functions.skip-trace]
+  timeout = 26
+
+# Property count previews can wait on PropertyRadar. Read tools only.
+[functions.mcp]
+  timeout = 26
+
+[functions.mcp-tokens]
   timeout = 26
 
 [functions.skip-trace-credits]

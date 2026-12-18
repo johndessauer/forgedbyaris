@@ -463,6 +463,27 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 #preferences-section select.pw-input { color-scheme: dark; }
 .pw-msg.error { display: block; background: var(--red-dim); border: 1px solid rgba(239,68,68,0.35); color: #fca5a5; }
 .pw-msg.success { display: block; background: var(--green-dim); border: 1px solid rgba(34,197,94,0.35); color: #86efac; }
+
+.mcp-endpoint { margin-bottom: 16px; max-width: 640px; }
+.mcp-endpoint label { display: block; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--grey); margin-bottom: 6px; }
+.mcp-endpoint-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mcp-endpoint-row .pw-input { flex: 1; min-width: 220px; }
+.mcp-endpoint-row .profile-edit-btn { margin-top: 0; }
+.mcp-secret { border: 1px solid var(--gold); background: var(--gold-dim); border-radius: 10px; padding: 14px 16px; margin: 4px 0 16px; max-width: 640px; }
+.mcp-secret-title { font-family: 'Bebas Neue', sans-serif; letter-spacing: 2px; color: var(--gold); font-size: 18px; margin-bottom: 6px; }
+.mcp-secret-token { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; word-break: break-all; color: var(--white); background: var(--black); border-radius: 6px; padding: 10px 12px; margin: 8px 0 12px; }
+.mcp-warn { font-size: 12px; line-height: 1.5; color: #fca5a5; }
+.mcp-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; max-width: 640px; }
+.mcp-token { border: 1px solid var(--border-sub); border-radius: 10px; padding: 14px 16px; background: rgba(13, 27, 42, 0.35); }
+.mcp-token.is-revoked { opacity: 0.7; }
+.mcp-token-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.mcp-token-head strong { color: var(--white); font-size: 14px; }
+.mcp-revoked { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); border-radius: 20px; padding: 3px 8px; }
+.mcp-token-meta { font-size: 13px; color: var(--white); line-height: 1.55; }
+.mcp-token-meta span { color: var(--grey); font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; margin-right: 6px; }
+.mcp-token .profile-edit-btn { margin-top: 10px; }
+#mcp-connections .pw-show { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--white); margin-bottom: 0; }
+#mcp-connections .pw-form { max-width: 640px; }
 @media (max-width: 500px) {
   .pw-form, .pw-msg { max-width: none; }
   .pw-input { font-size: 16px; } /* 16px+ stops iOS Safari zooming on focus */
@@ -528,6 +549,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 <script src="/assets/js/member-entities.js"></script>
 <script src="/assets/js/skip-trace-shared.js"></script>
 <script src="/assets/js/skip-trace-ui.js"></script>
+<script src="/assets/js/mcp-connections.js"></script>
 </head>
 <body>
 <div class="app">
@@ -773,6 +795,13 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
             <a class="pw-forgot" id="pw-forgot" href="login.html" title="On the sign-in page, enter your email and click &quot;Forgot password?&quot;">Forgot your current password?</a>
           </div>
         </form>
+      </div>
+
+      <div class="profile-card" id="mcp-connections">
+        <div class="profile-card-label">Bot &amp; AI Connections</div>
+        <div id="mcp-connections-body">
+          <p class="pw-intro">Loading connections...</p>
+        </div>
       </div>
 
       <div class="profile-card" id="skip-trace-credits">
@@ -1137,6 +1166,12 @@ async function initProfilePage() {
           const btn = document.querySelector('#empire-section button');
           if (btn) btn.click();
         },
+      });
+    }
+    if (window.ForgeMcpConnections) {
+      window.ForgeMcpConnections.mount({
+        root: document.getElementById('mcp-connections-body'),
+        getToken: () => memberToken,
       });
     }
     setupPasswordSection(member);
