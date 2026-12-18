@@ -492,11 +492,40 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 .tier-badge.earned.mogul    { border-color: rgba(255,107,43,0.5); background: rgba(255,107,43,0.12); color: var(--orange); }
 .tier-badge.membership-chip { border-color: rgba(200,155,60,0.5); background: rgba(200,155,60,0.12); color: var(--gold); }
 .tier-badges-divider { color: var(--grey); font-size: 13px; opacity: 0.6; }
+
+/* My Entities — buying entity used on LOIs and deal documents */
+.entity-list { display: flex; flex-direction: column; gap: 12px; }
+.entity-empty { font-size: 13px; color: var(--grey); font-style: italic; }
+.entity-card {
+  border: 1px solid var(--border-sub); border-radius: 10px;
+  padding: 14px 16px; background: rgba(13, 27, 42, 0.35);
+}
+.entity-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.entity-name { font-size: 15px; font-weight: 700; color: var(--white); margin: 0; }
+.entity-default {
+  flex-shrink: 0; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--gold); border: 1px solid rgba(200,155,60,0.5);
+  background: rgba(200,155,60,0.12); border-radius: 20px; padding: 3px 8px;
+}
+.entity-type { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); margin: 4px 0 8px; }
+.entity-line { font-size: 13px; color: var(--white); line-height: 1.55; }
+.entity-line span { color: var(--grey); font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; margin-right: 6px; }
+.entity-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.entity-actions .profile-edit-btn { margin-top: 0; }
+.entity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.entity-grid .span-2 { grid-column: 1 / -1; }
+#entities-section .pw-form { max-width: 640px; margin-top: 16px; }
+#entity-form[hidden], #entity-add[hidden] { display: none; }
+@media (max-width: 700px) {
+  .entity-grid { grid-template-columns: 1fr; }
+  .entity-grid .span-2 { grid-column: auto; }
+}
 </style>
 <script src="https://static.memberstack.com/scripts/v1/memberstack.js" data-memberstack-app="app_cmr41qq5500q80tsx94pj61rc" defer></script>
 <script src="/assets/js/ref-capture.js"></script>
 <script src="/assets/js/direct-upload.js"></script>
 <script src="/assets/js/member-preferences.js"></script>
+<script src="/assets/js/member-entities.js"></script>
 <script src="/assets/js/skip-trace-shared.js"></script>
 <script src="/assets/js/skip-trace-ui.js"></script>
 </head>
@@ -644,6 +673,77 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
             <div style="font-size:10px;color:var(--grey);margin-top:4px;">Used only if we need to reach you for support — never for marketing.</div>
           </div>
         </div>
+      </div>
+
+      <!-- MY ENTITIES / BUYER PROFILE -->
+      <div class="profile-card" id="entities-section">
+        <div class="profile-card-label">My Entities</div>
+        <p class="pw-intro">The buying entity ARIS puts on your LOIs and deal documents. Set one as the default. The email and phone here are your own contact details for those documents.</p>
+        <div class="entity-list" id="entity-list">
+          <div class="entity-empty" id="entity-empty">Loading your entities...</div>
+        </div>
+        <div class="pw-msg" id="entity-msg" role="status" aria-live="polite"></div>
+        <form class="pw-form" id="entity-form" hidden novalidate onsubmit="saveEntity(event)">
+          <div class="entity-grid">
+            <div class="pw-field span-2">
+              <label for="entity-name">Entity Name</label>
+              <input class="pw-input" id="entity-name" type="text" maxlength="160" placeholder="Dessauer Holdings LLC" autocomplete="organization" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-type">Entity Type</label>
+              <select class="pw-input" id="entity-type" required>
+                <option value="LLC">LLC</option>
+                <option value="Trust">Trust</option>
+                <option value="Corporation">Corporation</option>
+                <option value="LP">LP</option>
+                <option value="Individual">Individual</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="pw-field">
+              <label for="entity-formation">State of Formation <span style="text-transform:none;letter-spacing:0;font-weight:400;">(optional)</span></label>
+              <input class="pw-input" id="entity-formation" type="text" maxlength="2" placeholder="IN" autocomplete="off" />
+            </div>
+            <div class="pw-field span-2">
+              <label for="entity-street">Street Address</label>
+              <input class="pw-input" id="entity-street" type="text" maxlength="180" placeholder="100 N Michigan St" autocomplete="street-address" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-city">City</label>
+              <input class="pw-input" id="entity-city" type="text" maxlength="80" placeholder="South Bend" autocomplete="address-level2" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-state">State</label>
+              <input class="pw-input" id="entity-state" type="text" maxlength="2" placeholder="IN" autocomplete="address-level1" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-zip">ZIP</label>
+              <input class="pw-input" id="entity-zip" type="text" maxlength="10" placeholder="46601" autocomplete="postal-code" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-signer-name">Signer Name</label>
+              <input class="pw-input" id="entity-signer-name" type="text" maxlength="120" placeholder="John Dessauer" autocomplete="name" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-signer-title">Signer Title</label>
+              <input class="pw-input" id="entity-signer-title" type="text" maxlength="80" placeholder="Managing Member" autocomplete="organization-title" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-email">Buyer Contact Email</label>
+              <input class="pw-input" id="entity-email" type="email" maxlength="160" placeholder="you@example.com" autocomplete="email" required />
+            </div>
+            <div class="pw-field">
+              <label for="entity-phone">Buyer Contact Phone</label>
+              <input class="pw-input" id="entity-phone" type="tel" maxlength="40" placeholder="(555) 555-0100" autocomplete="tel" required />
+            </div>
+          </div>
+          <label class="pw-show" for="entity-is-default"><input type="checkbox" id="entity-is-default" /> Use as my default for LOIs and deals</label>
+          <div class="pw-actions">
+            <button type="submit" class="pw-submit" id="entity-submit">Save Entity</button>
+            <button type="button" class="profile-edit-btn" id="entity-cancel" onclick="closeEntityForm()">Cancel</button>
+          </div>
+        </form>
+        <button type="button" class="profile-edit-btn" id="entity-add" onclick="openEntityForm()">Add Entity</button>
       </div>
 
       <!-- PASSWORD & SECURITY -->
@@ -1042,6 +1142,7 @@ async function initProfilePage() {
     setupPasswordSection(member);
 
     await loadProfileData();
+    await loadMemberEntities();
   } catch (err) {
     // Matches dashboard.html's pattern: if Memberstack fails to load in
     // time, don't hard-block the page — fall back to local data instead.
@@ -1328,6 +1429,174 @@ async function savePhoneEdit() {
     renderPhoneDisplay(currentProfile?.phone);
   }
 }
+
+// ── MY ENTITIES ──
+let entityCache = [];
+let editingEntityId = null;
+
+function showEntityMessage(type, msg) {
+  const el = document.getElementById('entity-msg');
+  if (!el) return;
+  el.className = 'pw-msg' + (type ? ' ' + type : '');
+  el.textContent = msg || '';
+}
+
+function paintEntities(entities) {
+  entityCache = Array.isArray(entities) ? entities : [];
+  const list = document.getElementById('entity-list');
+  if (!list || !window.ForgeMemberEntities) return;
+  list.innerHTML = window.ForgeMemberEntities.renderEntityList(entityCache);
+}
+
+function entityById(id) {
+  return entityCache.find(row => row && row.id === id) || null;
+}
+
+function openEntityForm(id) {
+  const form = document.getElementById('entity-form');
+  const current = id ? entityById(id) : null;
+  editingEntityId = current ? current.id : null;
+  document.getElementById('entity-name').value = current ? current.entity_name : '';
+  document.getElementById('entity-type').value = current && current.entity_type ? current.entity_type : 'LLC';
+  document.getElementById('entity-formation').value = current && current.state_of_formation ? current.state_of_formation : '';
+  document.getElementById('entity-street').value = current ? current.street_address : '';
+  document.getElementById('entity-city').value = current ? current.city : '';
+  document.getElementById('entity-state').value = current ? current.state : '';
+  document.getElementById('entity-zip').value = current ? current.zip : '';
+  document.getElementById('entity-signer-name').value = current ? current.signer_name : '';
+  document.getElementById('entity-signer-title').value = current ? current.signer_title : '';
+  document.getElementById('entity-email').value = current ? current.contact_email : '';
+  document.getElementById('entity-phone').value = current ? current.contact_phone : '';
+  document.getElementById('entity-is-default').checked = current ? !!current.is_default : entityCache.length === 0;
+  document.getElementById('entity-submit').textContent = current ? 'Save Changes' : 'Save Entity';
+  form.hidden = false;
+  document.getElementById('entity-add').hidden = true;
+  showEntityMessage(null, '');
+  document.getElementById('entity-name').focus();
+}
+
+function closeEntityForm() {
+  editingEntityId = null;
+  document.getElementById('entity-form').hidden = true;
+  document.getElementById('entity-add').hidden = false;
+  showEntityMessage(null, '');
+}
+
+function readEntityForm() {
+  return {
+    entity_name: document.getElementById('entity-name').value,
+    entity_type: document.getElementById('entity-type').value,
+    state_of_formation: document.getElementById('entity-formation').value,
+    street_address: document.getElementById('entity-street').value,
+    city: document.getElementById('entity-city').value,
+    state: document.getElementById('entity-state').value,
+    zip: document.getElementById('entity-zip').value,
+    signer_name: document.getElementById('entity-signer-name').value,
+    signer_title: document.getElementById('entity-signer-title').value,
+    contact_email: document.getElementById('entity-email').value,
+    contact_phone: document.getElementById('entity-phone').value,
+    is_default: document.getElementById('entity-is-default').checked,
+  };
+}
+
+async function loadMemberEntities() {
+  if (!memberToken || !window.ForgeMemberEntities) return;
+  try {
+    const res = await fetch('/api/member-entities', {
+      headers: { Authorization: `Bearer ${memberToken}` },
+    });
+    if (!res.ok) throw new Error('Failed to load entities');
+    const data = await res.json();
+    paintEntities(data.entities || []);
+  } catch (err) {
+    console.error('loadMemberEntities failed:', err);
+    const list = document.getElementById('entity-list');
+    if (list && !entityCache.length) {
+      list.innerHTML = '<div class="entity-empty">Could not load your entities. Refresh and try again.</div>';
+    }
+  }
+}
+
+async function saveEntity(e) {
+  e.preventDefault();
+  const fields = readEntityForm();
+  const validated = window.ForgeMemberEntities.validateEntity(fields);
+  if (validated.error) {
+    showEntityMessage('error', validated.error);
+    return;
+  }
+  const btn = document.getElementById('entity-submit');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  try {
+    const res = await fetch('/api/member-entities', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${memberToken}` },
+      body: JSON.stringify(Object.assign({ action: editingEntityId ? 'update' : 'create', id: editingEntityId || undefined }, fields)),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Save failed');
+    const wasEdit = !!editingEntityId;
+    closeEntityForm();
+    await loadMemberEntities();
+    showToast(wasEdit ? 'Entity updated' : 'Entity saved');
+    showEntityMessage('success', 'Saved. ARIS will use this on your next LOI.');
+  } catch (err) {
+    console.error('saveEntity failed:', err);
+    showEntityMessage('error', err.message || 'Could not save that entity.');
+  } finally {
+    btn.disabled = false;
+    if (!document.getElementById('entity-form').hidden) {
+      btn.textContent = editingEntityId ? 'Save Changes' : 'Save Entity';
+    }
+  }
+}
+
+async function deleteEntity(id) {
+  const row = entityById(id);
+  const label = row ? row.entity_name : 'this entity';
+  if (!window.confirm('Delete ' + label + '? LOIs will stop using it.')) return;
+  try {
+    const res = await fetch('/api/member-entities', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${memberToken}` },
+      body: JSON.stringify({ action: 'delete', id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Delete failed');
+    if (editingEntityId === id) closeEntityForm();
+    await loadMemberEntities();
+    showToast('Entity deleted');
+  } catch (err) {
+    showEntityMessage('error', err.message || 'Could not delete that entity.');
+  }
+}
+
+async function setDefaultEntity(id) {
+  try {
+    const res = await fetch('/api/member-entities', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${memberToken}` },
+      body: JSON.stringify({ action: 'set_default', id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not set the default');
+    await loadMemberEntities();
+    showToast('Default entity updated');
+  } catch (err) {
+    showEntityMessage('error', err.message || 'Could not set the default.');
+  }
+}
+
+document.getElementById('entity-list').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const id = button.getAttribute('data-entity-id');
+  if (!id) return;
+  if (button.classList.contains('entity-edit')) openEntityForm(id);
+  else if (button.classList.contains('entity-delete')) deleteEntity(id);
+  else if (button.classList.contains('entity-default-btn')) setDefaultEntity(id);
+});
 
 // ── PASSWORD & SECURITY ──
 // Uses Memberstack's documented DOM methods: updateMemberAuth({ oldPassword,

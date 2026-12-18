@@ -553,3 +553,92 @@ test('coach stream trims to the budget and loads memory and Why on the server', 
     delete globalThis.__forgeTestMembership;
   }
 });
+
+test('coach stream puts the member default entity into ARIS context and leaves sales alone', async () => {
+  const mod = await loadStream();
+  globalThis.__forgeTestMembership = async () => ({ ok: true, status: 200, memberId: 'mem_test', active: true, empire: true });
+  const env = {
+    ANTHROPIC_API_KEY: 'test-key',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-role-test',
+  };
+  globalThis.Netlify = { env: { get: (key) => env[key] } };
+  const saved = [{
+    entity_name: 'Dessauer Holdings LLC',
+    entity_type: 'LLC',
+    street_address: '100 N Michigan St',
+    city: 'South Bend',
+    state: 'IN',
+    zip: '46601',
+    signer_name: 'John Dessauer',
+    signer_title: 'Managing Member',
+    contact_email: 'john@dessauer.example',
+    contact_phone: '(574) 555-0148',
+    state_of_formation: 'IN',
+    is_default: true,
+  }];
+  let sent = null;
+  globalThis.fetch = async (url, init) => {
+    const target = String(url);
+    if (target.includes('anthropic.com')) {
+      sent = JSON.parse(init.body);
+      return new Response('data: {}\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    }
+    if (target.includes('/member_entities')) {
+      return new Response(JSON.stringify(saved), { status: 200 });
+    }
+    if (target.includes('/member_profiles')) return new Response(JSON.stringify([]), { status: 200 });
+    if (target.includes('/aris_member_facts') || target.includes('/aris_conversations')) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    return new Response('', { status: 404 });
+  };
+  try {
+    const res = await mod.default(new Request('https://x/', {
+      method: 'POST',
+      body: JSON.stringify({ promptKey: 'coach', messages: [user('Draft an LOI for 10 Oak St')] }),
+    }), {});
+    assert.equal(res.status, 200);
+    assert.match(sent.system, /BUYER ENTITIES/);
+    assert.match(sent.system, /Dessauer Holdings LLC/);
+    assert.match(sent.system, /100 N Michigan St/);
+    assert.match(sent.system, /John Dessauer/);
+    assert.match(sent.system, /Managing Member/);
+    assert.match(sent.system, /john@dessauer\.example/);
+    assert.match(sent.system, /\(574\) 555-0148/);
+    assert.match(sent.system, /Never copy that phone into a FORGE footer/);
+    assert.match(sent.system, /prep_loi/);
+    assert.match(sent.system, /Profile → My Entities/);
+
+    sent = null;
+    globalThis.fetch = async (url, init) => {
+      const target = String(url);
+      if (target.includes('anthropic.com')) {
+        sent = JSON.parse(init.body);
+        return new Response('data: {}\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      if (target.includes('/member_entities')) return new Response(JSON.stringify([]), { status: 200 });
+      if (target.includes('supabase.co')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('', { status: 404 });
+    };
+    const empty = await mod.default(new Request('https://x/', {
+      method: 'POST',
+      body: JSON.stringify({ promptKey: 'coach', messages: [user('hi')] }),
+    }), {});
+    assert.equal(empty.status, 200);
+    assert.match(sent.system, /BUYER ENTITIES — none saved yet/);
+    assert.match(sent.system, /Profile → My Entities/);
+    assert.equal(sent.system.includes('(574) 555-0148'), false);
+
+    sent = null;
+    const sales = await mod.default(new Request('https://x/', {
+      method: 'POST',
+      body: JSON.stringify({ promptKey: 'sales', messages: [user('hi')] }),
+    }), {});
+    assert.equal(sales.status, 200);
+    assert.equal(sent.system.includes('Dessauer Holdings LLC'), false);
+    assert.equal(sent.system.includes('(574) 555-0148'), false);
+  } finally {
+    delete globalThis.__forgeTestMembership;
+  }
+});

@@ -488,10 +488,60 @@ function plural(noun, count) {
     }).filter(function (row) { return row.property_address; });
   }
 
+  function buyerEntityLines(entity) {
+    var lines = [];
+    var name = redactVendors(clip(entity.entity_name, 160));
+    var type = redactVendors(clip(entity.entity_type, 40));
+    lines.push('- Buyer: ' + name + (type ? ' (' + type + ')' : ''));
+    var formed = redactVendors(clip(entity.state_of_formation, 40));
+    if (formed) lines.push('- State of formation: ' + formed);
+    var street = redactVendors(clip(entity.street_address, 180));
+    var city = redactVendors(clip(entity.city, 80));
+    var state = redactVendors(clip(entity.state, 40));
+    var zip = clip(entity.zip, 12);
+    var cityLine = [city, state].filter(Boolean).join(', ');
+    if (zip) cityLine = cityLine ? cityLine + ' ' + zip : zip;
+    var mailing = [street, cityLine].filter(Boolean).join(', ');
+    if (mailing) lines.push('- Buyer mailing address: ' + mailing);
+    var signer = redactVendors(clip(entity.signer_name, 120));
+    var title = redactVendors(clip(entity.signer_title, 80));
+    if (signer || title) lines.push('- Signer: ' + [signer, title].filter(Boolean).join(', '));
+    var email = clip(entity.contact_email, 160);
+    var phone = clip(entity.contact_phone, 40);
+    var contact = [email, phone].filter(Boolean).join(' · ');
+    if (contact) lines.push('- Buyer contact: ' + contact);
+    return lines;
+  }
+
+  function resolveLoiBuyer(input) {
+    var src = input || {};
+    var entitiesApi = null;
+    try { entitiesApi = require('./member-entities'); }
+    catch (err) { entitiesApi = (typeof globalThis !== 'undefined' && globalThis.ForgeMemberEntities) || null; }
+    var pack = src.buyerProfile && typeof src.buyerProfile === 'object' ? src.buyerProfile : null;
+    var entity = src.entity && src.entity.entity_name ? src.entity : null;
+    var status = src.entityStatus || '';
+    if (!entity && pack && entitiesApi && typeof entitiesApi.selectBuyerEntity === 'function') {
+      var hint = clip(src.entity_name || src.entityName || '', 180);
+      if (!hint) {
+        var namedBuyer = clip(src.buyer || '', 180);
+        if (namedBuyer && namedBuyer.toLowerCase() !== 'buyer') hint = namedBuyer;
+      }
+      entity = entitiesApi.selectBuyerEntity(pack.entities, hint);
+      if (pack.loaded) status = entity ? 'filled' : 'missing';
+      else status = status || 'unknown';
+    }
+    return { entity: entity, entityStatus: status };
+  }
+
   function loiDraft(input) {
     var src = input || {};
     var address = redactVendors(clip(src.address || src.property_address || 'the property we discussed', 180));
-    var buyer = redactVendors(clip(src.buyer || 'Buyer', 120));
+    var resolved = resolveLoiBuyer(src);
+    var entity = resolved.entity;
+    var buyer = entity
+      ? redactVendors(clip(entity.entity_name, 160))
+      : redactVendors(clip(src.buyer || 'Buyer', 120));
     var seller = redactVendors(clip(src.seller || 'Seller', 120));
     var price = numberOrNull(src.purchase_price != null ? src.purchase_price : src.purchase);
     var earnest = numberOrNull(src.earnest);
@@ -510,17 +560,18 @@ function plural(noun, count) {
       '',
       'PARTIES',
       '',
-      '- Buyer: ' + buyer,
-      '- Seller: ' + seller,
-      '- Property: ' + address,
-      '',
-      'PRICING',
-      '',
-      '- Purchase price: ' + (price != null ? dollars(price) : 'To be confirmed from the Deal Analyzer'),
-      '- Earnest money: ' + (earnest != null ? (dollars(earnest) + ', held by the closing agent') : 'To be confirmed'),
-      '- Closing: ' + closeDays + ' days after both parties sign a purchase agreement',
-      '- Inspection period: ' + inspection + ' days',
     ];
+    if (entity) lines.push.apply(lines, buyerEntityLines(entity));
+    else lines.push('- Buyer: ' + buyer);
+    lines.push('- Seller: ' + seller);
+    lines.push('- Property: ' + address);
+    lines.push('');
+    lines.push('PRICING');
+    lines.push('');
+    lines.push('- Purchase price: ' + (price != null ? dollars(price) : 'To be confirmed from the Deal Analyzer'));
+    lines.push('- Earnest money: ' + (earnest != null ? (dollars(earnest) + ', held by the closing agent') : 'To be confirmed'));
+    lines.push('- Closing: ' + closeDays + ' days after both parties sign a purchase agreement');
+    lines.push('- Inspection period: ' + inspection + ' days');
     if (arv != null) lines.push('- Value note: a FORGE Cast after-repair figure of ' + dollars(arv) + ' was discussed. ' + CAST_DISCLAIMER);
     if (rehab != null) lines.push('- Rehab budget discussed: ' + dollars(rehab));
     if (rent != null) lines.push('- Income discussed: ' + dollars(rent) + ' a month. Confirm the rent roll before you rely on it.');
@@ -535,8 +586,13 @@ function plural(noun, count) {
     lines.push('WHAT FORGE DID');
     lines.push('');
     lines.push('- ARIS wrote this draft in your account from the property and numbers in this chat.');
+    if (resolved.entityStatus === 'missing') {
+      lines.push('- No buying entity is saved on your profile yet. Add one under Profile → My Entities and the next LOI fills in the legal name, mailing address, signer, and your contact email and phone automatically.');
+    } else if (entity) {
+      lines.push('- Buyer lines came from ' + redactVendors(clip(entity.entity_name, 160)) + (entity.is_default ? ' (your default)' : '') + ', saved under Profile → My Entities.');
+    }
     lines.push('- FORGE did not send it to the seller, a lender, or anyone else.');
-    lines.push('- Download the PDF from this message if you want a copy. Sending it is your step, outside FORGE.');
+    lines.push('- Download the PDF from this message if you want a copy, or save it on the deal. Sending it is your step, outside FORGE.');
     lines.push('');
     lines.push(CAST_DISCLAIMER + ' Use your own attorney before you sign or deliver an offer.');
     return lines.join('\n');
@@ -619,6 +675,8 @@ function plural(noun, count) {
       disclaimer: src.disclaimer || (src.action && src.action.disclaimer) || '',
       saved: src.saved || null,
       document: src.document || '',
+      buyerEntity: src.buyerEntity || '',
+      savedEntities: Array.isArray(src.savedEntities) ? src.savedEntities : [],
       action: src.action || null,
     };
   }
@@ -754,12 +812,13 @@ function plural(noun, count) {
     },
     {
       name: 'prep_loi',
-      description: 'Draft an LOI inside FORGE for a property you are discussing. The member downloads it from chat. Never send it by email, text, or mail.',
+      description: 'Draft an LOI or deal document inside FORGE for a property you are discussing. Buyer name, entity type, mailing address, signer, and the member\'s own contact email and phone are filled from Profile → My Entities. Pass entity_name only when the member named one of their saved entities. Leave buyer empty so the default entity is used. The member downloads it from chat or saves it on the deal. Never send it by email, text, or mail. Never put their phone in a FORGE footer.',
       input_schema: {
         type: 'object',
         properties: {
           address: { type: 'string' },
-          buyer: { type: 'string' },
+          entity_name: { type: 'string', description: 'A saved buying-entity name, only when the member named one. Omit to use their default.' },
+          buyer: { type: 'string', description: 'Only when they named a saved entity. Otherwise omit.' },
           seller: { type: 'string' },
           purchase_price: { type: 'number' },
           earnest: { type: 'number' },
@@ -815,6 +874,7 @@ function plural(noun, count) {
     analyzerTransfer: analyzerTransfer,
     normalizeDeals: normalizeDeals,
     loiDraft: loiDraft,
+    resolveLoiBuyer: resolveLoiBuyer,
     buildNavigation: buildNavigation,
     actionCard: actionCard,
     renderActionCardHtml: renderActionCardHtml,

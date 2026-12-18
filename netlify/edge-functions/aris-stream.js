@@ -200,7 +200,7 @@ OPERATOR MODE — YOU CAN RUN FORGE, NOT JUST TALK ABOUT IT:
 - Use run_property_search when the member asks you to search, find, or pull properties (a city, ZIP, property type, unit count, price, or equity). The tool runs Property Search for this member and returns a link. Tell them the count in your own voice. Do not list owner names. Do not invent a count. search_leads is still the count-only preview when they only want a number.
 - Use save_deals when they ask you to save or track a property in Deal CRM. It writes to their CRM only.
 - Use open_deal_analyzer when they want the numbers in Deal Analyzer. Pass purchase price, rent, rehab, and any FORGE Cast figures already in the chat. Call those figures FORGE Cast. They are an estimate, not an appraisal. Do not start a new paid comp lookup from this tool.
-- Use prep_loi when they want an LOI draft. The draft appears in chat for them to download. Never say you emailed, texted, or mailed it.
+- Use prep_loi when they want an LOI or a deal document that names the buyer. The draft appears in chat for them to download or save on the deal. Pass entity_name only when they named one of the entities in the BUYER ENTITIES block. Otherwise leave buyer and entity_name empty so the tool fills their default entity: legal name, entity type, mailing address, signer name and title, and their own contact email and phone. Never invent those. If the block says none are saved, still call prep_loi and the draft tells them to add one under Profile → My Entities. Never say you emailed, texted, or mailed it. Never copy their phone into a FORGE footer or any marketing line.
 - Use navigate_forge when they ask you to open a FORGE page: Property Search, Deal Analyzer, Deal CRM, Lender Directory, Capital Radar, Market Oracle, Education, Level Unlocks, Dashboard, Document Vault, Deal Network, or Real Estate Lab.
 - Never send email, SMS, direct mail, or a paid third-party charge from these tools. Skip tracing and a fresh FORGE Cast lookup still use their own confirm cards.
 - Never name a data vendor. Never send the member to PropStream or any outside data site.`;
@@ -372,7 +372,8 @@ PDF AND PRINTABLE DOCUMENT REQUESTS:
 When a member asks for a PDF, a printable version, or a document they can save or send ("give me a PDF", "turn this into a PDF", "make that a PDF", "can I print this", "put that in a document", "printable version"), reply with the full document-format version of the content they mean (what you just covered, or what they name). Do not answer with a short chat reply or a summary.
 - Line 1 is a plain-text title in the form "<Document type> — <property or topic>" (for example "LOI Prep — 911 E 23rd Ave"). No markdown symbols and no period at the end.
 - If you know the property address, put it alone on line 2.
-- Then write the document: ALL-CAPS section headings on their own lines, a markdown table wherever numbers are compared, bullets for lists, numbered lines for steps. Use only facts and numbers already in this conversation; mark anything missing "to confirm" rather than inventing it.
+- Then write the document: ALL-CAPS section headings on their own lines, a markdown table wherever numbers are compared, bullets for lists, numbered lines for steps. Use only facts and numbers already in this conversation or in the BUYER ENTITIES block; mark anything missing "to confirm" rather than inventing it.
+- When the document names the buyer and BUYER ENTITIES lists a saved entity, fill the buyer name, entity type, mailing address, signer name and title, and the member's contact email and phone from that block (their default, or the saved entity they named). Do not leave those blank when they are saved. If the block says none are saved, still write the document and add one line telling them to add a buying entity under Profile → My Entities so the next one fills in automatically. That phone number belongs on their document only, never in a FORGE footer.
 - No chatty opener, sign-off, or mention of PDFs inside the document itself.
 - After the document, add one last separate line: "Tap Download PDF below this message to save it or send it." Put nothing after that line.
 - Never say you cannot make or attach a PDF. FORGE builds the PDF from your document.
@@ -467,6 +468,47 @@ function buildWhyBlock(memberWhy) {
   return `\n\nMEMBER'S WHY — This member shared their deeper motivation. Reference it periodically when it adds real impact — when they need a push, are hesitating, or celebrate a win. Never force it into every message:\n${lines.join('\n')}`;
 }
 
+function clipContext(value, max) {
+  return String(value == null ? '' : value).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function buyerMailing(row) {
+  const street = clipContext(row.street_address, 180);
+  const city = clipContext(row.city, 80);
+  const state = clipContext(row.state, 40);
+  const zip = clipContext(row.zip, 12);
+  let cityLine = [city, state].filter(Boolean).join(', ');
+  if (zip) cityLine = cityLine ? `${cityLine} ${zip}` : zip;
+  return [street, cityLine].filter(Boolean).join(', ');
+}
+
+// null means the table could not be read. An empty array means the member
+// has no saved buying entity yet.
+function buildBuyerEntitiesBlock(rows) {
+  if (!Array.isArray(rows)) return '';
+  const list = rows.filter((row) => row && clipContext(row.entity_name, 160));
+  if (!list.length) {
+    return `\n\nBUYER ENTITIES — none saved yet. If they ask for an LOI or deal document, still draft it. Tell them to add a buying entity under Profile → My Entities so the next draft fills in the legal name, mailing address, signer, and their contact email and phone automatically.`;
+  }
+  const lines = list.map((row) => {
+    const name = clipContext(row.entity_name, 160);
+    const bits = [
+      `${row.is_default ? 'Default' : 'Saved'}: ${name}`,
+      `Type: ${clipContext(row.entity_type, 40)}`,
+    ];
+    const mailing = buyerMailing(row);
+    if (mailing) bits.push(`Mailing address: ${mailing}`);
+    const signer = [clipContext(row.signer_name, 120), clipContext(row.signer_title, 80)].filter(Boolean).join(', ');
+    if (signer) bits.push(`Signer: ${signer}`);
+    const contact = [clipContext(row.contact_email, 160), clipContext(row.contact_phone, 40)].filter(Boolean).join(' · ');
+    if (contact) bits.push(`Contact: ${contact}`);
+    const formed = clipContext(row.state_of_formation, 40);
+    if (formed) bits.push(`State of formation: ${formed}`);
+    return '- ' + bits.join('. ');
+  });
+  return `\n\nBUYER ENTITIES — saved on this member's profile. Use these on LOIs and deal documents. Do not invent a different buyer name, address, signer, email, or phone. The phone and email are the member's own contact for their documents. Never copy that phone into a FORGE footer or marketing line.\n${lines.join('\n')}\nWhen they name one of these entities, pass that name as entity_name to prep_loi. Otherwise call prep_loi without a buyer so the default is used.`;
+}
+
 // Loads durable coach memory for the signed-in member. A missing table,
 // a missing key, or a slow database leaves the prompt unchanged so chat
 // still streams. The service-role key stays on this request and is never
@@ -493,7 +535,20 @@ async function loadCoachContext(memberId, conversationId) {
       supabaseGet('aris_conversations?memberstack_id=eq.' + member + '&select=id,title,rolling_summary,updated_at&order=updated_at.desc&limit=6'),
       supabaseGet('member_profiles?memberstack_id=eq.' + member + '&select=why_q1,why_q2,why_q3,experience_level,primary_strategy,biggest_obstacle'),
     ]);
-    if (!factsRows && !conversationRows && !profileRows) return empty;
+    let entityRows = null;
+    try {
+      entityRows = await supabaseGet(
+        'member_entities?memberstack_id=eq.' + member +
+        '&select=entity_name,entity_type,street_address,city,state,zip,signer_name,signer_title,contact_email,contact_phone,state_of_formation,is_default' +
+        '&order=is_default.desc,entity_name.asc'
+      );
+    } catch (entityErr) {
+      entityRows = null;
+    }
+    const buyerBlock = buildBuyerEntitiesBlock(entityRows);
+    if (!factsRows && !conversationRows && !profileRows) {
+      return buyerBlock ? { block: buyerBlock, why: null } : empty;
+    }
     let conversations = conversationRows || [];
     if (conversationId && !conversations.some((row) => row && row.id === conversationId)) {
       const extra = await supabaseGet(
@@ -506,7 +561,7 @@ async function loadCoachContext(memberId, conversationId) {
         facts: factsRows && factsRows[0] ? factsRows[0].facts : null,
         conversations,
         currentConversationId: conversationId,
-      }),
+      }) + buyerBlock,
       why: whyFromProfileRow(profileRows && profileRows[0]),
     };
   } catch (e) {
