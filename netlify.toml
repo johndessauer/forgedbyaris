@@ -12,6 +12,12 @@
   # so they must be shipped with the function bundle explicitly.
   included_files = ["netlify/functions/__fixtures__/**"]
 
+# Family Legacy Blueprint is read from disk when the forge-books blob is
+# missing. Members download it through /api/book-download after Investor.
+# It is not copied into the public site.
+[functions.book-download]
+  included_files = ["netlify/functions/books/forge-family-legacy-blueprint.pdf"]
+
 [functions.aris-quote]
   timeout = 26
 

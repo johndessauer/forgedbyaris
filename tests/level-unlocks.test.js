@@ -180,7 +180,9 @@ test('unlock copy stays neutral and the cards do not gate lessons', () => {
   const banned = /guarantee|tax advice|legal advice|investment advice|\breturns\b|you should|must book|required to/i;
   for (const unlock of unlocks.UNLOCKS.concat(unlocks.HUB_EXTRAS)) {
     assert.equal(unlock.blocksProgress, false, unlock.id);
-    const copy = [unlock.eyebrow, unlock.title, unlock.body, unlock.lockedBody, unlock.disclosure, unlock.cta, unlock.dismiss, ...(unlock.perks || [])].join(' ');
+    const copy = [unlock.eyebrow, unlock.title, unlock.body, unlock.lockedBody, unlock.disclosure, unlock.cta, unlock.dismiss, ...(unlock.perks || [])].join(' ')
+      .replace(/Not legal, tax, insurance, or estate planning advice\./g, '')
+      .replace(/Not legal, tax, or investment advice\./g, '');
     assert.doesNotMatch(copy, banned, unlock.id);
   }
 
@@ -201,7 +203,7 @@ test('the dashboard entry is one card and does not list the rewards', () => {
   assert.match(entry, /href="level-unlocks\.html"/);
   assert.match(entry, /Open Level Unlocks/);
   assert.match(entry, /2 levels earned/);
-  assert.match(entry, /5 rewards ready/);
+  assert.match(entry, /7 rewards ready/);
   assert.equal(entry.includes('data-unlock-id'), false);
   assert.equal(entry.includes('Real Estate H2O'), false);
   assert.equal(entry.includes('Apartment Confidential'), false);
@@ -209,9 +211,9 @@ test('the dashboard entry is one card and does not list the rewards', () => {
 
   const mogul = unlocks.summarize({ mogul: true });
   assert.equal(mogul.levelsEarned, 3);
-  assert.equal(mogul.rewardsReady, 7);
+  assert.equal(mogul.rewardsReady, 14);
   assert.match(unlocks.entryMarkup({ mogul: true }), /3 levels earned/);
-  assert.match(unlocks.entryMarkup({ mogul: true }), /7 rewards ready/);
+  assert.match(unlocks.entryMarkup({ mogul: true }), /14 rewards ready/);
   assert.equal(unlocks.summarize({}).levelsEarned, 0);
   assert.equal(unlocks.summarize({}).rewardsReady, 0);
 
@@ -233,7 +235,10 @@ test('the hub keeps dismissed IRA cards and shows locked rewards', () => {
   assert.doesNotMatch(hub, /data-dismiss-unlock/);
   assert.match(hub, /data-level="investor" data-state="locked"/);
   assert.match(hub, /data-unlock-id="apartment-confidential"/);
-  assert.match(hub, /data-unlock-id="investor-coaching"/);
+  assert.match(hub, /data-unlock-id="investor-coaching-1"/);
+  assert.match(hub, /data-unlock-id="investor-coaching-2"/);
+  assert.equal(hub.includes('data-unlock-id="investor-coaching"'), false);
+  assert.equal(hub.includes('3 Investor Coaching Calls'), false);
   assert.match(hub, /Unlocks at Investor/);
   assert.match(hub, /data-level="mogul" data-state="locked"/);
   assert.match(hub, /Mogul status/);
@@ -242,7 +247,11 @@ test('the hub keeps dismissed IRA cards and shows locked rewards', () => {
 
   const earned = unlocks.hubMarkup({ investor: true });
   assert.match(earned, /data-coaching-book="apartment-confidential"/);
+  assert.match(earned, /data-coaching-part="coaching"/);
+  assert.equal(earned.includes('data-coaching-part="mogul-coaching"'), false);
   assert.match(earned, /Book a coaching call/);
+  assert.match(earned, /Investor Coaching Call #1 with John/);
+  assert.match(earned, /Investor Coaching Call #2 with John — Family Legacy Plan/);
   const ready = unlocks.hubMarkup({ mogul: true });
   assert.match(ready, /data-level="mogul" data-state="unlocked"/);
   assert.match(ready, /not live on this page yet/);
@@ -334,17 +343,24 @@ test('Divide & Conquer is a Mogul lesson with the thumbnail, and the player stay
     'rookie-ira-lesson',
     'real-estate-h2o',
     'apartment-confidential',
-    'investor-coaching',
+    'investor-family-legacy-plan',
+    'investor-coaching-1',
+    'investor-coaching-2',
     'mogul-divide-and-conquer',
+    'mogul-transfer-rights',
+    'mogul-exotic-rights',
+    'mogul-coaching-1',
+    'mogul-coaching-2',
+    'mogul-coaching-3',
     'mogul-status',
   ]);
 
   const locked = unlocks.hubMarkup({ investor: true });
   const lockedMogul = locked.slice(locked.indexOf('data-level="mogul"'));
   const lessonAt = lockedMogul.indexOf('data-unlock-id="mogul-divide-and-conquer"');
-  const statusAt = lockedMogul.indexOf('data-unlock-id="mogul-status"');
-  assert.ok(lessonAt >= 0 && lessonAt < statusAt);
-  const lockedCard = lockedMogul.slice(lessonAt, statusAt);
+  const nextAt = lockedMogul.indexOf('data-unlock-id="mogul-transfer-rights"');
+  assert.ok(lessonAt >= 0 && lessonAt < nextAt);
+  const lockedCard = lockedMogul.slice(lessonAt, nextAt);
   assert.match(lockedCard, /src="\/assets\/mogul-divide-and-conquer-thumbnail\.png"/);
   assert.match(lockedCard, /level-unlock-card__cover--thumb/);
   assert.match(lockedCard, /Earn Mogul badge to unlock/);
@@ -354,20 +370,22 @@ test('Divide & Conquer is a Mogul lesson with the thumbnail, and the player stay
   assert.equal(lockedCard.includes('data-video-lesson'), false);
   assert.match(lockedMogul, /1-on-1 call with the FORGE Founder/);
   assert.match(lockedMogul, /Invitation to A Night of Divide &amp; Conquer/);
-  assert.equal(locked.includes('data-video-modal'), false);
+  assert.match(locked, /data-video-modal/);
 
   const open = unlocks.hubMarkup({ mogul: true });
   const openMogul = open.slice(open.indexOf('data-level="mogul"'));
   const openLessonAt = openMogul.indexOf('data-unlock-id="mogul-divide-and-conquer"');
-  const openStatusAt = openMogul.indexOf('data-unlock-id="mogul-status"');
-  assert.ok(openLessonAt >= 0 && openLessonAt < openStatusAt);
-  const openCard = openMogul.slice(openLessonAt, openStatusAt);
+  const openNextAt = openMogul.indexOf('data-unlock-id="mogul-transfer-rights"');
+  assert.ok(openLessonAt >= 0 && openLessonAt < openNextAt);
+  const openCard = openMogul.slice(openLessonAt, openNextAt);
   assert.match(openCard, /data-state="unlocked"/);
   assert.match(openCard, /src="\/assets\/mogul-divide-and-conquer-thumbnail\.png"/);
   assert.match(openCard, /alt="Lesson thumbnail: Divide &amp; Conquer, a Mogul unlock. Buy wholesale, sell retail. A \$2\.5M profit in Lafayette, Indiana."/);
   assert.match(openCard, /data-video-embed="https:\/\/www\.youtube-nocookie\.com\/embed\/uGEbgg8znAI\?rel=0&amp;cc_load_policy=0"/);
   assert.match(openCard, />Watch the lesson</);
   assert.doesNotMatch(openCard, /Earn Mogul badge to unlock/);
+  const openStatusAt = openMogul.indexOf('data-unlock-id="mogul-status"');
+  assert.ok(openStatusAt > openNextAt);
   assert.match(openMogul.slice(openStatusAt), /not live on this page yet/);
   assert.match(openMogul.slice(openStatusAt), /Invitation to A Night of Divide &amp; Conquer/);
   assert.match(open, /data-video-modal/);
@@ -379,6 +397,161 @@ test('Divide & Conquer is a Mogul lesson with the thumbnail, and the player stay
   const earned = unlocks.markupFor({ mogul: true }, memoryStorage());
   assert.match(earned, /data-unlock-id="mogul-divide-and-conquer"/);
   assert.match(earned, /cc_load_policy=0/);
+});
+
+test('Family Legacy, Transfer Rights, and Exotic Rights play inline and stay level gated', () => {
+  const lessons = [
+    {
+      id: 'investor-family-legacy-plan',
+      level: 'investor',
+      youtubeId: 'IA7HdaQfdYU',
+      title: 'Family Legacy Plan: The Rockefeller Waterfall Method',
+      eyebrow: 'Investor unlock · New',
+      cta: 'Watch the lesson + Book a Coaching Call',
+      lockedCta: 'Earn Investor badge to unlock',
+      thumb: '/assets/investor-family-legacy-plan-thumbnail.png',
+      alt: 'Lesson thumbnail: Family Legacy Plan, an Investor unlock. The Rockefeller Waterfall Method. A good person leaves an inheritance for their children\'s children.',
+    },
+    {
+      id: 'mogul-transfer-rights',
+      level: 'mogul',
+      youtubeId: 'RbrVznBPPmw',
+      title: 'Transfer Rights in Real Estate',
+      eyebrow: 'Mogul unlock · New',
+      cta: 'Watch the lesson',
+      lockedCta: 'Earn Mogul badge to unlock',
+      thumb: '/assets/mogul-transfer-rights-thumbnail.png',
+      alt: 'Lesson thumbnail: Transfer Rights in Real Estate, a Mogul unlock. Getting paid on future sales, even after you no longer own it.',
+    },
+    {
+      id: 'mogul-exotic-rights',
+      level: 'mogul',
+      youtubeId: '86C_2GtE8YI',
+      title: 'Exotic Real Estate Rights: Air, Mineral, Oil & Gas, and Ground Rights',
+      eyebrow: 'Mogul unlock · New',
+      cta: 'Watch the lesson',
+      lockedCta: 'Earn Mogul badge to unlock',
+      thumb: '/assets/mogul-exotic-rights-thumbnail.png',
+      alt: 'Lesson thumbnail: Exotic Real Estate Rights, a Mogul unlock. Air, mineral, oil and gas, and ground rights.',
+    },
+  ];
+  for (const spec of lessons) {
+    const lesson = findUnlock(spec.id);
+    assert.equal(lesson.level, spec.level);
+    assert.equal(lesson.kind, 'video');
+    assert.equal(lesson.optional, false);
+    assert.equal(lesson.blocksProgress, false);
+    assert.equal(lesson.youtubeId, spec.youtubeId);
+    assert.equal(lesson.watchUrl, 'https://www.youtube.com/watch?v=' + spec.youtubeId);
+    assert.equal(lesson.title, spec.title);
+    assert.equal(lesson.eyebrow, spec.eyebrow);
+    assert.equal(lesson.cta, spec.cta);
+    assert.equal(lesson.lockedCta, spec.lockedCta);
+    assert.match(lesson.body, /This does not change your lessons or your level\.$/);
+    assert.match(lesson.disclosure, /^Educational overview only\./);
+    assert.equal(lesson.cover.src, spec.thumb);
+    assert.equal(lesson.cover.alt, spec.alt);
+    assert.equal(lesson.cover.kind, 'thumb');
+    assert.equal(lesson.cover.width, 1280);
+    assert.equal(lesson.cover.height, 720);
+    assert.equal(
+      unlocks.videoEmbedUrl(lesson.youtubeId),
+      'https://www.youtube-nocookie.com/embed/' + spec.youtubeId + '?rel=0&cc_load_policy=0'
+    );
+    assert.equal(fs.existsSync(path.join(ROOT, spec.thumb.slice(1))), true);
+  }
+
+  const legacy = findUnlock('investor-family-legacy-plan');
+  assert.equal(legacy.download.book, 'forge-family-legacy-blueprint');
+  assert.equal(legacy.download.label, 'Download Family Legacy Blueprint (PDF)');
+  assert.equal(legacy.download.filename, 'Family-Legacy-Blueprint.pdf');
+  assert.equal(legacy.lockedBody.includes('3 Investor Coaching Calls'), false);
+
+  const rookie = unlocks.hubMarkup({ rookie: true });
+  const lockedLegacy = rookie.slice(
+    rookie.indexOf('data-unlock-id="investor-family-legacy-plan"'),
+    rookie.indexOf('data-unlock-id="investor-coaching-1"')
+  );
+  assert.match(lockedLegacy, /data-state="locked"/);
+  assert.match(lockedLegacy, /src="\/assets\/investor-family-legacy-plan-thumbnail\.png"/);
+  assert.match(lockedLegacy, /Earn Investor badge to unlock/);
+  assert.equal(lockedLegacy.includes('IA7HdaQfdYU'), false);
+  assert.equal(lockedLegacy.includes('data-book-download'), false);
+  assert.equal(lockedLegacy.includes('youtube'), false);
+
+  const investor = unlocks.hubMarkup({ investor: true });
+  const openLegacy = investor.slice(
+    investor.indexOf('data-unlock-id="investor-family-legacy-plan"'),
+    investor.indexOf('data-unlock-id="investor-coaching-1"')
+  );
+  assert.match(openLegacy, /data-state="unlocked"/);
+  assert.match(openLegacy, /data-video-embed="https:\/\/www\.youtube-nocookie\.com\/embed\/IA7HdaQfdYU\?rel=0&amp;cc_load_policy=0"/);
+  assert.match(openLegacy, /data-book-download="forge-family-legacy-blueprint"/);
+  assert.match(openLegacy, /data-book-filename="Family-Legacy-Blueprint\.pdf"/);
+  assert.match(openLegacy, />Download Family Legacy Blueprint \(PDF\)</);
+  assert.match(openLegacy, /level-unlock-card__cta--secondary/);
+  assert.equal(openLegacy.includes('/assets/forge-family-legacy-blueprint.pdf'), false);
+  assert.equal(openLegacy.includes('href='), false);
+  const aptAt = investor.indexOf('data-unlock-id="apartment-confidential"');
+  const legacyAt = investor.indexOf('data-unlock-id="investor-family-legacy-plan"');
+  const call1 = investor.indexOf('data-unlock-id="investor-coaching-1"');
+  const call2 = investor.indexOf('data-unlock-id="investor-coaching-2"');
+  assert.ok(aptAt >= 0 && aptAt < legacyAt && legacyAt < call1 && call1 < call2);
+
+  const mogul = unlocks.hubMarkup({ mogul: true });
+  for (const spec of lessons.filter((item) => item.level === 'mogul')) {
+    const card = mogul.slice(mogul.indexOf(`data-unlock-id="${spec.id}"`));
+    assert.match(card, new RegExp('youtube-nocookie\\.com/embed/' + spec.youtubeId + '\\?rel=0&amp;cc_load_policy=0'));
+    assert.match(card, /data-state="unlocked"/);
+  }
+  assert.equal(unlocks.hubMarkup({ investor: true }).includes('RbrVznBPPmw'), false);
+  assert.equal(unlocks.hubMarkup({ investor: true }).includes('86C_2GtE8YI'), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/forge-family-legacy-blueprint.pdf')), false);
+});
+
+test('Investor has two coaching cards and Mogul has three, each gated by its part', () => {
+  const calls = [
+    ['investor-coaching-1', 'investor', 'coaching', 'Investor Coaching Call #1 with John'],
+    ['investor-coaching-2', 'investor', 'coaching', 'Investor Coaching Call #2 with John — Family Legacy Plan'],
+    ['mogul-coaching-1', 'mogul', 'mogul-coaching', 'Mogul Coaching Call #1 with John — Divide & Conquer Strategy'],
+    ['mogul-coaching-2', 'mogul', 'mogul-coaching', 'Mogul Coaching Call #2 with John — Transfer Rights'],
+    ['mogul-coaching-3', 'mogul', 'mogul-coaching', 'Mogul Coaching Call #3 with John — Exotic Rights & Legacy'],
+  ];
+  assert.equal(unlocks.HUB_EXTRAS.some((item) => item.id === 'investor-coaching' || item.title === '3 Investor Coaching Calls'), false);
+  for (const [id, level, part, title] of calls) {
+    const card = unlocks.HUB_EXTRAS.find((item) => item.id === id);
+    assert.ok(card, id);
+    assert.equal(card.level, level);
+    assert.equal(card.kind, 'coaching');
+    assert.equal(card.coachingPart, part);
+    assert.equal(card.blocksProgress, false);
+    assert.equal(card.title, title);
+    assert.match(card.body, /John Dessauer/);
+    assert.match(card.body, /This does not change your lessons or your level\.$/);
+    assert.equal(card.cta, 'Book a coaching call');
+    assert.equal(card.href, undefined);
+  }
+
+  const investor = unlocks.hubMarkup({ investor: true });
+  const investorCalls = investor.slice(
+    investor.indexOf('data-unlock-id="investor-coaching-1"'),
+    investor.indexOf('data-level="mogul"')
+  );
+  assert.equal((investorCalls.match(/data-coaching-part="coaching"/g) || []).length, 2);
+  assert.equal(investorCalls.includes('data-coaching-part="mogul-coaching"'), false);
+  assert.equal(investorCalls.includes('calendar.app'), false);
+
+  const mogul = unlocks.hubMarkup({ mogul: true });
+  const mogulCalls = mogul.slice(mogul.indexOf('data-unlock-id="mogul-coaching-1"'), mogul.indexOf('data-unlock-id="mogul-status"'));
+  assert.equal((mogulCalls.match(/data-coaching-part="mogul-coaching"/g) || []).length, 3);
+  assert.equal(mogulCalls.includes('calendar.app'), false);
+  const order = ['mogul-divide-and-conquer', 'mogul-transfer-rights', 'mogul-exotic-rights', 'mogul-coaching-1', 'mogul-coaching-2', 'mogul-coaching-3', 'mogul-status'];
+  let at = 0;
+  for (const id of order) {
+    const next = mogul.indexOf(`data-unlock-id="${id}"`, at);
+    assert.ok(next >= at, id);
+    at = next + 1;
+  }
 });
 
 test('member pages link to the hub, and the hub is gated', () => {
@@ -406,7 +579,12 @@ test('member pages link to the hub, and the hub is gated', () => {
   assert.match(hub, /id="level-unlock-hub"/);
   assert.match(hub, /ForgeLevelUnlocks\.renderHub\(hub, list\.badges \|\| \{\}\)/);
   assert.match(hub, /\/api\/education-data\?action=list/);
-  assert.match(hub, /\/api\/book-download\?book=apartment-confidential&part=coaching/);
+  assert.match(hub, /\/api\/book-download\?book=' \+ encodeURIComponent\(book\) \+ '&part=' \+ encodeURIComponent\(part\)/);
+  assert.match(hub, /part !== 'coaching' && part !== 'mogul-coaching'/);
+  assert.match(hub, /\/api\/book-download\?book=' \+ encodeURIComponent\(book\)/);
+  assert.equal(hub.includes('calendar.app'), false);
+  assert.equal(hub.includes('3 Investor Coaching Calls'), false);
+  assert.equal(hub.includes('forge-family-legacy-blueprint.pdf'), false);
   assert.match(hub, /noindex, nofollow/);
   assert.match(hub, /#0D1B2A|#F7F5F0|#C89B3C/);
   assert.equal(hub.includes('localStorage'), false);

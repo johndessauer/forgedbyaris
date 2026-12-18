@@ -12,20 +12,26 @@
  *
  * Book cards open the member unlock pages. The PDF itself is not linked
  * here. Download goes through /api/book-download, which reads Netlify Blobs
- * after checking the same education badge.
+ * after checking the same education badge. The Family Legacy Blueprint uses
+ * that same Investor-or-higher check. Its button is a request, not a file URL.
  * Investor coaching is booked from level-unlocks.html through that same
- * function (?part=coaching). The calendar URL is not stored in this file.
+ * function (?part=coaching). Mogul coaching uses ?part=mogul-coaching, which
+ * the function refuses below Mogul. The calendar URL is not stored in this file.
  * Covers: /assets/real-estate-h2o-cover.jpg on the Rookie book card,
  * /assets/rookie-ira-lesson-thumbnail.png on the Self-Directed IRA lesson
  * card, /assets/apartment-confidential-cover-3d.jpg on the Investor book
- * card, and /assets/mogul-divide-and-conquer-thumbnail.png on the Mogul
- * Divide & Conquer lesson card.
+ * card, /assets/investor-family-legacy-plan-thumbnail.png on the Family
+ * Legacy Plan card, /assets/mogul-divide-and-conquer-thumbnail.png on the
+ * Mogul Divide & Conquer lesson card, /assets/mogul-transfer-rights-thumbnail.png
+ * on Transfer Rights, and /assets/mogul-exotic-rights-thumbnail.png on
+ * Exotic Real Estate Rights.
  * The public page apartment-confidential.html keeps its own cover file.
  * Apartment Confidential's public PDF is not the member download.
  * The Empire lesson path stays behind the Empire plan.
- * Divide & Conquer plays on the hub once the Mogul badge is earned. The
- * player matches the Rookie IRA lesson: youtube-nocookie embed, rel=0,
+ * Mogul and Investor video lessons play on the hub once that badge is earned.
+ * The player matches the Rookie IRA lesson: youtube-nocookie embed, rel=0,
  * and cc_load_policy=0 so captions stay off until the member turns them on.
+ * Each Investor coaching call and each Mogul coaching call is its own card.
  * The other Mogul perks are still noted on the hub and are not live links.
  * Each hub heading uses the same badge glyph as Dashboard, Education, and
  * Profile: Rookie 🔰, Investor 💼, Mogul 👑.
@@ -123,6 +129,37 @@
       },
     },
     {
+      id: 'investor-family-legacy-plan',
+      level: 'investor',
+      kind: 'video',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Investor unlock · New',
+      title: 'Family Legacy Plan: The Rockefeller Waterfall Method',
+      body: 'Watch the ARIS lesson on how the Rockefellers kept wealth growing for six generations, get your step-by-step Family Legacy Blueprint, and book a coaching call with John Dessauer to get started. This does not change your lessons or your level.',
+      lockedBody: 'The Family Legacy Plan unlocks at Investor, along with Apartment Confidential and your Investor Coaching Calls.',
+      lockedCta: 'Earn Investor badge to unlock',
+      disclosure: 'Educational overview only. Not legal, tax, insurance, or estate planning advice. Consult a qualified estate planning attorney, licensed insurance professional, and CPA.',
+      cta: 'Watch the lesson + Book a Coaching Call',
+      dismiss: '',
+      href: '',
+      youtubeId: 'IA7HdaQfdYU',
+      watchUrl: 'https://www.youtube.com/watch?v=IA7HdaQfdYU',
+      external: false,
+      download: {
+        book: 'forge-family-legacy-blueprint',
+        label: 'Download Family Legacy Blueprint (PDF)',
+        filename: 'Family-Legacy-Blueprint.pdf',
+      },
+      cover: {
+        src: '/assets/investor-family-legacy-plan-thumbnail.png',
+        alt: 'Lesson thumbnail: Family Legacy Plan, an Investor unlock. The Rockefeller Waterfall Method. A good person leaves an inheritance for their children\'s children.',
+        width: 1280,
+        height: 720,
+        kind: 'thumb',
+      },
+    },
+    {
       id: 'mogul-divide-and-conquer',
       level: 'mogul',
       kind: 'video',
@@ -148,21 +185,140 @@
         kind: 'thumb',
       },
     },
+    {
+      id: 'mogul-transfer-rights',
+      level: 'mogul',
+      kind: 'video',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Mogul unlock · New',
+      title: 'Transfer Rights in Real Estate',
+      body: 'Watch the Mogul lesson on how sophisticated commercial investors structure transfer rights so a property can keep paying even after it\'s sold, then book a coaching call with John Dessauer to walk through getting started on a real deal. This does not change your lessons or your level.',
+      lockedBody: 'Transfer Rights in Real Estate stays locked until the Mogul badge is earned.',
+      lockedCta: 'Earn Mogul badge to unlock',
+      disclosure: 'Educational overview only. Not legal, tax, or investment advice. Consult a qualified commercial real estate attorney.',
+      cta: 'Watch the lesson',
+      dismiss: '',
+      href: '',
+      youtubeId: 'RbrVznBPPmw',
+      watchUrl: 'https://www.youtube.com/watch?v=RbrVznBPPmw',
+      external: false,
+      cover: {
+        src: '/assets/mogul-transfer-rights-thumbnail.png',
+        alt: 'Lesson thumbnail: Transfer Rights in Real Estate, a Mogul unlock. Getting paid on future sales, even after you no longer own it.',
+        width: 1280,
+        height: 720,
+        kind: 'thumb',
+      },
+    },
+    {
+      id: 'mogul-exotic-rights',
+      level: 'mogul',
+      kind: 'video',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Mogul unlock · New',
+      title: 'Exotic Real Estate Rights: Air, Mineral, Oil & Gas, and Ground Rights',
+      body: 'Watch the Mogul lesson on the "bundle of sticks" to discover the invisible layers of real estate—air, mineral, oil and gas, and ground rights—then book a coaching call with John Dessauer to review a property and get started. This does not change your lessons or your level.',
+      lockedBody: 'Exotic Real Estate Rights stays locked until the Mogul badge is earned.',
+      lockedCta: 'Earn Mogul badge to unlock',
+      disclosure: 'Educational overview only. Not legal, tax, or investment advice. Consult a qualified real estate attorney and title company.',
+      cta: 'Watch the lesson',
+      dismiss: '',
+      href: '',
+      youtubeId: '86C_2GtE8YI',
+      watchUrl: 'https://www.youtube.com/watch?v=86C_2GtE8YI',
+      external: false,
+      cover: {
+        src: '/assets/mogul-exotic-rights-thumbnail.png',
+        alt: 'Lesson thumbnail: Exotic Real Estate Rights, a Mogul unlock. Air, mineral, oil and gas, and ground rights.',
+        width: 1280,
+        height: 720,
+        kind: 'thumb',
+      },
+    },
   ];
 
-  // Hub-only rewards. Coaching never carries a calendar URL. The page asks
-  // /api/book-download?part=coaching after the Investor check passes.
+  // Hub-only rewards. Coaching never carries a calendar URL. Investor calls
+  // ask /api/book-download?part=coaching. Mogul calls ask ?part=mogul-coaching.
+  // The function checks the level again before it returns a booking link.
   var HUB_EXTRAS = [
     {
-      id: 'investor-coaching',
+      id: 'investor-coaching-1',
       level: 'investor',
       kind: 'coaching',
+      coachingPart: 'coaching',
       optional: false,
       blocksProgress: false,
       eyebrow: 'Investor unlock',
-      title: '3 Investor Coaching Calls',
-      body: 'Three private 1:1 coaching calls with John, to work through your multifamily deals. Book the first call whenever you are ready. This does not change your lessons or your level.',
-      lockedBody: 'Three private 1:1 coaching calls with John unlock at Investor, along with Apartment Confidential.',
+      title: 'Investor Coaching Call #1 with John',
+      body: 'A private 1:1 strategy and multifamily deal review with John Dessauer to help you move your next deal forward. This does not change your lessons or your level.',
+      lockedBody: 'Investor Coaching Call #1 with John unlocks at Investor, along with Apartment Confidential.',
+      lockedCta: 'Earn Investor badge to unlock',
+      disclosure: '',
+      cta: 'Book a coaching call',
+      dismiss: '',
+    },
+    {
+      id: 'investor-coaching-2',
+      level: 'investor',
+      kind: 'coaching',
+      coachingPart: 'coaching',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Investor unlock',
+      title: 'Investor Coaching Call #2 with John — Family Legacy Plan',
+      body: 'A private 1:1 session with John Dessauer to walk through your Family Legacy Blueprint and get started. This does not change your lessons or your level.',
+      lockedBody: 'Investor Coaching Call #2 with John unlocks at Investor, along with the Family Legacy Plan.',
+      lockedCta: 'Earn Investor badge to unlock',
+      disclosure: '',
+      cta: 'Book a coaching call',
+      dismiss: '',
+    },
+    {
+      id: 'mogul-coaching-1',
+      level: 'mogul',
+      kind: 'coaching',
+      coachingPart: 'mogul-coaching',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Mogul unlock',
+      title: 'Mogul Coaching Call #1 with John — Divide & Conquer Strategy',
+      body: 'A private 1:1 session with John Dessauer on scaling, repositioning, and Divide & Conquer deals. This does not change your lessons or your level.',
+      lockedBody: 'Mogul Coaching Call #1 stays locked until the Mogul badge is earned.',
+      lockedCta: 'Earn Mogul badge to unlock',
+      disclosure: '',
+      cta: 'Book a coaching call',
+      dismiss: '',
+    },
+    {
+      id: 'mogul-coaching-2',
+      level: 'mogul',
+      kind: 'coaching',
+      coachingPart: 'mogul-coaching',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Mogul unlock',
+      title: 'Mogul Coaching Call #2 with John — Transfer Rights',
+      body: 'A private 1:1 session with John Dessauer to evaluate transfer rights and commercial deal structures. This does not change your lessons or your level.',
+      lockedBody: 'Mogul Coaching Call #2 stays locked until the Mogul badge is earned.',
+      lockedCta: 'Earn Mogul badge to unlock',
+      disclosure: '',
+      cta: 'Book a coaching call',
+      dismiss: '',
+    },
+    {
+      id: 'mogul-coaching-3',
+      level: 'mogul',
+      kind: 'coaching',
+      coachingPart: 'mogul-coaching',
+      optional: false,
+      blocksProgress: false,
+      eyebrow: 'Mogul unlock',
+      title: 'Mogul Coaching Call #3 with John — Exotic Rights & Legacy',
+      body: 'A private 1:1 session with John Dessauer to review exotic property rights and multi-generational strategy. This does not change your lessons or your level.',
+      lockedBody: 'Mogul Coaching Call #3 stays locked until the Mogul badge is earned.',
+      lockedCta: 'Earn Mogul badge to unlock',
       disclosure: '',
       cta: 'Book a coaching call',
       dismiss: '',
@@ -316,8 +472,27 @@
     '</div>';
   }
 
+  function coachingPart(unlock) {
+    if (unlock.coachingPart === 'mogul-coaching' || unlock.coachingPart === 'coaching') return unlock.coachingPart;
+    return unlock.level === 'mogul' ? 'mogul-coaching' : 'coaching';
+  }
+
+  function downloadButtonMarkup(unlock) {
+    if (!unlock.download || !unlock.download.book) return '';
+    return '<button type="button" class="level-unlock-card__cta level-unlock-card__cta--secondary" data-book-download="' +
+      escapeHtml(unlock.download.book) + '" data-book-filename="' + escapeHtml(unlock.download.filename || 'download.pdf') + '">' +
+      escapeHtml(unlock.download.label || 'Download') + '</button>' +
+      '<p class="level-unlock-card__status" data-download-status role="status"></p>';
+  }
+
+  function coachingButtonMarkup(unlock) {
+    return '<button type="button" class="level-unlock-card__cta" data-coaching-book="apartment-confidential" data-coaching-part="' +
+      escapeHtml(coachingPart(unlock)) + '">' + escapeHtml(unlock.cta) + '</button>' +
+      '<p class="level-unlock-card__status" data-coaching-status role="status"></p>';
+  }
+
   function actionMarkup(unlock) {
-    if (unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock);
+    if (unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock) + downloadButtonMarkup(unlock);
     // A placeholder is never an anchor, even if href is filled in later by mistake.
     if (unlock.kind === 'placeholder' || !unlock.href) {
       return '<button type="button" class="level-unlock-card__cta is-disabled" disabled aria-disabled="true">' +
@@ -405,12 +580,8 @@
       return '<button type="button" class="level-unlock-card__cta is-disabled" disabled aria-disabled="true">' +
         escapeHtml(lockedLabel) + '</button>';
     }
-    if (unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock);
-    if (unlock.kind === 'coaching') {
-      return '<button type="button" class="level-unlock-card__cta" data-coaching-book="apartment-confidential">' +
-        escapeHtml(unlock.cta) + '</button>' +
-        '<p class="level-unlock-card__status" data-coaching-status role="status"></p>';
-    }
+    if (unlock.kind === 'video' && unlock.youtubeId) return videoTriggerMarkup(unlock) + downloadButtonMarkup(unlock);
+    if (unlock.kind === 'coaching') return coachingButtonMarkup(unlock);
     if (unlock.kind === 'status' || !unlock.href) {
       return '<span class="level-unlock-card__ready">Ready</span>';
     }
@@ -577,6 +748,8 @@
     '.level-unlock-card__actions{display:flex;flex-direction:column;gap:8px;flex:0 0 230px;}',
     '.level-unlock-card__cta{display:inline-flex;align-items:center;justify-content:center;text-align:center;background:var(--gold,#C89B3C);color:var(--black,#0D1B2A);',
     'font-family:"Bebas Neue",sans-serif;font-size:16px;letter-spacing:1.2px;text-decoration:none;padding:12px 16px;border-radius:8px;border:1px solid transparent;}',
+    '.level-unlock-card__actions .level-unlock-card__cta{width:100%;white-space:normal;}',
+    '.level-unlock-card__cta--secondary{background:transparent;color:var(--gold,#C89B3C);border-color:rgba(200,155,60,0.55);}',
     '.level-unlock-card__cta.is-disabled,.level-unlock-card__cta:disabled{background:transparent;color:var(--grey,#6B7280);border-color:rgba(200,155,60,0.35);cursor:not-allowed;',
     'font-family:Inter,sans-serif;font-size:13px;font-weight:600;letter-spacing:0.2px;}',
     '.level-unlock-card__dismiss{background:transparent;border:1px solid rgba(255,255,255,0.12);color:var(--grey-light,#9CA3AF);font-family:Inter,sans-serif;',
