@@ -107,7 +107,15 @@ test('an unverified account and a missing address do not send', async () => {
     auth: { email: 'member@forge.test' },
   }), { subject: 'Note', text: 'Hello' });
   assert.equal(unverified.status, 403);
+  assert.equal(unverified.body.code, 'email_unverified');
   assert.match(unverified.body.error, /Verify the email/);
+  const mirror = await callEmail(handlerFor({
+    verified: true,
+    auth: { email: 'member@forge.test', emailVerified: false },
+  }), { subject: 'Note', text: 'Hello' });
+  assert.equal(mirror.status, 403);
+  assert.equal(mirror.body.code, 'email_unverified');
+  assert.match(mirror.body.error, /Nothing was sent/);
   const empty = await callEmail(handlerFor({ verified: true, auth: {} }), { subject: 'Note', text: 'Hello' });
   assert.equal(empty.status, 403);
   assert.match(empty.body.error, /does not have an email/);
@@ -369,6 +377,9 @@ test('Email me button states are the same on the coach page and the docked sidek
   assert.match(COACH, /\/assets\/js\/aris-email-self\.js/);
   assert.match(COACH, /function attachEmailMe/);
   assert.match(COACH, /function sendEmailMe/);
+  assert.match(COACH, /member-verify-email\.js/);
+  assert.match(COACH, /attachUnverifiedHelp/);
+  assert.match(COACH, /noteEmailResult\(button, data\)/);
   assert.match(COACH, /paintEmailButton\(button, \{ state: 'sending' \}\)/);
   assert.match(COACH, /paintEmailButton\(button, \{ state: 'sent', email: data\.to \}\)/);
   assert.match(COACH, /action\.kind === 'loi'/);
@@ -377,6 +388,8 @@ test('Email me button states are the same on the coach page and the docked sidek
   assert.match(COACH, /data-state="error"/);
 
   assert.match(SIDEKICK, /function sendEmailControl/);
+  assert.match(SIDEKICK, /attachUnverifiedHelp/);
+  assert.match(SIDEKICK, /noteEmailResult\(button, data\)/);
   assert.match(SIDEKICK, /\/api\/aris-email-self/);
   assert.match(SIDEKICK, /paintEmailButton\(button, \{ state: 'sending' \}\)/);
   assert.match(SIDEKICK, /paintEmailButton\(button, \{ state: 'sent', email: data\.to \}\)/);

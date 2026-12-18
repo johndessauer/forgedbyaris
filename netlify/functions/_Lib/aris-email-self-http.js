@@ -123,8 +123,13 @@ async function handle(event, deps) {
   }
   const to = memberEmail(member);
   if (!to) return json(403, { error: 'Your FORGE account does not have an email address on file. Nothing was sent.' });
+  // Unverified accounts stay blocked. The code only lets the Email me
+  // button offer Memberstack's verification link. It does not send the note.
   if (emailUnverified(member)) {
-    return json(403, { error: 'Verify the email on your FORGE account before ARIS can email you. Nothing was sent.' });
+    return json(403, {
+      error: 'Verify the email on your FORGE account before ARIS can email you. Nothing was sent.',
+      code: 'email_unverified',
+    });
   }
 
   const validated = mail.validatePayload(body);
