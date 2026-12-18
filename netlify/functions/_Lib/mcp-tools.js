@@ -11,10 +11,11 @@
 const config = require('./mcp-config');
 const dataLib = require('./mcp-data');
 const skipTrace = require('./skip-trace-http');
+const inboxLib = require('./agent-inbox');
 
-const INSTRUCTIONS = 'FORGE read-only connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, property match counts, saved leads, saved deal analyses, and the CRM. Property counts do not return or bill records. Owner contact returns a price quote only and does not run a lookup. You cannot email, text, mail, delete, change billing, or buy credits.';
+const INSTRUCTIONS = 'FORGE connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, property match counts, saved leads, saved deal analyses, and the CRM. Property counts do not return or bill records. Owner contact returns a price quote only and does not run a lookup. You may stage follow-up texts, emails, LOIs, offers, callback reminders, and lead notes into the member\'s Agent Inbox with stage_agent_action. Staging never sends a message. The member reviews those drafts in FORGE CRM. Use list_agent_inbox to see what was approved, edited, or rejected. You cannot email, text, mail, delete, change billing, or buy credits.';
 
-function toolDef(name, description, properties, required) {
+function toolDef(name, description, properties, required, readOnly) {
   return {
     name,
     description,
@@ -22,9 +23,10 @@ function toolDef(name, description, properties, required) {
       type: 'object',
       properties: properties || {},
       additionalProperties: false,
+      required: required || [],
     },
     annotations: {
-      readOnlyHint: true,
+      readOnlyHint: readOnly !== false,
       destructiveHint: false,
       openWorldHint: name === 'forge_property_search_count',
     },
@@ -69,6 +71,21 @@ const TOOL_DEFS = [
     ownerName: { type: 'string' },
     firstName: { type: 'string' },
     lastName: { type: 'string' },
+  }),
+  toolDef('stage_agent_action', 'Stage a draft follow-up, LOI, offer, callback reminder, or lead note in the member\'s Agent Inbox. Does not send anything. The member must approve it in FORGE CRM.', {
+    action_type: { type: 'string', description: 'follow_up_text, follow_up_email, loi_draft, offer_draft, callback_reminder, or lead_note.' },
+    title: { type: 'string', description: 'Short title shown in Agent Inbox, such as Drafted LOI for 1842 Maple Ave.' },
+    subtitle: { type: 'string' },
+    recipient_name: { type: 'string' },
+    recipient_contact: { type: 'string', description: 'Phone or email the member would use after they approve.' },
+    property_address: { type: 'string' },
+    draft_subject: { type: 'string' },
+    draft_body: { type: 'string', description: 'Full draft the member will review. Required.' },
+    metadata: { type: 'object', description: 'Optional extra fields. Keep it small.' },
+  }, ['action_type', 'title', 'draft_body'], false),
+  toolDef('list_agent_inbox', 'Read this member\'s Agent Inbox. Use it to see which drafts are still pending and which were approved, edited, or rejected. Does not send anything.', {
+    status: { type: 'string', description: 'pending, reviewed, or all. Default all.' },
+    limit: { type: 'integer', description: 'How many rows to return. 1 to 50. Default 25.' },
   }),
 ];
 
@@ -220,6 +237,68 @@ async function propertyCount(ctx, args) {
   };
 }
 
+function inboxUnavailable() {
+  return { isError: true, data: { error: inboxLib.MISSING_TABLES_MESSAGE, code: 'unavailable' } };
+}
+
+async function stageAgentAction(ctx, args) {
+  if (!ctx.agentStore || !ctx.agentStore.stageItem) return inboxUnavailable();
+  const cleaned = inboxLib.cleanStageInput(args);
+  if (cleaned.error) return { isError: true, data: { error: cleaned.error, code: 'invalid' } };
+  const item = await ctx.agentStore.stageItem({
+    memberId: ctx.memberId,
+    tokenId: ctx.token && ctx.token.id,
+    actionType: cleaned.value.actionType,
+    title: cleaned.value.title,
+    subtitle: cleaned.value.subtitle,
+    recipientName: cleaned.value.recipientName,
+    recipientContact: cleaned.value.recipientContact,
+    propertyAddress: cleaned.value.propertyAddress,
+    draftSubject: cleaned.value.draftSubject,
+    draftBody: cleaned.value.draftBody,
+    metadata: cleaned.value.metadata,
+  });
+  try {
+    await ctx.agentStore.logEvent({
+      memberId: ctx.memberId,
+      tokenId: ctx.token && ctx.token.id,
+      eventType: 'draft',
+      title: inboxLib.stageActivityTitle(item),
+      detail: 'Waiting in Agent Inbox',
+      inboxItemId: item.id,
+      metadata: { action_type: item.action_type, status: 'pending' },
+    });
+  } catch (err) {
+    console.error('agent inbox activity log failed', err && err.message);
+  }
+  return {
+    isError: false,
+    data: {
+      item: item,
+      sent: false,
+      note: 'Draft staged in Agent Inbox. Nothing was sent. The member must approve it in FORGE CRM.',
+    },
+  };
+}
+
+async function listAgentInbox(ctx, args) {
+  if (!ctx.agentStore || !ctx.agentStore.listInbox) return inboxUnavailable();
+  const filter = inboxLib.cleanListStatus(args.status);
+  if (filter.error) return { isError: true, data: { error: filter.error, code: 'invalid' } };
+  const limit = dataLib.clampLimit(args.limit, 25);
+  const items = await ctx.agentStore.listInbox(ctx.memberId, filter.value, limit);
+  const pendingCount = await ctx.agentStore.countPending(ctx.memberId);
+  return {
+    isError: false,
+    data: {
+      pending_count: pendingCount,
+      status: filter.value,
+      items: items,
+      note: 'These drafts stay in FORGE until the member approves, edits, or rejects them. This tool does not send messages.',
+    },
+  };
+}
+
 async function callTool(name, args, ctx) {
   const allowed = config.toolsForScopes(ctx.token.scopes);
   if (!TOOLS_BY_NAME[name]) return { unknown: true };
@@ -279,9 +358,14 @@ async function callTool(name, args, ctx) {
       return { isError: false, data: await ctx.data.crmSummary(ctx.memberId) };
     }
     if (name === 'forge_quote_owner_contact') return quoteOwner(ctx, args);
+    if (name === 'stage_agent_action') return await stageAgentAction(ctx, clean);
+    if (name === 'list_agent_inbox') return await listAgentInbox(ctx, clean);
   } catch (err) {
+    if (err && (err.missingTables || inboxLib.isMissingRelation(err))) {
+      return { isError: true, data: { error: inboxLib.MISSING_TABLES_MESSAGE, code: 'unavailable' } };
+    }
     console.error('mcp tool failed', name, err && err.message);
-    return { isError: true, data: { error: 'That read could not be completed.', code: 'unavailable' } };
+    return { isError: true, data: { error: 'That request could not be completed.', code: 'unavailable' } };
   }
   return { unknown: true };
 }

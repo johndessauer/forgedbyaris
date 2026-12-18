@@ -273,8 +273,10 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
     </div>
 
     <div class="tabs-row">
-      <button class="tab-btn active" onclick="switchTab('pipeline')">📋 Pipeline</button>
-      <button class="tab-btn" onclick="switchTab('contacts')">👥 Contacts</button>
+      <button class="tab-btn active" data-tab="pipeline" onclick="switchTab('pipeline')">📋 Pipeline</button>
+      <button class="tab-btn" data-tab="contacts" onclick="switchTab('contacts')">👥 Contacts</button>
+      <button class="tab-btn" data-tab="inbox" onclick="switchTab('inbox')">📥 Agent Inbox<span class="tab-count" id="inbox-pending-badge" hidden></span></button>
+      <button class="tab-btn" data-tab="activity" onclick="switchTab('activity')">🛰️ Activity Feed</button>
     </div>
 
     <div class="content-scroll">
@@ -286,6 +288,16 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
           <button class="btn-primary" onclick="openDealModal()">+ Add Deal</button>
         </div>
         <div class="kanban" id="kanban-root"></div>
+      </div>
+
+      <!-- AGENT INBOX TAB -->
+      <div class="tab-panel" id="panel-inbox">
+        <div id="inbox-root"></div>
+      </div>
+
+      <!-- ACTIVITY FEED TAB -->
+      <div class="tab-panel" id="panel-activity">
+        <div id="activity-root"></div>
       </div>
 
       <!-- CONTACTS TAB -->
@@ -729,12 +741,15 @@ function showToast(msg, isError = false) {
 // TABS
 // ─────────────────────────────────────────────────────────
 function switchTab(tab) {
-  document.querySelectorAll('.tab-btn').forEach((b, i) => {
-    const tabs = ['pipeline', 'contacts'];
-    b.classList.toggle('active', tabs[i] === tab);
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-tab') === tab);
   });
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-' + tab).classList.add('active');
+  if (window.ForgeAgentCommand) {
+    if (tab === 'inbox') window.ForgeAgentCommand.showInbox();
+    if (tab === 'activity') window.ForgeAgentCommand.showActivity();
+  }
 }
 
 // ─────────────────────────────────────────────────────────
@@ -742,6 +757,9 @@ function switchTab(tab) {
 // ─────────────────────────────────────────────────────────
 async function loadAll() {
   await Promise.all([loadDeals(), loadContacts()]);
+  if (window.ForgeAgentCommand) {
+    window.ForgeAgentCommand.mount({ apiCall: apiCall, showToast: showToast });
+  }
 }
 
 async function loadDeals() {
@@ -1755,6 +1773,8 @@ window.addEventListener('load', function() {
 </script>
 <link rel="stylesheet" href="/assets/css/coming-soon-nav.css">
 <link rel="stylesheet" href="/assets/css/aris-sidekick.css">
+<link rel="stylesheet" href="/assets/css/agent-command.css">
+<script src="/assets/js/agent-command.js"></script>
 <script src="/assets/js/aris-email-self.js"></script>
 <script src="/assets/js/aris-operator.js"></script>
 <script src="/assets/js/aris-memory-client.js"></script>
