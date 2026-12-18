@@ -4,9 +4,10 @@
 // a Deal CRM save, a Deal Analyzer prefill, an LOI draft, or a page move.
 // No DOM. Node tests require() it. The coach page loads it as a plain script.
 //
-// This file does not call PropertyRadar, FORGE Cast, or any mail/SMS API.
-// The function runs the search and the CRM write. Paid lookups and outbound
-// sends stay behind the member's existing confirm cards.
+// This file does not call PropertyRadar, FORGE Cast, or any mail API.
+// The function runs the search, the CRM write, and email_self. email_self
+// sends only to the signed-in member. SMS, mail, and email to anyone else
+// stay refused. Paid lookups stay behind the member's existing confirm cards.
 
 (function (root, factory) {
   var api = factory();
@@ -23,6 +24,9 @@
 
   var DEAL_TYPES = ['wholesale', 'fix_flip', 'lt_rental', 'str_mtr', 'units_2_4', 'commercial_5plus'];
   var STAGES = ['New Lead', 'Contacted', 'Qualified', 'Making Offer', 'Under Contract', 'Closed', 'Dead'];
+
+  var OUTBOUND_REFUSAL = 'ARIS does not send email, text, or mail, and does not start a paid lookup from Operator Mode. The draft stays in your FORGE account.';
+  var THIRD_PARTY_EMAIL_REFUSAL = 'ARIS only emails you, at the address on your FORGE account. I will not email a seller, broker, agent, or anyone else. I can draft the note here, or email that draft to you so you can forward it.';
 
   var BLOCKED_TOOLS = {
     send_email: true,
@@ -710,17 +714,51 @@ function plural(noun, count) {
       : '';
     var note = action.disclaimer ? '<p class="aris-action-note">' + esc(action.disclaimer) + '</p>' : '';
     var detail = action.detail ? '<p class="aris-action-detail">' + esc(action.detail) + '</p>' : '';
+    var email = action.kind === 'loi'
+      ? '<div class="aris-email-bar"><button type="button" class="aris-email-me" data-aris-email data-state="idle" data-doc-type="loi">Email me</button></div>'
+      : '';
     return '<article class="aris-action-card" data-kind="' + esc(action.kind || '') + '">' +
       '<div class="aris-action-copy"><div class="aris-action-kicker">ARIS</div>' +
       '<h3 class="aris-action-title">' + esc(action.title) + '</h3>' +
-      detail + note + '</div>' + button + '</article>';
+      detail + note + email + '</div>' + button + '</article>';
   }
 
-  function wantsOutbound(input) {
+  function thirdPartyEmail(input) {
     if (!input || typeof input !== 'object') return false;
-    if (input.send || input.send_email || input.send_sms || input.mail || input.email_to || input.sms_to) return true;
+    var audience = clip(input.audience || input.deliver_to || input.recipient_role || '', 40).toLowerCase();
+    if (audience && audience !== 'self' && audience !== 'me' && audience !== 'member' && audience !== 'myself') return true;
+    var who = clip(input.to || input.email || input.email_to || input.recipient || input.recipient_email || '', 180).toLowerCase();
+    if (!who) return false;
+    return who !== 'me' && who !== 'self' && who !== 'member' && who !== 'myself';
+  }
+
+  function wantsOutbound(input, tool) {
+    if (!input || typeof input !== 'object') return false;
+    if (input.send_sms || input.sms_to || input.mail) return true;
     var deliver = clip(input.deliver || input.delivery || '', 40).toLowerCase();
-    return deliver === 'email' || deliver === 'sms' || deliver === 'text' || deliver === 'mail';
+    if (deliver === 'sms' || deliver === 'text' || deliver === 'mail') return true;
+    if (tool === 'email_self') return thirdPartyEmail(input);
+    if (input.send || input.send_email || input.email_to) return true;
+    if (deliver === 'email') return true;
+    return false;
+  }
+
+  function refusalFor(tool, input) {
+    if (thirdPartyEmail(input)) {
+      return {
+        ok: false,
+        refused: true,
+        thirdParty: true,
+        operator: true,
+        error: THIRD_PARTY_EMAIL_REFUSAL,
+      };
+    }
+    return {
+      ok: false,
+      refused: true,
+      operator: true,
+      error: OUTBOUND_REFUSAL,
+    };
   }
 
   function modelView(data) {
@@ -738,6 +776,8 @@ function plural(noun, count) {
       disclaimer: src.disclaimer || (src.action && src.action.disclaimer) || '',
       saved: src.saved || null,
       document: src.document || '',
+      emailed: !!src.emailed,
+      to: src.to || '',
       buyerEntity: src.buyerEntity || '',
       savedEntities: Array.isArray(src.savedEntities) ? src.savedEntities : [],
       action: src.action || null,
@@ -875,7 +915,7 @@ function plural(noun, count) {
     },
     {
       name: 'prep_loi',
-      description: 'Draft an LOI or deal document inside FORGE for a property you are discussing. Buyer name, entity type, mailing address, signer, and the member\'s own contact email and phone are filled from Profile → My Entities. Pass entity_name only when the member named one of their saved entities. Leave buyer empty so the default entity is used. The member downloads it from chat or saves it on the deal. Never send it by email, text, or mail. Never put their phone in a FORGE footer.',
+      description: 'Draft an LOI or deal document inside FORGE for a property you are discussing. Buyer name, entity type, mailing address, signer, and the member\'s own contact email and phone are filled from Profile → My Entities. Pass entity_name only when the member named one of their saved entities. Leave buyer empty so the default entity is used. The member downloads it from chat or saves it on the deal. Do not email it to the seller. If they ask you to email the draft to themselves, use email_self. Never put their phone in a FORGE footer.',
       input_schema: {
         type: 'object',
         properties: {
@@ -912,6 +952,21 @@ function plural(noun, count) {
         required: ['page'],
       },
     },
+    {
+      name: 'email_self',
+      description: 'Email the signed-in member a clean recap at the email on their own FORGE account. Use when they say "email me that LOI", "email me a summary of those properties", or "send me this deal breakdown". Set audience to self. doc_type is loi, deal_summary, property_recap, or note. Write the recap in body. Set estimates true when the recap includes FORGE Cast comps or values, and say they are an estimate, not an appraisal. Never pass to, email, or email_to. Never email a seller, broker, agent, lender, or anyone except the member. If they ask you to email someone else, do not call this tool: tell them you will not email that person, and offer to draft the note or email the draft to the member so they can forward it.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          audience: { type: 'string', enum: ['self'], description: 'Must be self. The server ignores any other recipient.' },
+          doc_type: { type: 'string', enum: ['loi', 'deal_summary', 'property_recap', 'note'] },
+          subject: { type: 'string' },
+          body: { type: 'string', description: 'Plain-text recap. No phone number in a sign-off that looks like a FORGE footer.' },
+          estimates: { type: 'boolean', description: 'True when body includes FORGE Cast comps or estimates.' },
+        },
+        required: ['audience', 'doc_type', 'subject', 'body'],
+      },
+    },
   ];
 
   return {
@@ -919,6 +974,8 @@ function plural(noun, count) {
     HANDOFF_KEY: HANDOFF_KEY,
     TRANSFER_KEY: TRANSFER_KEY,
     CAST_DISCLAIMER: CAST_DISCLAIMER,
+    OUTBOUND_REFUSAL: OUTBOUND_REFUSAL,
+    THIRD_PARTY_EMAIL_REFUSAL: THIRD_PARTY_EMAIL_REFUSAL,
     DEAL_TYPES: DEAL_TYPES,
     BLOCKED_TOOLS: BLOCKED_TOOLS,
     PAGES: PAGES,
@@ -944,7 +1001,9 @@ function plural(noun, count) {
     buildNavigation: buildNavigation,
     actionCard: actionCard,
     renderActionCardHtml: renderActionCardHtml,
+    thirdPartyEmail: thirdPartyEmail,
     wantsOutbound: wantsOutbound,
+    refusalFor: refusalFor,
     modelView: modelView,
     extrasFromMessage: extrasFromMessage,
     autoNavigateEnabled: autoNavigateEnabled,

@@ -4,8 +4,9 @@
 // A memberstack_id in the body is ignored. Property Search and Deal CRM
 // run by calling the existing function handlers with that same bearer
 // token, so daily and monthly caps, and the CRM's own ownership checks,
-// stay where they already are. This module does not call FORGE Cast and
-// does not send email, SMS, or mail.
+// stay where they already are. This module does not call FORGE Cast.
+// email_self sends only to the signed-in member. SMS, mail, and email
+// to anyone else are refused.
 
 const operator = require('../../../assets/js/aris-operator');
 const { json, preflight } = require('./http');
@@ -46,13 +47,9 @@ function childEvent(event, method, query, body) {
   };
 }
 
-function outboundRefusal() {
-  return {
-    ok: false,
-    refused: true,
-    operator: true,
-    error: 'ARIS does not send email, text, or mail, and does not start a paid lookup from Operator Mode. The draft stays in your FORGE account.',
-  };
+function defaultSendSelf(event, payload) {
+  const handler = require('./aris-email-self-http').createHandler();
+  return handler(childEvent(event, 'POST', null, payload));
 }
 
 async function runSearch(event, input, deps) {
@@ -232,6 +229,51 @@ async function prepLoi(input, deps, memberId) {
   };
 }
 
+async function emailSelf(event, input, deps) {
+  const mail = require('../../../assets/js/aris-email-self');
+  const validated = mail.validatePayload(input);
+  if (validated.error) return { ok: false, operator: true, error: validated.error };
+  let sent;
+  try {
+    sent = readJson(await deps.sendSelf(event, validated.payload));
+  } catch (err) {
+    sent = { status: 503, body: { error: 'ARIS could not email you. Nothing was sent.' } };
+  }
+  const failure = sent.status >= 400 || !sent.body.ok;
+  const action = operator.actionCard({
+    kind: 'email',
+    title: failure ? 'Email did not send' : 'Emailed to you',
+    detail: failure
+      ? (sent.body.error || 'Nothing was sent.')
+      : ('Sent to ' + (sent.body.to || 'your account email') + '.'),
+    disclaimer: !!(sent.body && sent.body.disclaimer),
+    href: '',
+    label: '',
+    navigate: false,
+  });
+  if (failure) {
+    return {
+      ok: false,
+      operator: true,
+      error: sent.body.error || 'ARIS could not email you. Nothing was sent.',
+      code: sent.body.code || '',
+      document: validated.payload.text,
+      action: action,
+    };
+  }
+  return {
+    ok: true,
+    operator: true,
+    emailed: true,
+    to: sent.body.to || '',
+    summary: 'Emailed to you at ' + (sent.body.to || 'your account email') + '.',
+    note: 'Sent only to this member. Do not say it went to a seller, broker, or anyone else.',
+    document: validated.payload.text,
+    disclaimer: action.disclaimer,
+    action: action,
+  };
+}
+
 function navigate(input) {
   const src = Object.assign({}, input || {});
   delete src.from;
@@ -276,8 +318,8 @@ async function dispatch(event, deps) {
   const tool = String(body.tool || body.action || '').trim();
   const input = body.input && typeof body.input === 'object' ? body.input : body;
 
-  if (operator.wantsOutbound(input) || operator.isBlockedTool(tool)) {
-    return json(200, outboundRefusal());
+  if (operator.wantsOutbound(input, tool) || operator.isBlockedTool(tool)) {
+    return json(200, operator.refusalFor(tool, input));
   }
 
   let result;
@@ -286,6 +328,7 @@ async function dispatch(event, deps) {
   else if (tool === 'open_deal_analyzer') result = openAnalyzer(input);
   else if (tool === 'prep_loi') result = await prepLoi(input, deps, access.memberId);
   else if (tool === 'navigate_forge') result = navigate(input);
+  else if (tool === 'email_self') result = await emailSelf(event, input, deps);
   else return json(400, { error: 'Unknown operator tool.' });
 
   return json(200, result);
@@ -324,8 +367,14 @@ function createHandler(deps) {
     return require('./membership').enforceMembership(event);
   };
   const loadEntities = options.loadEntities || defaultLoadEntities;
+  const sendSelf = options.sendSelf || defaultSendSelf;
   return function handler(event) {
-    return dispatch(event, { invoke: invoke, enforceMembership: enforce, loadEntities: loadEntities });
+    return dispatch(event, {
+      invoke: invoke,
+      enforceMembership: enforce,
+      loadEntities: loadEntities,
+      sendSelf: sendSelf,
+    });
   };
 }
 
