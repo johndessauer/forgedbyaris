@@ -175,6 +175,7 @@ export const config = {
     '/document-vault', '/document-vault.html',
     '/aris-coach', '/aris-coach.html',
     '/profile', '/profile.html',
+    '/connect-bot', '/connect-bot.html',
     '/property-search', '/property-search.html',
     '/marketing', '/marketing.html',
     '/real-estate-lab', '/real-estate-lab.html',

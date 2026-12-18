@@ -562,7 +562,7 @@ test('member pages send a non-live plan to billing and leave the live-plan rule 
     'capital-radar.html', 'market-oracle.html', 'education.html',
     'document-vault.html', 'aris-coach.html', 'profile.html',
     'property-search.html', 'real-estate-lab.html', 'marketing.html',
-    'level-unlocks.html',
+    'level-unlocks.html', 'connect-bot.html',
   ];
   const redirect = /planNeedsPayment \? 'billing\.html\?payment=failed' : 'signup\.html'/;
   for (const name of pages) {

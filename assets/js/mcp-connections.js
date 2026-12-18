@@ -57,6 +57,7 @@
     var endpoint = s.endpoint || '';
     var tokens = s.tokens || [];
     var html = '';
+    html += '<a class="pw-submit mcp-guided" href="/connect-bot">Guided 3-Step Bot Setup</a>';
     html += '<p class="pw-intro">Connect Claude, Cursor, or another assistant to your FORGE account with a personal token. The assistant can read your plan, credits, saved leads, and CRM. It cannot email, text, or buy anything.</p>';
     if (s.enabled === false) {
       html += '<div class="pw-msg error" role="status">Connections are paused by FORGE right now. Tokens you already created will not work until they are turned back on. You can still revoke them here.</div>';

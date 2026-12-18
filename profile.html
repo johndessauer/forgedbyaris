@@ -484,6 +484,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 .mcp-token .profile-edit-btn { margin-top: 10px; }
 #mcp-connections .pw-show { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--white); margin-bottom: 0; }
 #mcp-connections .pw-form { max-width: 640px; }
+a.mcp-guided { display: inline-block; text-decoration: none; margin: 0 0 16px; }
 @media (max-width: 500px) {
   .pw-form, .pw-msg { max-width: none; }
   .pw-input { font-size: 16px; } /* 16px+ stops iOS Safari zooming on focus */
@@ -800,6 +801,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       <div class="profile-card" id="mcp-connections">
         <div class="profile-card-label">Bot &amp; AI Connections</div>
         <div id="mcp-connections-body">
+          <a class="pw-submit mcp-guided" href="/connect-bot">Guided 3-Step Bot Setup</a>
           <p class="pw-intro">Loading connections...</p>
         </div>
       </div>
