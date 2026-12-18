@@ -43,6 +43,8 @@ const SCOPE_TOOLS = Object.freeze({
     'forge_crm_summary',
     'stage_agent_action',
     'list_agent_inbox',
+    'get_buy_box',
+    'update_buy_box',
   ]),
   owner: Object.freeze(['forge_quote_owner_contact']),
 });
@@ -52,7 +54,7 @@ const ALL_SCOPES = Object.freeze(Object.keys(SCOPE_TOOLS));
 const SCOPE_INFO = Object.freeze([
   { id: 'account', label: 'Account', detail: 'Plan, credits, usage, and the top-up link' },
   { id: 'property', label: 'Property Search', detail: 'Free match counts and saved leads. No records are purchased' },
-  { id: 'deals', label: 'Deals', detail: 'Saved analyses, the CRM pipeline, and Agent Inbox drafts' },
+  { id: 'deals', label: 'Deals', detail: 'Saved analyses, the CRM pipeline, Agent Inbox drafts, and the Investor Buy Box' },
   { id: 'owner', label: 'Owner contact', detail: 'A price quote only. No lookup is run' },
 ]);
 

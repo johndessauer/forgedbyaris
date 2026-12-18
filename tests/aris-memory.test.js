@@ -642,3 +642,49 @@ test('coach stream puts the member default entity into ARIS context and leaves s
     delete globalThis.__forgeTestMembership;
   }
 });
+
+test('coach stream puts the saved Investor Buy Box into ARIS context', async () => {
+  const mod = await loadStream();
+  globalThis.__forgeTestMembership = async () => ({ ok: true, status: 200, memberId: 'mem_test', active: true, empire: true });
+  const env = {
+    ANTHROPIC_API_KEY: 'test-key',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-role-test',
+  };
+  globalThis.Netlify = { env: { get: (key) => env[key] } };
+  let sent = null;
+  globalThis.fetch = async (url, init) => {
+    const target = String(url);
+    if (target.includes('anthropic.com')) {
+      sent = JSON.parse(init.body);
+      return new Response('data: {}\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    }
+    if (target.includes('/member_buy_box')) {
+      return new Response(JSON.stringify([{
+        bot_name: 'Atlas',
+        primary_market: 'Northwest Indiana',
+        strategies: 'Wholesale',
+        buy_box_summary: 'Brick ranches under $180k',
+        max_offer_rule: '70% of ARV minus repairs',
+        completed_steps: { bot: true, market: true, strategy: false, buy_box: false },
+        updated_at: '2026-12-18T22:00:00.000Z',
+      }]), { status: 200 });
+    }
+    if (target.includes('supabase.co')) return new Response(JSON.stringify([]), { status: 200 });
+    return new Response('', { status: 404 });
+  };
+  try {
+    const res = await mod.default(new Request('https://x/', {
+      method: 'POST',
+      body: JSON.stringify({ promptKey: 'coach', messages: [user('Score 1842 Maple Ave')] }),
+    }), {});
+    assert.equal(res.status, 200);
+    assert.match(sent.system, /INVESTOR BUY BOX/);
+    assert.match(sent.system, /Atlas/);
+    assert.match(sent.system, /Northwest Indiana/);
+    assert.match(sent.system, /70% of ARV minus repairs/);
+    assert.match(sent.system, /2 of 4 steps done/);
+  } finally {
+    delete globalThis.__forgeTestMembership;
+  }
+});

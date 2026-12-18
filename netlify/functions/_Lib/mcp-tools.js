@@ -12,8 +12,9 @@ const config = require('./mcp-config');
 const dataLib = require('./mcp-data');
 const skipTrace = require('./skip-trace-http');
 const inboxLib = require('./agent-inbox');
+const buyBoxLib = require('./buy-box');
 
-const INSTRUCTIONS = 'FORGE connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, property match counts, saved leads, saved deal analyses, and the CRM. Property counts do not return or bill records. Owner contact returns a price quote only and does not run a lookup. You may stage follow-up texts, emails, LOIs, offers, callback reminders, and lead notes into the member\'s Agent Inbox with stage_agent_action. Staging never sends a message. The member reviews those drafts in FORGE CRM. Use list_agent_inbox to see what was approved, edited, or rejected. You cannot email, text, mail, delete, change billing, or buy credits.';
+const INSTRUCTIONS = 'FORGE connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, property match counts, saved leads, saved deal analyses, the CRM, and the member\'s Investor Buy Box. Property counts do not return or bill records. Owner contact returns a price quote only and does not run a lookup. Score every deal and write every LOI against the Buy Box from get_buy_box. You may save Buy Box fields during onboarding with update_buy_box. You may stage follow-up texts, emails, LOIs, offers, callback reminders, and lead notes into the member\'s Agent Inbox with stage_agent_action. Staging never sends a message. The member reviews those drafts in FORGE CRM. Use list_agent_inbox to see what was approved, edited, or rejected. You cannot email, text, mail, delete, change billing, or buy credits.';
 
 function toolDef(name, description, properties, required, readOnly) {
   return {
@@ -87,6 +88,23 @@ const TOOL_DEFS = [
     status: { type: 'string', description: 'pending, reviewed, or all. Default all.' },
     limit: { type: 'integer', description: 'How many rows to return. 1 to 50. Default 25.' },
   }),
+  toolDef('get_buy_box', 'Read this member\'s saved Market, Strategy, Buy Box rules, bot name, and Guided Setup completion so you can score every deal and write every LOI against their exact criteria.', {}),
+  toolDef('update_buy_box', 'Save or update this member\'s Buy Box fields during onboarding or chat. Marks Guided Setup steps when asked. Does not send messages or change billing.', {
+    bot_name: { type: 'string', description: 'What the member wants to name their bot.' },
+    primary_market: { type: 'string', description: 'Primary city, metro, or county.' },
+    focus_zip_codes: { type: 'string', description: 'ZIP codes the member wants to focus on.' },
+    max_drive_time: { type: 'string', description: 'How far the member will drive for a deal.' },
+    strategies: { type: 'string', description: 'Wholesale, fix and flip, rental, or other strategies.' },
+    monthly_profit_goal: { type: 'string', description: 'Monthly profit goal in the member\'s words.' },
+    buy_box_summary: { type: 'string', description: 'Short summary of the deals the member will buy.' },
+    max_offer_rule: { type: 'string', description: 'How the member wants max offer calculated.' },
+    min_assignment_fee: { type: 'string', description: 'Minimum assignment fee.' },
+    min_dscr: { type: 'string', description: 'Minimum DSCR for rental deals.' },
+    deal_score_floor: { type: 'integer', description: 'Lowest deal score the member will pursue, 0 to 100.' },
+    completed_steps: { type: 'object', description: 'Optional flags for bot, market, strategy, and buy_box.' },
+    mark_step: { type: 'string', description: 'bot, market, strategy, or buy_box.' },
+    mark_done: { type: 'boolean', description: 'True to mark the step done. False to save for later.' },
+  }, [], false),
 ];
 
 const TOOLS_BY_NAME = {};
@@ -241,6 +259,60 @@ function inboxUnavailable() {
   return { isError: true, data: { error: inboxLib.MISSING_TABLES_MESSAGE, code: 'unavailable' } };
 }
 
+function buyBoxUnavailable() {
+  return { isError: true, data: { error: buyBoxLib.MISSING_TABLE_MESSAGE, code: 'unavailable' } };
+}
+
+async function getBuyBox(ctx) {
+  if (!ctx.buyBoxStore || !ctx.buyBoxStore.getBuyBox) return buyBoxUnavailable();
+  const box = await ctx.buyBoxStore.getBuyBox(ctx.memberId);
+  return {
+    isError: false,
+    data: {
+      buy_box: box,
+      completed_count: box.completed_count,
+      completed_steps: box.completed_steps,
+      note: 'Score every deal and write every LOI against these saved criteria. Empty fields mean Guided Setup is not finished yet.',
+    },
+  };
+}
+
+async function updateBuyBox(ctx, args) {
+  if (!ctx.buyBoxStore || !ctx.buyBoxStore.upsertBuyBox) return buyBoxUnavailable();
+  const cleaned = buyBoxLib.cleanUpsertInput(args);
+  if (cleaned.error) return { isError: true, data: { error: cleaned.error, code: 'invalid' } };
+  const saved = await ctx.buyBoxStore.upsertBuyBox({
+    memberId: ctx.memberId,
+    patch: cleaned.value.patch,
+    completedSteps: cleaned.value.completedSteps,
+    markStep: cleaned.value.markStep,
+    markDone: cleaned.value.markDone,
+  });
+  if (ctx.agentStore && ctx.agentStore.logEvent) {
+    try {
+      await ctx.agentStore.logEvent({
+        memberId: ctx.memberId,
+        tokenId: ctx.token && ctx.token.id,
+        eventType: 'lookup',
+        title: buyBoxLib.activityTitle(saved),
+        detail: 'Guided Setup is ' + saved.completed_count + ' of 4 steps done',
+        metadata: { completed_count: saved.completed_count, source: 'update_buy_box' },
+      });
+    } catch (err) {
+      console.error('buy box activity log failed', err && err.message);
+    }
+  }
+  return {
+    isError: false,
+    data: {
+      buy_box: saved,
+      completed_count: saved.completed_count,
+      completed_steps: saved.completed_steps,
+      note: 'Buy Box saved. Score the next deal against these criteria.',
+    },
+  };
+}
+
 async function stageAgentAction(ctx, args) {
   if (!ctx.agentStore || !ctx.agentStore.stageItem) return inboxUnavailable();
   const cleaned = inboxLib.cleanStageInput(args);
@@ -360,9 +432,14 @@ async function callTool(name, args, ctx) {
     if (name === 'forge_quote_owner_contact') return quoteOwner(ctx, args);
     if (name === 'stage_agent_action') return await stageAgentAction(ctx, clean);
     if (name === 'list_agent_inbox') return await listAgentInbox(ctx, clean);
+    if (name === 'get_buy_box') return await getBuyBox(ctx);
+    if (name === 'update_buy_box') return await updateBuyBox(ctx, clean);
   } catch (err) {
-    if (err && (err.missingTables || inboxLib.isMissingRelation(err))) {
-      return { isError: true, data: { error: inboxLib.MISSING_TABLES_MESSAGE, code: 'unavailable' } };
+    if (err && (err.missingTables || inboxLib.isMissingRelation(err) || buyBoxLib.isMissingRelation(err))) {
+      const message = buyBoxLib.isMissingRelation(err) && !(err && err.message === inboxLib.MISSING_TABLES_MESSAGE)
+        ? buyBoxLib.MISSING_TABLE_MESSAGE
+        : inboxLib.MISSING_TABLES_MESSAGE;
+      return { isError: true, data: { error: err.missingTables && err.message ? err.message : message, code: 'unavailable' } };
     }
     console.error('mcp tool failed', name, err && err.message);
     return { isError: true, data: { error: 'That request could not be completed.', code: 'unavailable' } };

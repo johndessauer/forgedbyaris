@@ -324,6 +324,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/buy-box"
+  to = "/.netlify/functions/buy-box"
+  status = 200
+
+[[redirects]]
   from = "/api/skip-trace-stripe-webhook"
   to = "/.netlify/functions/skip-trace-stripe-webhook"
   status = 200
