@@ -1,0 +1,291 @@
+// Server-side ARIS Operator dispatch.
+//
+// The member id always comes from enforceMembership on the incoming event.
+// A memberstack_id in the body is ignored. Property Search and Deal CRM
+// run by calling the existing function handlers with that same bearer
+// token, so daily and monthly caps, and the CRM's own ownership checks,
+// stay where they already are. This module does not call FORGE Cast and
+// does not send email, SMS, or mail.
+
+const operator = require('../../../assets/js/aris-operator');
+const { json, preflight } = require('./http');
+
+function readBody(event) {
+  try { return JSON.parse(event.body || '{}'); }
+  catch (err) { return null; }
+}
+
+function readJson(res) {
+  let body = {};
+  try { body = JSON.parse((res && res.body) || '{}'); }
+  catch (err) { body = {}; }
+  return { status: res ? res.statusCode : 500, body: body };
+}
+
+function authHeader(event) {
+  const headers = (event && event.headers) || {};
+  return headers.authorization || headers.Authorization || '';
+}
+
+function childEvent(event, method, query, body) {
+  const headers = {};
+  const auth = authHeader(event);
+  if (auth) headers.authorization = auth;
+  const clean = body ? Object.assign({}, body) : null;
+  if (clean) {
+    delete clean.memberstack_id;
+    delete clean.memberId;
+    delete clean.member_id;
+    delete clean.email;
+  }
+  return {
+    httpMethod: method,
+    headers: headers,
+    queryStringParameters: query || {},
+    body: clean ? JSON.stringify(clean) : '',
+  };
+}
+
+function outboundRefusal() {
+  return {
+    ok: false,
+    refused: true,
+    operator: true,
+    error: 'ARIS does not send email, text, or mail, and does not start a paid lookup from Operator Mode. The draft stays in your FORGE account.',
+  };
+}
+
+async function runSearch(event, input, deps) {
+  const parsed = operator.parseSearchRequest(input);
+  if (!parsed.location) return { ok: false, error: 'Tell me a city, state, or ZIP to search.' };
+  if (!parsed.leadTypes.length && !parsed.propertyTypes.length && parsed.equityMin == null && parsed.equityMax == null && parsed.priceMin == null && parsed.priceMax == null) {
+    return { ok: false, error: 'Add a lead type, property type, price, or equity range so the search stays specific.' };
+  }
+  const query = operator.searchQueryParams(parsed);
+  const res = readJson(await deps.invoke('property-search', childEvent(event, 'GET', query, null)));
+  if (res.status === 429) return { ok: false, error: res.body.error || 'Property Search limit reached.' };
+  if (res.status >= 400) return { ok: false, error: res.body.error || 'Property Search did not run.' };
+  if (res.body.liveError) return { ok: false, error: res.body.liveError, link: res.body.link || '' };
+  const priced = operator.applyPriceFilter(res.body.results || [], parsed.priceMin, parsed.priceMax);
+  const results = priced.results;
+  const link = operator.withFromAris(res.body.link || '');
+  const payload = {
+    results: results,
+    total: res.body.total,
+    demo: !!res.body.demo,
+    priceApplied: priced.applied,
+  };
+  let detail = res.body.demo ? 'Preview rows, not a live purchase.' : 'Results are loaded in Property Search.';
+  if (parsed.priceMin != null || parsed.priceMax != null) {
+    if (priced.applied) detail += ' Price filter used the value on each record.';
+    else detail += ' No sale price was on these records, so the price range was not applied to the list.';
+  }
+  if (parsed.equityMin != null) detail += ' Equity minimum ' + parsed.equityMin + '%.';
+  const action = operator.actionCard({
+    kind: 'search',
+    title: operator.searchTitle(parsed, results.length),
+    detail: detail,
+    href: link,
+    label: 'Open results',
+    navigate: true,
+    pageName: 'Property Search',
+  });
+  return {
+    ok: true,
+    operator: true,
+    summary: action.title,
+    note: 'Do not list owner names. The link is already on the action card.',
+    count: results.length,
+    total: res.body.total == null ? results.length : res.body.total,
+    link: link,
+    demo: !!res.body.demo,
+    priceApplied: priced.applied,
+    action: action,
+    searchHandoff: operator.searchHandoff(parsed, payload),
+  };
+}
+
+async function saveDeals(event, input, deps) {
+  const deals = operator.normalizeDeals(input);
+  if (!deals.length) return { ok: false, error: 'I need a property address before I can save it to Deal CRM.' };
+  const saved = [];
+  for (let i = 0; i < deals.length; i++) {
+    const deal = deals[i];
+    const created = readJson(await deps.invoke('crm-deals', childEvent(event, 'POST', null, {
+      action: 'create',
+      property_address: deal.property_address,
+      deal_type: deal.deal_type,
+      stage: deal.stage,
+    })));
+    if (created.status >= 400 || !created.body.deal) {
+      return {
+        ok: false,
+        error: created.body.error || 'Deal CRM did not save that property.',
+        saved: saved,
+      };
+    }
+    const noteBits = ['Saved from ARIS.'];
+    if (deal.leadLabel) noteBits.push('Lead type: ' + operator.redactVendors(deal.leadLabel) + '.');
+    if (deal.equity != null && deal.equity !== '') noteBits.push('Equity note from the conversation: ' + deal.equity + '.');
+    try {
+      await deps.invoke('crm-notes', childEvent(event, 'POST', null, {
+        deal_id: created.body.deal.id,
+        body: operator.redactVendors(noteBits.join(' ')),
+        created_by: 'aris',
+      }));
+    } catch (err) {
+      // The deal row is already the member's. A note failure does not undo it.
+    }
+    saved.push({ id: created.body.deal.id, property_address: created.body.deal.property_address || deal.property_address });
+  }
+  const noun = saved.length === 1 ? 'deal' : 'deals';
+  const action = operator.actionCard({
+    kind: 'crm',
+    title: 'Saved ' + saved.length + ' ' + noun + ' to Deal CRM',
+    detail: saved.map(function (row) { return row.property_address; }).join('; '),
+    href: 'crm.html',
+    label: 'Open Deal CRM',
+    navigate: true,
+    pageName: 'Deal CRM',
+  });
+  return {
+    ok: true,
+    operator: true,
+    summary: action.title,
+    note: 'Saved on this member\'s CRM only. Nothing was emailed or texted.',
+    saved: saved,
+    action: action,
+  };
+}
+
+function openAnalyzer(input) {
+  const transfer = operator.analyzerTransfer(input);
+  if (!Object.keys(transfer.fields).length) {
+    return { ok: false, error: 'I need at least an address or a number before I open Deal Analyzer.' };
+  }
+  const action = operator.actionCard({
+    kind: 'analyzer',
+    title: 'Opened Deal Analyzer with numbers pre-filled',
+    detail: 'Purchase price, rent, rehab, and any figures from this chat are on the form.',
+    disclaimer: !!transfer.disclaimer,
+    href: 'deal-analyzer.html',
+    label: 'Open Deal Analyzer',
+    navigate: true,
+    pageName: 'Deal Analyzer',
+  });
+  return {
+    ok: true,
+    operator: true,
+    summary: action.title,
+    note: transfer.disclaimer ? transfer.disclaimer + ' Do not name a data vendor or send the member to an outside site.' : 'Numbers came from this chat. No new comp lookup was run.',
+    disclaimer: transfer.disclaimer || '',
+    transfer: transfer,
+    action: action,
+  };
+}
+
+function prepLoi(input) {
+  if (!input || !(input.address || input.property_address)) {
+    return { ok: false, error: 'I need a property address before I draft an LOI.' };
+  }
+  const document = operator.loiDraft(input);
+  const address = (input.address || input.property_address);
+  const action = operator.actionCard({
+    kind: 'loi',
+    title: 'LOI draft ready',
+    detail: 'Draft for ' + address + ' is in this chat. Nothing was sent.',
+    disclaimer: /FORGE Cast/.test(document),
+    href: '',
+    label: '',
+    navigate: false,
+  });
+  return {
+    ok: true,
+    operator: true,
+    summary: 'LOI draft is in the chat. It was not sent.',
+    note: 'Do not say the LOI was emailed, texted, or mailed. Tell the member to download the PDF from the message if they want a copy.',
+    document: document,
+    disclaimer: action.disclaimer,
+    action: action,
+  };
+}
+
+function navigate(input) {
+  const built = operator.buildNavigation(input && input.page, input || {});
+  if (built.error) return { ok: false, error: built.error };
+  const action = operator.actionCard({
+    kind: 'navigate',
+    title: 'Opening ' + built.name,
+    detail: 'The page opens with the context from this request.',
+    href: built.href,
+    label: 'Go to ' + built.name,
+    navigate: true,
+    pageName: built.name,
+  });
+  return {
+    ok: true,
+    operator: true,
+    summary: action.title,
+    link: built.href,
+    action: action,
+  };
+}
+
+async function dispatch(event, deps) {
+  if (!event || event.httpMethod === 'OPTIONS') return preflight();
+  if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
+
+  let access;
+  try {
+    const gate = await deps.enforceMembership(event);
+    if (gate && gate.response) return gate.response;
+    access = gate && gate.access;
+  } catch (err) {
+    const status = err && err.statusCode ? err.statusCode : 401;
+    return json(status, { error: err.message || 'Please log in again.' });
+  }
+  if (!access || !access.memberId) return json(401, { error: 'Please log in again.' });
+
+  const body = readBody(event);
+  if (!body) return json(400, { error: 'Invalid JSON body' });
+  const tool = String(body.tool || body.action || '').trim();
+  const input = body.input && typeof body.input === 'object' ? body.input : body;
+
+  if (operator.wantsOutbound(input) || operator.isBlockedTool(tool)) {
+    return json(200, outboundRefusal());
+  }
+
+  let result;
+  if (tool === 'run_property_search') result = await runSearch(event, input, deps);
+  else if (tool === 'save_deals') result = await saveDeals(event, input, deps);
+  else if (tool === 'open_deal_analyzer') result = openAnalyzer(input);
+  else if (tool === 'prep_loi') result = prepLoi(input);
+  else if (tool === 'navigate_forge') result = navigate(input);
+  else return json(400, { error: 'Unknown operator tool.' });
+
+  return json(200, result);
+}
+
+function defaultInvoke(name, event) {
+  if (name === 'property-search') return require('../property-search').handler(event);
+  if (name === 'crm-deals') return require('../crm-deals').handler(event);
+  if (name === 'crm-notes') return require('../crm-notes').handler(event);
+  return Promise.resolve({ statusCode: 400, body: JSON.stringify({ error: 'Unknown service' }) });
+}
+
+function createHandler(deps) {
+  const options = deps || {};
+  const invoke = options.invoke || defaultInvoke;
+  const enforce = options.enforceMembership || function (event) {
+    return require('./membership').enforceMembership(event);
+  };
+  return function handler(event) {
+    return dispatch(event, { invoke: invoke, enforceMembership: enforce });
+  };
+}
+
+module.exports = {
+  createHandler: createHandler,
+  dispatch: dispatch,
+  childEvent: childEvent,
+};

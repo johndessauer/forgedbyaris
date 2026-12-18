@@ -828,6 +828,68 @@
   }
   .transfer-btn:hover { background: #e55a1c; }
 
+  .aris-action-card {
+    margin-top: 10px;
+    background: linear-gradient(135deg, var(--navy-mid), #0f2a40);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    animation: fadeUp 0.2s ease forwards;
+  }
+  .aris-action-kicker {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+  .aris-action-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--white);
+    line-height: 1.35;
+  }
+  .aris-action-detail, .aris-action-note {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--grey-light);
+    line-height: 1.4;
+  }
+  .aris-action-note { color: var(--gold); }
+  .aris-action-btn {
+    background: var(--orange);
+    border-radius: 7px;
+    color: white;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 2px;
+    padding: 9px 16px;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .aris-action-btn:hover { background: #e55a1c; }
+  .aris-moving {
+    margin: 0 22px 8px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(200, 155, 60, 0.45);
+    background: rgba(200, 155, 60, 0.12);
+    color: var(--gold);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  #aris-autonav[aria-pressed="true"] {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
   /* ── RESPONSIVE ── */
   @media (max-width: 680px) {
     .sidebar { display: none; }
@@ -848,6 +910,7 @@
 <script src="/assets/js/aris-talk-session.js"></script>
 <script src="/assets/js/direct-upload.js"></script>
 <script src="/assets/js/aris-doc-pdf.js"></script>
+<script src="/assets/js/aris-operator.js"></script>
 </head>
 <body>
 
@@ -964,11 +1027,13 @@
             <div id="past-chats-list" class="past-chats-empty">No past chats yet.</div>
           </div>
         </div>
+        <button class="topbar-btn" type="button" id="aris-autonav" aria-pressed="false">Auto-navigate off</button>
         <button class="topbar-btn" type="button" onclick="startNewChat()">New chat</button>
         <button class="topbar-btn" type="button" onclick="deleteCurrentChat()">Delete chat</button>
       </div>
     </div>
     <p class="memory-note">ARIS remembers your past chats on this account. You can delete a chat anytime.</p>
+    <div id="aris-moving" class="aris-moving" hidden>Moving you...</div>
 
     <!-- MESSAGES -->
     <div class="messages" id="messages"></div>
@@ -1847,7 +1912,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
         required: ['address']
       }
     }
-  ];
+  ].concat(window.ForgeArisOperator ? window.ForgeArisOperator.tools : []);
 
   const WRITE_TOOL_NAMES = new Set(['propose_stage_update', 'propose_note', 'propose_flag_lead', 'get_owner_contact_info']);
 
@@ -2004,8 +2069,60 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
         return { deal: match.property_address, contacts: data.contacts || [] };
       }
       default:
+        if (window.ForgeArisOperator && window.ForgeArisOperator.isOperatorTool(name)) {
+          return executeOperatorTool(name, input);
+        }
         throw new Error('Unknown or non-read tool: ' + name);
     }
+  }
+
+  function initAutoNav() {
+    const btn = document.getElementById('aris-autonav');
+    if (!btn || !window.ForgeArisOperator) return;
+    const paint = () => {
+      const on = window.ForgeArisOperator.autoNavigateEnabled(localStorage);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? 'Auto-navigate on' : 'Auto-navigate off';
+    };
+    paint();
+    btn.addEventListener('click', () => {
+      window.ForgeArisOperator.setAutoNavigate(localStorage, !window.ForgeArisOperator.autoNavigateEnabled(localStorage));
+      paint();
+    });
+  }
+
+  function renderOperatorCard(action, opts) {
+    if (!action || !window.ForgeArisOperator) return;
+    const html = window.ForgeArisOperator.renderActionCardHtml(action);
+    if (!html) return;
+    const messages = document.getElementById('messages');
+    const holder = document.createElement('div');
+    holder.innerHTML = html;
+    const card = holder.firstElementChild;
+    if (!card) return;
+    messages.appendChild(card);
+    messages.scrollTop = messages.scrollHeight;
+    if (opts && opts.navigate === false) return;
+    const plan = window.ForgeArisOperator.navigationPlan(action, localStorage);
+    if (!plan.go) return;
+    const banner = document.getElementById('aris-moving');
+    if (banner) {
+      banner.hidden = false;
+      banner.textContent = plan.label;
+    }
+    setTimeout(() => { window.location.href = plan.href; }, 900);
+  }
+
+  async function executeOperatorTool(name, input) {
+    const data = await apiCallCRM('aris-operator', {
+      method: 'POST',
+      body: JSON.stringify({ tool: name, input: input || {} }),
+    });
+    window.ForgeArisOperator.applyClientEffects(data, { local: localStorage, session: sessionStorage });
+    const view = window.ForgeArisOperator.modelView(data);
+    if (view.document) appendMessage('aris', view.document);
+    if (view.action) renderOperatorCard(view.action);
+    return view;
   }
 
   // ── WRITE TOOL PROPOSAL RESOLUTION ──
@@ -2640,9 +2757,15 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       if (!clean) return;
       conversationHistory.push(clean);
       const text = displayTextFor(clean.content);
-      if (!text) return;
-      appendMessage(message.role === 'assistant' ? 'aris' : 'user', text, shown === 0);
-      shown += 1;
+      const extras = window.ForgeArisOperator ? window.ForgeArisOperator.extrasFromMessage(clean) : null;
+      if (text) {
+        appendMessage(message.role === 'assistant' ? 'aris' : 'user', text, shown === 0);
+        shown += 1;
+      } else if (extras && extras.document) {
+        appendMessage('aris', extras.document, shown === 0);
+        shown += 1;
+      }
+      if (extras && extras.action) renderOperatorCard(extras.action, { navigate: false });
     });
     const hasUser = conversationHistory.some((message) => message && message.role === 'user' && !toolResultOnly(message));
     const suggestions = document.getElementById('suggestions');
@@ -2843,11 +2966,13 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       return attempt();
     },
     armHooks: function (hooks) { talkHooks = hooks || null; },
+    initAutoNav: initAutoNav,
     cancelPushToTalk: cancelPushToTalk,
     stopClickToPlay: stopClickToPlay,
     setPushToTalkEnabled: setPushToTalkEnabled,
     appendNote: function (text) { appendMessage('aris', text); },
   };
+  initAutoNav();
 </script>
 
 
