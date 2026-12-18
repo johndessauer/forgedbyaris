@@ -4,10 +4,12 @@
 
 const { CRM_STAGES } = require('./mcp-config');
 const spend = require('./property-search-spend');
+const { presentDealNumbers, isMissingDealNumbersColumn } = require('./deal-numbers');
 
 const LEAD_COLUMNS = 'id, lead_id, address, play_id, owner, equity, lat, lng, crm_deal_id, details, created_at';
 const DEAL_COLUMNS = 'id, display_name, nickname, address, street, city, state, zip, tab, verdict, verdict_text, created_at';
-const CRM_COLUMNS = 'id, property_address, deal_type, stage, closing_date, created_at, updated_at';
+const CRM_COLUMNS = 'id, property_address, deal_type, stage, closing_date, deal_numbers, created_at, updated_at';
+const CRM_COLUMNS_LEGACY = 'id, property_address, deal_type, stage, closing_date, created_at, updated_at';
 
 function clampLimit(value, fallback) {
   const n = Number(value);
@@ -59,6 +61,7 @@ function presentCrmDeal(row) {
     dealType: row.deal_type,
     stage: row.stage,
     closingDate: row.closing_date || null,
+    dealNumbers: presentDealNumbers(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -179,16 +182,22 @@ function createSupabaseData(supabase, env) {
       if (stage && CRM_STAGES.indexOf(stage) === -1) {
         return { error: 'Invalid stage. Must be one of: ' + CRM_STAGES.join(', ') };
       }
-      let query = supabase
-        .from('deals')
-        .select(CRM_COLUMNS)
-        .eq('memberstack_id', memberId)
-        .order('updated_at', { ascending: false })
-        .limit(opts.limit);
-      if (stage) query = query.eq('stage', stage);
-      const { data, error } = await query;
-      if (error) throw error;
-      return { deals: (data || []).map(presentCrmDeal) };
+      async function readCrm(columns) {
+        let query = supabase
+          .from('deals')
+          .select(columns)
+          .eq('memberstack_id', memberId)
+          .order('updated_at', { ascending: false })
+          .limit(opts.limit);
+        if (stage) query = query.eq('stage', stage);
+        return query;
+      }
+      let listed = await readCrm(CRM_COLUMNS);
+      if (listed.error && isMissingDealNumbersColumn(listed.error)) {
+        listed = await readCrm(CRM_COLUMNS_LEGACY);
+      }
+      if (listed.error) throw listed.error;
+      return { deals: (listed.data || []).map(presentCrmDeal) };
     },
     async crmSummary(memberId) {
       const { data, error } = await supabase

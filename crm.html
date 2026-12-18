@@ -368,6 +368,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
     </div>
     <div class="modal-body">
       <div class="deal-bot-actions" id="deal-bot-actions"></div>
+      <div id="deal-score-root" style="display:none;"></div>
       <div id="deal-bot-note" style="display:none;"></div>
       <div class="form-group">
         <label class="form-label">Property Address</label>
@@ -387,6 +388,10 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
             <option value="commercial_5plus">Commercial — 5+ Units</option>
           </optgroup>
         </select>
+      </div>
+      <div class="deal-numbers" id="deal-numbers">
+        <div class="deal-numbers-title">Deal Numbers</div>
+        <div id="deal-numbers-fields"></div>
       </div>
       <div class="form-group" id="deal-stage-group" style="display:none;">
         <label class="form-label">Stage</label>
@@ -833,9 +838,16 @@ function renderKanban() {
         const card = document.createElement('div');
         card.className = 'deal-card' + (deal.stale ? ' stale' : '');
         card.onclick = () => openDealModal(deal.id);
+        const scored = window.ForgeCommandCenter && window.ForgeCommandCenter.scoreDeal
+          ? window.ForgeCommandCenter.scoreDeal(deal, window.ForgeCommandCenter.getBuyBox ? window.ForgeCommandCenter.getBuyBox() : {})
+          : null;
+        const scorePill = scored && window.ForgeCommandCenter.renderDealScorePill
+          ? window.ForgeCommandCenter.renderDealScorePill(scored)
+          : '';
         card.innerHTML = `
           <div class="deal-card-addr">${escapeHtml(deal.property_address || 'Untitled property')}</div>
           <div class="deal-card-meta">${DEAL_TYPE_LABELS[deal.deal_type] || deal.deal_type}</div>
+          ${scorePill}
           ${deal.stale ? `<div class="stale-badge" title="No activity in ${deal.days_since_activity} days">⚠ Needs Follow-up</div>` : ''}
         `;
         body.appendChild(card);
@@ -878,18 +890,21 @@ async function saveDeal() {
   const address = document.getElementById('deal-address').value.trim();
   const dealType = document.getElementById('deal-type').value;
   const closingDate = document.getElementById('deal-closing-date').value || null;
+  const dealNumbers = window.ForgeCommandCenter && window.ForgeCommandCenter.collectDealNumbers
+    ? window.ForgeCommandCenter.collectDealNumbers()
+    : {};
   try {
     if (activeDealId) {
       const stage = document.getElementById('deal-stage').value;
       await apiCall('crm-deals', {
         method: 'POST',
-        body: JSON.stringify({ action: 'update', id: activeDealId, property_address: address, deal_type: dealType, stage, closing_date: closingDate })
+        body: JSON.stringify({ action: 'update', id: activeDealId, property_address: address, deal_type: dealType, stage, closing_date: closingDate, deal_numbers: dealNumbers })
       });
       showToast('Deal updated');
     } else {
       await apiCall('crm-deals', {
         method: 'POST',
-        body: JSON.stringify({ action: 'create', property_address: address, deal_type: dealType, closing_date: closingDate })
+        body: JSON.stringify({ action: 'create', property_address: address, deal_type: dealType, closing_date: closingDate, deal_numbers: dealNumbers })
       });
       showToast('Deal added');
     }

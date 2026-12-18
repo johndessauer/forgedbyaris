@@ -16,6 +16,7 @@ const { enforceMembership } = require('./_Lib/membership');
 const { nudgeMultiplier } = require('./_Lib/member-preferences');
 const { supabase } = require('./_Lib/supabase-client');
 const { json, preflight } = require('./_Lib/http');
+const { sanitizeDealNumbers, presentDealNumbers, isMissingDealNumbersColumn } = require('./_Lib/deal-numbers');
 
 const VALID_STAGES = ['New Lead', 'Contacted', 'Qualified', 'Making Offer', 'Under Contract', 'Closed', 'Dead'];
 const VALID_DEAL_TYPES = ['wholesale', 'fix_flip', 'lt_rental', 'str_mtr', 'units_2_4', 'commercial_5plus'];
@@ -146,6 +147,7 @@ exports.handler = async function (event, context) {
         const stale = deal.stage !== 'Closed' && deal.stage !== 'Dead' && threshold !== undefined && daysSinceActivity >= threshold;
         return {
           ...deal,
+          deal_numbers: presentDealNumbers(deal),
           last_activity_at: lastActivityAt,
           days_since_activity: daysSinceActivity,
           stale,
@@ -169,21 +171,24 @@ exports.handler = async function (event, context) {
         if (stage && !VALID_STAGES.includes(stage)) {
           return json(400, { error: `Invalid stage. Must be one of: ${VALID_STAGES.join(', ')}` });
         }
+        const cleanedNumbers = sanitizeDealNumbers(payload.deal_numbers != null ? payload.deal_numbers : payload);
+        if (cleanedNumbers.error) return json(400, { error: cleanedNumbers.error });
 
-        const { data, error } = await supabase
-          .from('deals')
-          .insert({
-            memberstack_id: memberId,
-            property_address: property_address || null,
-            deal_type,
-            stage: stage || 'New Lead',
-            closing_date: closing_date || null,
-          })
-          .select()
-          .single();
-
-        if (error) throw error;
-        return json(201, { deal: data });
+        const insertRow = {
+          memberstack_id: memberId,
+          property_address: property_address || null,
+          deal_type,
+          stage: stage || 'New Lead',
+          closing_date: closing_date || null,
+          deal_numbers: cleanedNumbers.value,
+        };
+        let created = await supabase.from('deals').insert(insertRow).select().single();
+        if (created.error && isMissingDealNumbersColumn(created.error)) {
+          delete insertRow.deal_numbers;
+          created = await supabase.from('deals').insert(insertRow).select().single();
+        }
+        if (created.error) throw created.error;
+        return json(201, { deal: Object.assign({}, created.data, { deal_numbers: presentDealNumbers(created.data) }) });
       }
 
       if (action === 'update') {
@@ -195,6 +200,11 @@ exports.handler = async function (event, context) {
         for (const key of allowed) {
           if (key in fields) updates[key] = fields[key];
         }
+        if ('deal_numbers' in fields) {
+          const cleanedNumbers = sanitizeDealNumbers(fields.deal_numbers);
+          if (cleanedNumbers.error) return json(400, { error: cleanedNumbers.error });
+          updates.deal_numbers = cleanedNumbers.value;
+        }
         if (updates.stage && !VALID_STAGES.includes(updates.stage)) {
           return json(400, { error: `Invalid stage. Must be one of: ${VALID_STAGES.join(', ')}` });
         }
@@ -205,17 +215,31 @@ exports.handler = async function (event, context) {
           return json(400, { error: 'No valid fields to update' });
         }
 
-        const { data, error } = await supabase
+        let updated = await supabase
           .from('deals')
           .update(updates)
           .eq('id', id)
           .eq('memberstack_id', memberId)
           .select()
           .single();
+        if (updated.error && isMissingDealNumbersColumn(updated.error) && 'deal_numbers' in updates) {
+          const withoutNumbers = Object.assign({}, updates);
+          delete withoutNumbers.deal_numbers;
+          if (Object.keys(withoutNumbers).length === 0) {
+            return json(200, { deal: { id, deal_numbers: {} } });
+          }
+          updated = await supabase
+            .from('deals')
+            .update(withoutNumbers)
+            .eq('id', id)
+            .eq('memberstack_id', memberId)
+            .select()
+            .single();
+        }
 
-        if (error) throw error;
-        if (!data) return json(404, { error: 'Deal not found' });
-        return json(200, { deal: data });
+        if (updated.error) throw updated.error;
+        if (!updated.data) return json(404, { error: 'Deal not found' });
+        return json(200, { deal: Object.assign({}, updated.data, { deal_numbers: presentDealNumbers(updated.data) }) });
       }
 
       if (action === 'link_contact') {
