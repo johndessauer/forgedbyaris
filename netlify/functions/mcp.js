@@ -13,6 +13,7 @@ const { createPlanCache, authenticateMcp, disabledResponse, rpcError } = require
 const { dispatch, encodeBody, failure } = require('./_Lib/mcp-protocol');
 const { createSupabaseStore } = require('./_Lib/mcp-store');
 const { createSupabaseData } = require('./_Lib/mcp-data');
+const { createSupabaseStore: createAgentStore } = require('./_Lib/agent-inbox-store');
 
 let sharedCache = null;
 
@@ -48,13 +49,19 @@ function send(event, status, body, extra) {
 
 function resources(options, env) {
   if (options.store && options.data && options.skipTraceStore) {
-    return { store: options.store, data: options.data, skipTraceStore: options.skipTraceStore };
+    return {
+      store: options.store,
+      data: options.data,
+      skipTraceStore: options.skipTraceStore,
+      agentStore: options.agentStore || null,
+    };
   }
   const { supabase } = require('./_Lib/supabase-client');
   return {
     store: options.store || createSupabaseStore(supabase),
     data: options.data || createSupabaseData(supabase, env),
     skipTraceStore: options.skipTraceStore || require('./_Lib/skip-trace-store').createSupabaseStore(supabase),
+    agentStore: options.agentStore || createAgentStore(supabase),
   };
 }
 
@@ -129,6 +136,7 @@ function createHandler(deps) {
       store: bound.store,
       data: bound.data,
       skipTraceStore: bound.skipTraceStore,
+      agentStore: bound.agentStore,
       previewCount: options.previewCount || defaultPreviewCount,
       fetch: options.fetch || blockVendor,
     };

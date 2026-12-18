@@ -30,6 +30,8 @@ const PR1_TOOLS = [
   'forge_list_crm_deals',
   'forge_crm_summary',
   'forge_quote_owner_contact',
+  'stage_agent_action',
+  'list_agent_inbox',
 ];
 
 function pc(planId, status) {
@@ -456,7 +458,7 @@ test('JSON-RPC lists only the free tools and ignores a caller member id', async 
   assert.deepEqual(names, PR1_TOOLS);
   assert.equal(TOOL_DEFS.map((tool) => tool.name).join(','), PR1_TOOLS.join(','));
   for (const tool of listed.body.result.tools) {
-    assert.equal(tool.annotations.readOnlyHint, true);
+    assert.equal(tool.annotations.readOnlyHint, tool.name !== 'stage_agent_action');
     assert.equal(tool.annotations.destructiveHint, false);
   }
   const blocked = ['forge_search_properties', 'forge_get_owner_contact', 'forge_save_lead', 'forge_send_lead_to_crm', 'forge_get_comps', 'forge_ask_aris', 'forge_delete_deal'];

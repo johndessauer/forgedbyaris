@@ -10,7 +10,7 @@
   var SCOPES = [
     { id: 'account', label: 'Account', detail: 'Plan, credits, usage, and the top-up link' },
     { id: 'property', label: 'Property Search', detail: 'Free match counts and saved leads. No records are purchased' },
-    { id: 'deals', label: 'Deals', detail: 'Saved analyses and the CRM pipeline' },
+    { id: 'deals', label: 'Deals', detail: 'Saved analyses, the CRM pipeline, and Agent Inbox drafts' },
     { id: 'owner', label: 'Owner contact', detail: 'A price quote only. No lookup is run' },
   ];
 
