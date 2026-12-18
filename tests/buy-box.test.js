@@ -316,16 +316,15 @@ test('Command Center and Guided Setup helpers stay XSS-safe and CRM wires the ne
 
   const missing = ui.missingDealInputs({ property_address: '1842 Maple Ave' });
   assert.deepEqual(missing, ['ARV', 'Purchase Price', 'Repairs']);
-  const note = ui.renderDealNote({ missing: missing });
-  assert.match(note, /Note from your bot/);
-  assert.match(note, /ARV, Purchase Price, Repairs/);
-  assert.match(ui.renderDealNote({ missing: [] }), /Numbers are in for this deal/);
+  assert.equal(ui.renderDealNote({ missing: missing }), '');
+  assert.equal(ui.renderDealNote({ missing: [] }), '');
   const verdict = ui.latestDealNote({
     deal: { id: 'crm-1', property_address: '1842 Maple Ave' },
     inboxItems: [{ property_address: '1842 Maple Ave', title: 'Score ' + xss, draft_body: 'Walk away ' + xss, created_at: '2026-12-18T22:00:00.000Z' }],
   });
   assert.equal(verdict.source, 'inbox');
   const rendered = ui.renderDealNote({ note: verdict });
+  assert.match(rendered, /Note from your bot/);
   assert.equal(rendered.includes(xss), false);
   const prompts = ui.dealPrompts({ property_address: '1842 Maple Ave', deal_type: 'wholesale', stage: 'New Lead', arv: 195000 });
   assert.match(prompts.ask, /1842 Maple Ave/);
