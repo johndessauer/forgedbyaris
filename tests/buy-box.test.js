@@ -319,6 +319,7 @@ test('Command Center and Guided Setup helpers stay XSS-safe and CRM wires the ne
   const note = ui.renderDealNote({ missing: missing });
   assert.match(note, /Note from your bot/);
   assert.match(note, /ARV, Purchase Price, Repairs/);
+  assert.match(ui.renderDealNote({ missing: [] }), /Numbers are in for this deal/);
   const verdict = ui.latestDealNote({
     deal: { id: 'crm-1', property_address: '1842 Maple Ave' },
     inboxItems: [{ property_address: '1842 Maple Ave', title: 'Score ' + xss, draft_body: 'Walk away ' + xss, created_at: '2026-12-18T22:00:00.000Z' }],

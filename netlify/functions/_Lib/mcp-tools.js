@@ -58,7 +58,7 @@ const TOOL_DEFS = [
   toolDef('forge_list_saved_deals', 'Saved Deal Analyzer runs for this member. Numbers and chat transcripts are not included.', {
     limit: { type: 'integer' },
   }),
-  toolDef('forge_list_crm_deals', 'CRM pipeline deals for this member.', {
+  toolDef('forge_list_crm_deals', 'CRM pipeline deals for this member, including saved deal numbers.', {
     stage: { type: 'string', description: 'Optional stage filter.' },
     limit: { type: 'integer' },
   }),

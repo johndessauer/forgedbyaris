@@ -85,6 +85,7 @@ create table if not exists deals (
   deal_type text not null check (deal_type in ('residential', 'commercial')),
   stage text not null default 'New Lead'
     check (stage in ('New Lead', 'Contacted', 'Under Contract', 'Closed', 'Dead')),
+  deal_numbers jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
