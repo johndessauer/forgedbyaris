@@ -1,0 +1,146 @@
+/* Agent Inbox and Bot Activity Feed inside Deal CRM. */
+
+.tab-btn .tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--orange);
+  color: var(--white);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.tab-btn .tab-count[hidden] { display: none; }
+
+.agent-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.agent-toolbar-copy { min-width: 0; }
+.agent-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.agent-lead { font-size: 12px; color: var(--grey); margin-top: 4px; }
+
+.agent-toggle { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.inbox-list, .activity-feed { display: flex; flex-direction: column; gap: 12px; }
+
+.inbox-card, .activity-card {
+  background: var(--navy-light);
+  border: 1px solid var(--border-sub);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.inbox-card-head, .activity-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.inbox-pill {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: var(--gold-dim);
+  color: var(--gold);
+}
+
+.inbox-status {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.inbox-status.approved, .inbox-status.edited_approved { color: var(--green); }
+.inbox-status.rejected { color: var(--red); }
+.inbox-status.pending { color: var(--orange); }
+
+.inbox-title { font-size: 15px; font-weight: 700; color: var(--white); margin-top: 8px; }
+.inbox-meta { font-size: 12px; color: var(--grey-light); margin-top: 4px; }
+.inbox-subject { font-size: 12px; color: var(--gold); margin-top: 10px; }
+.inbox-body {
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--navy);
+  border: 1px solid var(--border-sub);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--white);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.inbox-edit { display: none; margin-top: 10px; }
+.inbox-card.editing .inbox-body, .inbox-card.editing .inbox-subject { display: none; }
+.inbox-card.editing .inbox-edit { display: block; }
+.inbox-card.editing .inbox-actions-view { display: none; }
+.inbox-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.inbox-actions-edit { display: none; }
+.inbox-card.editing .inbox-actions-edit { display: flex; }
+
+.btn-approve { background: var(--green); color: var(--black); border: none; border-radius: 6px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; }
+.btn-approve:hover { filter: brightness(1.05); }
+.btn-reject { background: transparent; color: var(--red); border: 1px solid rgba(239,68,68,0.35); border-radius: 6px; padding: 9px 14px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; }
+.btn-reject:hover { background: var(--red-dim); }
+
+.activity-card {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.activity-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--navy);
+  border: 1px solid var(--border-sub);
+  font-size: 16px;
+}
+.activity-title { font-size: 13px; font-weight: 700; color: var(--white); }
+.activity-detail { font-size: 12px; color: var(--grey); margin-top: 3px; }
+.activity-when { font-size: 11px; color: var(--grey); margin-top: 6px; }
+
+.agent-empty a { color: var(--orange); font-weight: 600; text-decoration: none; }
+.agent-empty a:hover { text-decoration: underline; }
+
+.agent-unavailable {
+  background: var(--navy);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--grey-light);
+}

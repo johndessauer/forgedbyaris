@@ -12,6 +12,12 @@
   # so they must be shipped with the function bundle explicitly.
   included_files = ["netlify/functions/__fixtures__/**"]
 
+# Family Legacy Blueprint is read from disk when the forge-books blob is
+# missing. Members download it through /api/book-download after Investor.
+# It is not copied into the public site.
+[functions.book-download]
+  included_files = ["netlify/functions/books/forge-family-legacy-blueprint.pdf"]
+
 [functions.aris-quote]
   timeout = 26
 
@@ -278,6 +284,46 @@
   status = 200
 
 [[redirects]]
+  from = "/api/mcp"
+  to = "/.netlify/functions/mcp"
+  status = 200
+
+[[redirects]]
+  from = "/api/mcp-tokens"
+  to = "/.netlify/functions/mcp-tokens"
+  status = 200
+
+[[redirects]]
+  from = "/api/bot-kit/installer"
+  to = "/.netlify/functions/bot-kit-installer"
+  status = 200
+
+[[redirects]]
+  from = "/api/bot-kit/checkin"
+  to = "/.netlify/functions/bot-kit-checkin"
+  status = 200
+
+[[redirects]]
+  from = "/api/bot-kit/status"
+  to = "/.netlify/functions/bot-kit-status"
+  status = 200
+
+[[redirects]]
+  from = "/api/agent-inbox"
+  to = "/.netlify/functions/agent-inbox"
+  status = 200
+
+[[redirects]]
+  from = "/api/agent-inbox/review"
+  to = "/.netlify/functions/agent-inbox-review"
+  status = 200
+
+[[redirects]]
+  from = "/api/agent-activity"
+  to = "/.netlify/functions/agent-activity"
+  status = 200
+
+[[redirects]]
   from = "/api/skip-trace-stripe-webhook"
   to = "/.netlify/functions/skip-trace-stripe-webhook"
   status = 200
@@ -370,6 +416,13 @@
   timeout = 10
 
 [functions.skip-trace]
+  timeout = 26
+
+# Property count previews can wait on PropertyRadar. Read tools only.
+[functions.mcp]
+  timeout = 26
+
+[functions.mcp-tokens]
   timeout = 26
 
 [functions.skip-trace-credits]
@@ -659,6 +712,19 @@
 [[redirects]]
   from = "/plan2027/"
   to = "/plan2027.html"
+  status = 200
+  force = true
+
+# Guided bot setup. /connect-bot and /connect-bot/ both serve connect-bot.html.
+[[redirects]]
+  from = "/connect-bot"
+  to = "/connect-bot.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/connect-bot/"
+  to = "/connect-bot.html"
   status = 200
   force = true
 

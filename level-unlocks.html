@@ -185,11 +185,15 @@ function hubMessage(text) {
 
 async function bookCoaching(button, token) {
   if (!button || button.disabled) return;
+  var book = button.getAttribute('data-coaching-book') || '';
+  var part = button.getAttribute('data-coaching-part') || '';
+  if (book !== 'apartment-confidential') return;
+  if (part !== 'coaching' && part !== 'mogul-coaching') return;
   button.disabled = true;
   var status = button.parentElement && button.parentElement.querySelector('[data-coaching-status]');
   if (status) status.textContent = 'Opening the booking page…';
   try {
-    var res = await fetch('/api/book-download?book=apartment-confidential&part=coaching', {
+    var res = await fetch('/api/book-download?book=' + encodeURIComponent(book) + '&part=' + encodeURIComponent(part), {
       headers: { Authorization: 'Bearer ' + token },
     });
     var data = {};
@@ -208,11 +212,52 @@ async function bookCoaching(button, token) {
   }
 }
 
+async function downloadUnlock(button, token) {
+  if (!button || button.disabled) return;
+  var book = button.getAttribute('data-book-download') || '';
+  var filename = button.getAttribute('data-book-filename') || 'download.pdf';
+  if (!book) return;
+  button.disabled = true;
+  var status = button.parentElement && button.parentElement.querySelector('[data-download-status]');
+  if (status) status.textContent = 'Preparing your download…';
+  try {
+    var res = await fetch('/api/book-download?book=' + encodeURIComponent(book), {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    var type = res.headers.get('content-type') || '';
+    if (!res.ok || type.indexOf('application/pdf') === -1) {
+      var data = {};
+      try { data = await res.json(); } catch (err) { data = {}; }
+      if (status) status.textContent = (data && data.error) || 'This download is not available yet.';
+      button.disabled = false;
+      return;
+    }
+    var blob = await res.blob();
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    if (status) status.textContent = 'Your download should start in a moment.';
+    button.disabled = false;
+  } catch (err) {
+    if (status) status.textContent = 'The download did not start. Try again in a moment.';
+    button.disabled = false;
+  }
+}
+
 function bindCoaching(root, token) {
   if (!root || typeof root.querySelectorAll !== 'function') return;
   var buttons = root.querySelectorAll('[data-coaching-book]');
   Array.prototype.forEach.call(buttons, function (button) {
     button.addEventListener('click', function () { bookCoaching(button, token); });
+  });
+  var downloads = root.querySelectorAll('[data-book-download]');
+  Array.prototype.forEach.call(downloads, function (button) {
+    button.addEventListener('click', function () { downloadUnlock(button, token); });
   });
 }
 

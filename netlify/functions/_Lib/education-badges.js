@@ -30,6 +30,17 @@ const BOOKS = {
     blobKey: 'apartment-confidential.pdf',
     filename: 'Apartment-Confidential.pdf',
   },
+  // Served by /api/book-download after the Investor check. The bytes ship
+  // with the function (netlify/functions/books/) and are not a public asset.
+  // A forge-books blob with the same key overrides that copy.
+  'forge-family-legacy-blueprint': {
+    id: 'forge-family-legacy-blueprint',
+    title: 'Family Legacy Blueprint',
+    minLevel: 'investor',
+    blobKey: 'forge-family-legacy-blueprint.pdf',
+    filename: 'Family-Legacy-Blueprint.pdf',
+    bundled: true,
+  },
 };
 
 function awardFlags(earnedRows) {

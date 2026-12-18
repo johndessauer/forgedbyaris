@@ -209,6 +209,95 @@ test('the coaching link stays out of public pages and public scripts', () => {
   assert.match(read('package.json'), /@netlify\/blobs/);
 });
 
+test('Family Legacy Blueprint stays behind Investor and is not a public file', async () => {
+  const book = badges.BOOKS['forge-family-legacy-blueprint'];
+  assert.equal(book.minLevel, 'investor');
+  assert.equal(book.blobKey, 'forge-family-legacy-blueprint.pdf');
+  assert.equal(book.filename, 'Family-Legacy-Blueprint.pdf');
+  assert.equal(book.bundled, true);
+  assert.equal(badges.meetsLevel({ rookie: true }, book.minLevel), false);
+  assert.equal(badges.meetsLevel({ investor: true }, book.minLevel), true);
+  assert.equal(badges.meetsLevel({ mogul: true }, book.minLevel), true);
+
+  const rookie = handlerFor({ rookie: true }, {
+    async get() { throw new Error('store should not be read'); },
+  });
+  const denied = await rookie.handler(event('forge-family-legacy-blueprint'));
+  assert.equal(denied.statusCode, 403);
+  assert.match(denied.body, /Earn the Investor level to download Family Legacy Blueprint/);
+  assert.equal(denied.body.includes(COACHING_URL), false);
+  assert.equal(rookie.calls.store, 0);
+
+  const bundledPath = download.bundledPdfPath(book);
+  assert.equal(bundledPath, path.join(ROOT, 'netlify/functions/books/forge-family-legacy-blueprint.pdf'));
+  const bundled = fs.readFileSync(bundledPath);
+  assert.equal(bundled.slice(0, 5).toString(), '%PDF-');
+  const missingStore = handlerFor({ investor: true }, {
+    async get(key, options) {
+      assert.equal(key, 'forge-family-legacy-blueprint.pdf');
+      assert.equal(options.type, 'stream');
+      return null;
+    },
+  });
+  const pdf = await missingStore.handler(event('forge-family-legacy-blueprint'));
+  assert.equal(pdf.statusCode, 200);
+  assert.equal(pdf.isBase64Encoded, true);
+  assert.match(pdf.headers['Content-Type'], /application\/pdf/);
+  assert.match(pdf.headers['Content-Disposition'], /Family-Legacy-Blueprint\.pdf/);
+  assert.equal(pdf.headers['Cache-Control'], 'private, no-store');
+  assert.equal(Buffer.from(pdf.body, 'base64').equals(bundled), true);
+
+  const override = Buffer.from('%PDF-1.4 blob copy');
+  const fromBlob = await handlerFor({ mogul: true }, {
+    async get() { return override; },
+  }).handler(event('forge-family-legacy-blueprint'));
+  assert.equal(Buffer.from(fromBlob.body, 'base64').equals(override), true);
+
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/forge-family-legacy-blueprint.pdf')), false);
+  assert.match(read('netlify.toml'), /netlify\/functions\/books\/forge-family-legacy-blueprint\.pdf/);
+  const pages = walk(ROOT, []).filter((file) => {
+    const rel = path.relative(ROOT, file);
+    if (rel.startsWith('tests' + path.sep) || rel.startsWith('netlify' + path.sep)) return false;
+    return rel.endsWith('.html') || rel.endsWith('.js') || rel.endsWith('.css');
+  });
+  for (const file of pages) {
+    const text = fs.readFileSync(file, 'utf8');
+    assert.equal(text.includes('/assets/forge-family-legacy-blueprint.pdf'), false, path.relative(ROOT, file));
+  }
+});
+
+test('Mogul coaching requires Mogul and Investor coaching stays at Investor', async () => {
+  const investor = handlerFor({ investor: true }, {
+    async get() { throw new Error('coaching should not open the book'); },
+  });
+  const mogulPart = await investor.handler(event('apartment-confidential', 'mogul-coaching'));
+  assert.equal(mogulPart.statusCode, 403);
+  assert.match(mogulPart.body, /Earn the Mogul level to book a coaching call/);
+  assert.equal(mogulPart.body.includes(COACHING_URL), false);
+  assert.equal(investor.calls.store, 0);
+
+  const rookie = await handlerFor({ rookie: true }).handler(event('apartment-confidential', 'coaching'));
+  assert.equal(rookie.statusCode, 403);
+  assert.equal(rookie.body.includes(COACHING_URL), false);
+
+  const mogul = handlerFor({ mogul: true });
+  const booked = await mogul.handler(event('apartment-confidential', 'mogul-coaching'));
+  assert.equal(booked.statusCode, 200);
+  const body = JSON.parse(booked.body);
+  assert.equal(body.url, COACHING_URL);
+  assert.equal(body.callsUsed, 0);
+  assert.equal(body.callsTotal, 3);
+  assert.match(body.callsNote, /not tracked/);
+
+  const investorCall = await mogul.handler(event('apartment-confidential', 'coaching'));
+  assert.equal(JSON.parse(investorCall.body).url, COACHING_URL);
+
+  const wrongBook = await mogul.handler(event('forge-family-legacy-blueprint', 'mogul-coaching'));
+  assert.equal(wrongBook.statusCode, 404);
+  assert.equal(wrongBook.body.includes(COACHING_URL), false);
+  assert.equal(mogul.calls.store, 0);
+});
+
 test('a non-member never reaches the blob store or the coaching link', async () => {
   let storeCalls = 0;
   const handler = download.createHandler({

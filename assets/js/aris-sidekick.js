@@ -40,6 +40,7 @@
     'real-estate-lab.html',
     'marketing.html',
     'profile.html',
+    'connect-bot.html',
   ];
 
   var PROMPTS = {
@@ -57,6 +58,7 @@
     'real-estate-lab.html': ['Open Education', 'Open Deal Analyzer', 'Take me to the Dashboard'],
     'marketing.html': ['Review this page with me', 'Open Property Search', 'Take me to the Dashboard'],
     'profile.html': ['Open My Entities', 'Open the Dashboard', 'Open Property Search'],
+    'connect-bot.html': ['Open My Profile', 'Open Property Search', 'Take me to the Dashboard'],
   };
 
   function operatorApi() {

@@ -412,9 +412,46 @@ async function openSpend(memberId) {
   }
 }
 
+function publicCount(preview) {
+  const body = {
+    count: preview.count,
+    demo: preview.demo,
+    location: preview.location,
+    leadTypes: preview.leadTypes,
+    approximate: preview.approximate,
+    link: preview.link,
+    propertyTypes: preview.propertyTypes,
+    propertyMode: preview.propertyMode,
+    match: preview.match,
+  };
+  if (preview.liveError) body.liveError = preview.liveError;
+  return body;
+}
+
+// Purchase=0 only. MCP and the count action both come through here so a
+// match-count cannot buy records.
+async function previewCount(params, deps) {
+  const compiled = compileSearch(searchParams(params || {}));
+  if (compiled.error) return { ok: false, status: compiled.status || 400, error: compiled.error };
+  const live = deps && Object.prototype.hasOwnProperty.call(deps, 'live') ? !!deps.live : isLiveModeEnabled();
+  if (!live) {
+    return Object.assign({ ok: true, billed: false }, countPayload(compiled, buildDemoResults(compiled.playIds).length, true));
+  }
+  const search = (deps && deps.search) || searchPropertyRadar;
+  try {
+    const preview = await search(compiled.criteria, compiled.playIds, 0, { purchase: false, limit: 1 });
+    return Object.assign({ ok: true, billed: false }, countPayload(compiled, preview.total, false));
+  } catch (err) {
+    logRadarFailure(err);
+    return Object.assign({ ok: true, billed: false }, countPayload(compiled, null, false, LIVE_UNAVAILABLE));
+  }
+}
+
 exports.mapRadarRecord = mapRadarRecord;
 exports.PROPERTYRADAR_FIELDS = PROPERTYRADAR_FIELDS;
 exports.searchCaps = searchCaps;
+exports.previewCount = previewCount;
+exports.publicCount = publicCount;
 exports.handler = async function (event, context) {
   if (event.httpMethod === 'OPTIONS') return preflight();
 
@@ -435,16 +472,9 @@ exports.handler = async function (event, context) {
         const start = Math.max(0, parseInt(params.start, 10) || 0);
 
         if (action === 'count') {
-          if (!isLiveModeEnabled()) {
-            return json(200, countPayload(compiled, buildDemoResults(compiled.playIds).length, true));
-          }
-          try {
-            const preview = await searchPropertyRadar(compiled.criteria, compiled.playIds, 0, { purchase: false, limit: 1 });
-            return json(200, countPayload(compiled, preview.total, false));
-          } catch (err) {
-            logRadarFailure(err);
-            return json(200, countPayload(compiled, null, false, LIVE_UNAVAILABLE));
-          }
+          const preview = await previewCount(params);
+          if (!preview.ok) return json(preview.status || 400, { error: preview.error });
+          return json(200, publicCount(preview));
         }
 
         if (!isLiveModeEnabled()) {

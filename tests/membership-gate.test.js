@@ -281,6 +281,7 @@ test('member content functions call the shared gate', () => {
     'education-data.js', 'video-library.js', 'lab-scenarios.js', 'property-search.js',
     'crm-contacts.js', 'crm-deals.js', 'crm-notes.js', 'saved-deals.js',
     'deal-documents.js', 'profile-data.js', 'member-entities.js', 'member-stats.js', 'membership-check.js',
+    'mcp-tokens.js',
     'storage-upload.js',
     'calendar-feed.js',
   ];
@@ -561,7 +562,7 @@ test('member pages send a non-live plan to billing and leave the live-plan rule 
     'capital-radar.html', 'market-oracle.html', 'education.html',
     'document-vault.html', 'aris-coach.html', 'profile.html',
     'property-search.html', 'real-estate-lab.html', 'marketing.html',
-    'level-unlocks.html',
+    'level-unlocks.html', 'connect-bot.html',
   ];
   const redirect = /planNeedsPayment \? 'billing\.html\?payment=failed' : 'signup\.html'/;
   for (const name of pages) {
