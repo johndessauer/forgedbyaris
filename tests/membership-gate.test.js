@@ -280,7 +280,7 @@ test('member content functions call the shared gate', () => {
   const files = [
     'education-data.js', 'video-library.js', 'lab-scenarios.js', 'property-search.js',
     'crm-contacts.js', 'crm-deals.js', 'crm-notes.js', 'saved-deals.js',
-    'deal-documents.js', 'profile-data.js', 'member-stats.js', 'membership-check.js',
+    'deal-documents.js', 'profile-data.js', 'member-entities.js', 'member-stats.js', 'membership-check.js',
     'storage-upload.js',
     'calendar-feed.js',
   ];

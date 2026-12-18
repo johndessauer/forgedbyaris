@@ -184,11 +184,28 @@ function openAnalyzer(input) {
   };
 }
 
-function prepLoi(input) {
+function loiNote(profile, usedName) {
+  const names = (profile.entities || []).map(function (row) { return row && row.entity_name; }).filter(Boolean);
+  const tail = ' Do not say the LOI was emailed, texted, or mailed. The member can download the PDF or save it on the deal.';
+  if (!profile.loaded) {
+    return 'The saved buying entity could not be loaded. Do not invent an address, signer, or phone.' + tail;
+  }
+  if (!names.length) {
+    return 'No buying entity is saved yet. The draft points the member to Profile → My Entities.' + tail;
+  }
+  return 'Saved entities: ' + names.join(', ') + '. This draft used ' + (usedName || 'the buyer name in the draft') + '.' + tail;
+}
+
+async function prepLoi(input, deps, memberId) {
   if (!input || !(input.address || input.property_address)) {
     return { ok: false, error: 'I need a property address before I draft an LOI.' };
   }
-  const document = operator.loiDraft(input);
+  const profile = await deps.loadEntities(memberId);
+  const drafted = operator.resolveLoiBuyer(Object.assign({}, input, { buyerProfile: profile }));
+  const document = operator.loiDraft(Object.assign({}, input, {
+    entity: drafted.entity,
+    entityStatus: drafted.entityStatus,
+  }));
   const address = (input.address || input.property_address);
   const action = operator.actionCard({
     kind: 'loi',
@@ -199,12 +216,17 @@ function prepLoi(input) {
     label: '',
     navigate: false,
   });
+  const savedEntities = (profile.entities || []).map(function (row) {
+    return { name: row.entity_name, is_default: !!row.is_default };
+  });
   return {
     ok: true,
     operator: true,
     summary: 'LOI draft is in the chat. It was not sent.',
-    note: 'Do not say the LOI was emailed, texted, or mailed. Tell the member to download the PDF from the message if they want a copy.',
+    note: loiNote(profile, drafted.entity && drafted.entity.entity_name),
     document: document,
+    savedEntities: savedEntities,
+    buyerEntity: drafted.entity ? drafted.entity.entity_name : '',
     disclaimer: action.disclaimer,
     action: action,
   };
@@ -259,11 +281,30 @@ async function dispatch(event, deps) {
   if (tool === 'run_property_search') result = await runSearch(event, input, deps);
   else if (tool === 'save_deals') result = await saveDeals(event, input, deps);
   else if (tool === 'open_deal_analyzer') result = openAnalyzer(input);
-  else if (tool === 'prep_loi') result = prepLoi(input);
+  else if (tool === 'prep_loi') result = await prepLoi(input, deps, access.memberId);
   else if (tool === 'navigate_forge') result = navigate(input);
   else return json(400, { error: 'Unknown operator tool.' });
 
   return json(200, result);
+}
+
+async function defaultLoadEntities(memberId) {
+  if (!memberId || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { loaded: false, entities: [] };
+  }
+  try {
+    const { supabase } = require('./supabase-client');
+    const { data, error } = await supabase
+      .from('member_entities')
+      .select('id, entity_name, entity_type, street_address, city, state, zip, signer_name, signer_title, contact_email, contact_phone, state_of_formation, is_default')
+      .eq('memberstack_id', memberId)
+      .order('is_default', { ascending: false })
+      .order('entity_name', { ascending: true });
+    if (error) return { loaded: false, entities: [] };
+    return { loaded: true, entities: data || [] };
+  } catch (err) {
+    return { loaded: false, entities: [] };
+  }
 }
 
 function defaultInvoke(name, event) {
@@ -279,8 +320,9 @@ function createHandler(deps) {
   const enforce = options.enforceMembership || function (event) {
     return require('./membership').enforceMembership(event);
   };
+  const loadEntities = options.loadEntities || defaultLoadEntities;
   return function handler(event) {
-    return dispatch(event, { invoke: invoke, enforceMembership: enforce });
+    return dispatch(event, { invoke: invoke, enforceMembership: enforce, loadEntities: loadEntities });
   };
 }
 
