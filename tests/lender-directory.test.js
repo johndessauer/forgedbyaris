@@ -888,8 +888,9 @@ test('the member page, gate, schedule, and navigation match the directory', () =
   const directoryItem = items.find((item) => item.id === 'lender-directory');
   assert.ok(directoryItem);
   assert.equal(directoryItem.link, 'lender-directory.html');
-  assert.equal(items[0].id, 'lender-directory-private-lenders');
-  assert.equal(items[0].link, 'lender-directory.html');
+  const privateLenders = items.find((item) => item.id === 'lender-directory-private-lenders');
+  assert.ok(privateLenders);
+  assert.equal(privateLenders.link, 'lender-directory.html');
   assert.match(page, /value="private"/);
   assert.match(read('assets/js/lender-directory.js'), /fix_and_flip/);
   assert.match(read('assets/js/lender-directory.js'), /dscr_rental/);

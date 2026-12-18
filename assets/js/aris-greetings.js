@@ -477,6 +477,56 @@
     return FIRST_POOL;
   }
 
+  var OPERATOR_ASK = 'Would you like me to search for properties, analyze deals, save leads to your Deal CRM, or draft an LOI on your behalf?';
+  var OPERATOR_ROLE = "I'm your mentor, employee, and trusted strategist.";
+  var OPERATOR_STARTERS = [
+    {
+      id: 'search',
+      label: 'Search Properties',
+      prompt: 'Search for 10 duplexes in Lafayette, IN under $250,000 with at least 40% equity. Tell me the count and open Property Search so I can review the results.',
+    },
+    {
+      id: 'analyze',
+      label: 'Analyze a Deal',
+      prompt: 'Analyze this fix-and-flip and open the Deal Analyzer with the numbers filled in: 500 Ferry Street, Lafayette, IN, purchase price $180,000, rehab $35,000, ARV $280,000. Treat the ARV as a FORGE Cast estimate, not an appraisal, and let me review the deal.',
+    },
+    {
+      id: 'crm',
+      label: 'Save to Deal CRM',
+      prompt: 'Save this lead to my Deal CRM as a new lead: 500 Ferry Street, Lafayette, IN, fix and flip, about 40% equity. Confirm it is saved on my account.',
+    },
+    {
+      id: 'loi',
+      label: 'Draft an LOI',
+      prompt: 'Draft an LOI for 500 Ferry Street, Lafayette, IN at a purchase price of $180,000 with an ARV of $280,000. Keep the draft in this chat for my review. Do not email, text, or send it.',
+    },
+    {
+      id: 'marketing',
+      label: 'Prep Marketing',
+      prompt: 'Open Marketing and stage a campaign for 500 Ferry Street, Lafayette, IN so I can review it. Do not send mail, email, or texts, and do not charge me.',
+    },
+  ];
+
+  function operatorWelcome(options) {
+    var name = resolveName(options || {});
+    var hello = name ? 'Hello, ' + name + ', welcome back! ' : 'Welcome back! ';
+    return displayResult({
+      text: hello + OPERATOR_ROLE + ' ' + OPERATOR_ASK,
+      placeholder: 'Tell me the property, the city, or the deal you want to run.',
+      tone: 'operator',
+      kind: 'operator',
+      templateId: 'operator-welcome',
+      firstOfDay: true,
+      firstName: name,
+    });
+  }
+
+  function operatorStarters() {
+    return OPERATOR_STARTERS.map(function (starter) {
+      return { id: starter.id, label: starter.label, prompt: starter.prompt };
+    });
+  }
+
   function hiddenOpening(reason) {
     return {
       show: false,
@@ -540,5 +590,7 @@
     extractTopic: extractTopic,
     selectDashboardGreeting: selectDashboardGreeting,
     selectCoachOpening: selectCoachOpening,
+    operatorWelcome: operatorWelcome,
+    operatorStarters: operatorStarters,
   };
 });

@@ -540,6 +540,53 @@
     color: var(--white);
   }
 
+  .operator-starters {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    max-width: 640px;
+  }
+  .operator-starters-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 1.6px;
+    color: var(--gold);
+  }
+  .operator-starters-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .operator-starter {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--gold);
+    background: var(--navy);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 8px 14px;
+    min-height: 36px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .operator-starter:hover {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--white);
+  }
+  .operator-starter:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+  .operator-starter:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
   /* ── INPUT BAR ── */
   .input-bar {
     padding: 14px 28px 20px;
@@ -895,6 +942,7 @@
     .sidebar { display: none; }
     .messages { padding: 16px 16px 10px; }
     .suggestions { padding: 0 16px 10px; }
+    .operator-starters { max-width: 100%; }
     .input-bar { padding: 10px 16px 16px; }
     .topbar { padding: 12px 16px; }
     .memory-note { padding: 6px 16px 0; }
@@ -1125,6 +1173,7 @@
   var coachMemoryReady = false;
   var coachGreetingDecided = false;
   var coachGreetingMember = null;
+  var coachFreshChat = false;
 
   function memoryTools() {
     return window.ForgeArisMemory || {};
@@ -1295,6 +1344,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     MEMBER_WHY = (why && (why.q1 || why.q2 || why.q3 || why.experienceLevel || why.primaryStrategy || why.biggestObstacle)) ? why : null;
 
     const savedHistory = readSessionCache();
+    const quickChat = localStorage.getItem('forge-quick-chat');
     if (savedHistory && savedHistory.messages.length) {
       currentConversationId = savedHistory.id;
       if (savedHistory.id) epochConversationIds.set(chatEpoch, savedHistory.id);
@@ -1306,8 +1356,10 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     }
 
     // ── READ QUICK CHAT FROM DASHBOARD ──
-    const quickChat = localStorage.getItem('forge-quick-chat');
     if (quickChat) {
+      coachFreshChat = false;
+      const welcome = document.querySelector('[data-operator-welcome]');
+      if (welcome) welcome.remove();
       window.__forgeQuickChatHandoff = true;
       localStorage.removeItem('forge-quick-chat');
       setTimeout(() => {
@@ -1664,6 +1716,19 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   function hideSuggestions() {
     const s = document.getElementById('suggestions');
     if (s) s.style.display = 'none';
+  }
+
+  function hideOperatorStarters() {
+    const wrap = document.querySelector('[data-operator-starters]');
+    if (wrap) wrap.hidden = true;
+  }
+
+  function runOperatorStarter(prompt) {
+    const input = document.getElementById('user-input');
+    if (!input || !prompt || isLoading) return;
+    input.value = prompt;
+    autoResize(input);
+    sendMessage();
   }
 
   // ── FILE UPLOAD ──
@@ -2559,6 +2624,8 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     if (!text) return;
 
     hideSuggestions();
+    coachFreshChat = false;
+    hideOperatorStarters();
     appendMessage('user', text);
     input.value = '';
     autoResize(input);
@@ -2702,7 +2769,12 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
 
   // One opening bubble per page load. Not added to conversationHistory.
   function maybeShowCoachGreeting() {
-    if (!coachPageReady || !coachMemoryReady || coachGreetingDecided) return;
+    if (!coachPageReady || !coachMemoryReady) return;
+    if (coachFreshChat) {
+      paintOperatorWelcome(coachGreetingMember);
+      return;
+    }
+    if (coachGreetingDecided) return;
     coachGreetingDecided = true;
     if (userTookOver || window.__forgeQuickChatHandoff || localStorage.getItem('forge-quick-chat')) return;
     if (!window.ForgeGreetings) return;
@@ -2722,15 +2794,83 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
   }
 
   function showIntro() {
+    coachFreshChat = true;
     document.getElementById('messages').innerHTML = '';
     conversationHistory.length = 0;
+    paintOperatorWelcome(coachGreetingMember);
     appendMessage('aris', ARIS_INTRO, true);
     conversationHistory.push({ role: 'assistant', content: ARIS_INTRO.replace(/\*\*/g, '') });
     const suggestions = document.getElementById('suggestions');
-    if (suggestions) suggestions.style.display = 'flex';
+    const starters = document.querySelector('[data-operator-starters]');
+    if (suggestions) suggestions.style.display = starters ? 'none' : 'flex';
+    const thread = document.getElementById('messages');
+    if (thread) thread.scrollTop = 0;
     persistedCount = 0;
     currentConversationId = null;
     writeSessionCache();
+  }
+
+  function mountOperatorStarters(row) {
+    if (!row) return false;
+    const content = row.querySelector('.msg-content');
+    if (!content) return false;
+    if (content.querySelector('[data-operator-starters]')) return true;
+    const starters = (window.ForgeGreetings && window.ForgeGreetings.operatorStarters)
+      ? window.ForgeGreetings.operatorStarters()
+      : [];
+    if (!starters.length) return false;
+    const wrap = document.createElement('div');
+    wrap.className = 'operator-starters';
+    wrap.dataset.operatorStarters = '1';
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Operator Mode quick starts');
+    const label = document.createElement('div');
+    label.className = 'operator-starters-label';
+    label.textContent = 'Operator Mode';
+    const buttons = document.createElement('div');
+    buttons.className = 'operator-starters-row';
+    starters.forEach((starter) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'operator-starter';
+      btn.dataset.operatorStarter = starter.id;
+      btn.textContent = starter.label;
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        runOperatorStarter(starter.prompt);
+      });
+      buttons.appendChild(btn);
+    });
+    wrap.appendChild(label);
+    wrap.appendChild(buttons);
+    content.appendChild(wrap);
+    return true;
+  }
+
+  // Fresh-chat hello. Not saved and not sent to the model. The bubble text
+  // updates in place when Memberstack returns a first name.
+  function paintOperatorWelcome(member) {
+    if (!coachFreshChat) return;
+    const messages = document.getElementById('messages');
+    if (!messages) return;
+    const opening = window.ForgeGreetings && window.ForgeGreetings.operatorWelcome
+      ? window.ForgeGreetings.operatorWelcome({ member: member || null })
+      : null;
+    const text = (opening && opening.text) || "Welcome back! I'm your mentor, employee, and trusted strategist. Would you like me to search for properties, analyze deals, save leads to your Deal CRM, or draft an LOI on your behalf?";
+    if (opening && (opening.persist || opening.includeInModelHistory)) return;
+    let row = messages.querySelector('[data-operator-welcome]');
+    if (!row) {
+      paintCoachGreeting(text);
+      row = messages.querySelector('[data-forge-greeting]');
+      if (!row) return;
+      row.dataset.operatorWelcome = '1';
+      if (messages.firstElementChild !== row) messages.insertBefore(row, messages.firstElementChild);
+    } else {
+      const bubble = row.querySelector('.msg-bubble');
+      if (bubble && bubble.textContent !== text) bubble.textContent = text;
+    }
+    mountOperatorStarters(row);
   }
 
   // Memory rows include id and created_at. The model rejects those keys.
@@ -2768,8 +2908,11 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
       if (extras && extras.action) renderOperatorCard(extras.action, { navigate: false });
     });
     const hasUser = conversationHistory.some((message) => message && message.role === 'user' && !toolResultOnly(message));
+    coachFreshChat = shown === 0 && !hasUser;
+    if (coachFreshChat) paintOperatorWelcome(coachGreetingMember);
     const suggestions = document.getElementById('suggestions');
-    if (suggestions) suggestions.style.display = hasUser ? 'none' : 'flex';
+    const starters = document.querySelector('[data-operator-starters]');
+    if (suggestions) suggestions.style.display = (hasUser || starters) ? 'none' : 'flex';
   }
 
   async function loadMemberWhyFromProfile() {
