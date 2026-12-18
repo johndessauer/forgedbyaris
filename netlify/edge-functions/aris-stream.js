@@ -511,6 +511,42 @@ function buildBuyerEntitiesBlock(rows) {
   return `\n\nBUYER ENTITIES — saved on this member's profile. Use these on LOIs and deal documents. Do not invent a different buyer name, address, signer, email, or phone. The phone and email are the member's own contact for their documents. Never copy that phone into a FORGE footer or marketing line.\n${lines.join('\n')}\nWhen they name one of these entities, pass that name as entity_name to prep_loi. Otherwise call prep_loi without a buyer so the default is used.`;
 }
 
+function buyBoxCount(steps) {
+  const source = steps && typeof steps === 'object' && !Array.isArray(steps) ? steps : {};
+  return ['bot', 'market', 'strategy', 'buy_box'].reduce((sum, key) => sum + (source[key] === true ? 1 : 0), 0);
+}
+
+function buildBuyBoxBlock(row) {
+  if (!row || typeof row !== 'object') return '';
+  const lines = [];
+  const bot = clipContext(row.bot_name, 80);
+  const market = clipContext(row.primary_market, 120);
+  const zips = clipContext(row.focus_zip_codes, 200);
+  const drive = clipContext(row.max_drive_time, 80);
+  const strategies = clipContext(row.strategies, 200);
+  const profit = clipContext(row.monthly_profit_goal, 80);
+  const summary = clipContext(row.buy_box_summary, 2000);
+  const offer = clipContext(row.max_offer_rule, 300);
+  const fee = clipContext(row.min_assignment_fee, 80);
+  const dscr = clipContext(row.min_dscr, 40);
+  if (bot) lines.push('- Bot name: ' + bot);
+  if (market) lines.push('- Primary market: ' + market);
+  if (zips) lines.push('- Focus ZIP codes: ' + zips);
+  if (drive) lines.push('- Max drive time: ' + drive);
+  if (strategies) lines.push('- Strategies: ' + strategies);
+  if (profit) lines.push('- Monthly profit goal: ' + profit);
+  if (summary) lines.push('- Buy Box: ' + summary);
+  if (offer) lines.push('- Max offer rule: ' + offer);
+  if (fee) lines.push('- Min assignment fee: ' + fee);
+  if (dscr) lines.push('- Min DSCR: ' + dscr);
+  if (row.deal_score_floor != null && row.deal_score_floor !== '') {
+    lines.push('- Deal score floor: ' + clipContext(row.deal_score_floor, 8));
+  }
+  if (!lines.length && !row.updated_at) return '';
+  lines.push('- Guided Setup: ' + buyBoxCount(row.completed_steps) + ' of 4 steps done');
+  return `\n\nINVESTOR BUY BOX — saved on this member's Guided Setup. Score deals and draft LOIs against these exact criteria. Do not invent a different market, strategy, or offer rule.\n${lines.join('\n')}`;
+}
+
 // Loads durable coach memory for the signed-in member. A missing table,
 // a missing key, or a slow database leaves the prompt unchanged so chat
 // still streams. The service-role key stays on this request and is never
@@ -547,7 +583,16 @@ async function loadCoachContext(memberId, conversationId) {
     } catch (entityErr) {
       entityRows = null;
     }
-    const buyerBlock = buildBuyerEntitiesBlock(entityRows);
+    let buyBoxRows = null;
+    try {
+      buyBoxRows = await supabaseGet(
+        'member_buy_box?member_id=eq.' + member +
+        '&select=bot_name,primary_market,focus_zip_codes,max_drive_time,strategies,monthly_profit_goal,buy_box_summary,max_offer_rule,min_assignment_fee,min_dscr,deal_score_floor,completed_steps,updated_at'
+      );
+    } catch (buyBoxErr) {
+      buyBoxRows = null;
+    }
+    const buyerBlock = buildBuyerEntitiesBlock(entityRows) + buildBuyBoxBlock(buyBoxRows && buyBoxRows[0]);
     if (!factsRows && !conversationRows && !profileRows) {
       return buyerBlock ? { block: buyerBlock, why: null } : empty;
     }
