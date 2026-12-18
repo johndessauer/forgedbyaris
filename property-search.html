@@ -530,6 +530,7 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
 <script src="/assets/js/property-search-paging.js"></script>
 <script src="/assets/js/property-search-state.js"></script>
 <script src="/assets/js/lead-filters.js"></script>
+<script src="/assets/js/aris-operator.js"></script>
 <link rel="stylesheet" href="/assets/css/property-watches.css">
 <script src="/assets/js/property-watch-shared.js"></script>
 <script src="/assets/js/property-watches-ui.js"></script>
@@ -1094,7 +1095,7 @@ function playMeta(id) { return PLAYS.find(p => p.id === id) || PLAYS[0]; }
 // A property can genuinely match more than one lead type at once (e.g. a
 // pre-foreclosure that's also high-equity) — playIds is always an array so
 // every matching tag gets shown, not just one.
-function playMetas(ids) { return (ids && ids.length ? ids : ['prefore']).map(playMeta); }
+function playMetas(ids) { return (ids && ids.length ? ids : []).map(playMeta); }
 
 function clearResults() {
   markers.forEach(m => map.removeLayer(m));
@@ -1243,7 +1244,9 @@ function addMarkersForResults(results) {
       // Pin color uses the first matching tag; the popup lists every tag
       // this property actually matches, so a double-hit (e.g. Pre-Foreclosure
       // + High-Equity) is visible even though the pin can only show one color.
-      const marker = L.marker([r.lat, r.lng], { icon: pinIcon(metas[0].color) }).addTo(map);
+      // A search with no lead type still gets a pin. It does not borrow a tag.
+      const color = metas.length ? metas[0].color : '#C89B3C';
+      const marker = L.marker([r.lat, r.lng], { icon: pinIcon(color) }).addTo(map);
       marker.bindPopup(`<div style="min-width:180px;"><div style="font-weight:700;margin-bottom:${cityStateZip(r.details) ? '0' : '4px'};">${escHtml(r.address)}</div>${cityStateZip(r.details) ? `<div style="font-size:11px;color:#9CA3AF;margin-bottom:4px;">${escHtml(cityStateZip(r.details))}</div>` : ''}<div style="font-size:11px;color:#9CA3AF;">${metas.map(m => m.label).join(' + ')}</div>${window.ForgeComps ? window.ForgeComps.popupButton(r.id) : ''}</div>`, { closeButton:false, className:'ps-leaflet-popup' });
       marker.on('click', () => highlightCard(r.id));
       markers.push(marker);
@@ -1802,10 +1805,28 @@ function bootPropertyWatches() {
   }
 }
 
+function readArisHandoff() {
+  if (!window.ForgeArisOperator || !window.ForgeLeadFilters || typeof sessionStorage === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search || '');
+  if (params.get('from') !== 'aris') return null;
+  const handoff = window.ForgeArisOperator.loadSearchHandoff(sessionStorage);
+  if (!handoff) return null;
+  const clean = window.ForgePropertySearchState ? window.ForgePropertySearchState.sanitize(handoff) : handoff;
+  if (!clean) return null;
+  const parsed = window.ForgeLeadFilters.parsePropertySearchLink(window.location.search);
+  if (!window.ForgeArisOperator.handoffMatches(clean, parsed)) return null;
+  return clean;
+}
+
 function initPropertySearch() {
   bootPropertyWatches();
   bindMarketingUi();
   bindSessionWatchers();
+  const arisHandoff = readArisHandoff();
+  if (arisHandoff) {
+    applySavedSearch(arisHandoff);
+    return;
+  }
   if (window.__psCleared) window.__psSavedState = null;
   const saved = window.__psSavedState;
   if (saved) {

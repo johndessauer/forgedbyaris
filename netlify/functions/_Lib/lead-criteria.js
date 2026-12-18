@@ -360,6 +360,26 @@ function propertyTypeCriterion(ids, mode) {
   return { criteria: [{ name: 'PropertyType', value }] };
 }
 
+function priceBounds(source) {
+  const minRaw = source.avmin;
+  const maxRaw = source.avmax;
+  const hasMin = minRaw != null && String(minRaw).trim() !== '';
+  const hasMax = maxRaw != null && String(maxRaw).trim() !== '';
+  if (!hasMin && !hasMax) return { min: null, max: null };
+  const min = hasMin ? Number(minRaw) : null;
+  const max = hasMax ? Number(maxRaw) : null;
+  if ((hasMin && !Number.isFinite(min)) || (hasMax && !Number.isFinite(max))) {
+    return { error: 'Price has to be a number.' };
+  }
+  if ((min != null && min < 0) || (max != null && max < 0)) {
+    return { error: 'Price cannot be negative.' };
+  }
+  if (min != null && max != null && min > max) {
+    return { error: 'Minimum price cannot be higher than maximum price.' };
+  }
+  return { min, max };
+}
+
 function compileSearch(input, now) {
   const source = input || {};
   const when = now || new Date();
@@ -368,12 +388,18 @@ function compileSearch(input, now) {
   const propertyMode = source.pmode === 'exclude' ? 'exclude' : 'include';
   const match = source.match === 'any' ? 'any' : 'all';
   const location = String(source.location || '').trim();
+  const open = source.open === true || source.open === '1' || source.open === 1;
 
-  if (!playIds.length) return { error: 'Pick at least one lead type.', status: 400 };
+  if (!playIds.length && !open) return { error: 'Pick at least one lead type.', status: 400 };
   if (match === 'any' && playIds.length > 1) return { error: MATCH_ANY_ERROR, status: 400 };
 
   const equity = equityCriterion(source.emin, source.emax);
   if (equity.error) return { error: equity.error, status: 400 };
+  const price = priceBounds(source);
+  if (price.error) return { error: price.error, status: 400 };
+  if (!playIds.length && open && !propertyTypes.length && !equity.criterion && price.min == null && price.max == null) {
+    return { error: 'Add a property type, price, or equity filter.', status: 400 };
+  }
   const types = propertyTypeCriterion(propertyTypes, propertyMode);
   if (types.error) return { error: types.error, status: 400 };
 
@@ -401,6 +427,8 @@ function compileSearch(input, now) {
     match,
     location,
     link,
+    priceMin: price.min,
+    priceMax: price.max,
     leadTypes: playIds.map(id => ({
       id,
       label: LEAD_CRITERIA[id].label,

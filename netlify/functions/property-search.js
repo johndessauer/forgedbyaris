@@ -134,11 +134,12 @@ function mapRadarRecord(r, i, playIds) {
     address: r.Address || 'Unknown address',
     lat,
     lng,
-    playIds: playIds.length ? playIds : ['prefore'],
+    playIds: Array.isArray(playIds) ? playIds : ['prefore'],
     owner: r.Owner || [r.OwnerFirstName, r.OwnerLastName].filter(Boolean).join(' ') || null,
     ownerFirstName: r.OwnerFirstName || null,
     ownerLastName: r.OwnerLastName || null,
     equity: r.AvailableEquity != null ? Math.round(r.AvailableEquity / 1000) : null,
+    avm: r.AVM != null && r.AVM !== '' && Number.isFinite(Number(r.AVM)) ? Number(r.AVM) : null,
     details: {
       city: r.City || null,
       state: r.State || null,
@@ -168,9 +169,11 @@ function mapRadarRecord(r, i, playIds) {
 }
 
 function buildDemoResults(playIds) {
-  const wanted = playIds.length ? playIds : Object.keys(LEAD_CRITERIA);
+  // An empty list means no lead-type filter (operator open search).
+  // A named list still has to match every requested type.
+  const wanted = playIds.length ? playIds : null;
   return DEMO_POINTS
-    .filter(p => wanted.every(pl => p.plays.includes(pl)))
+    .filter(p => !wanted || wanted.every(pl => p.plays.includes(pl)))
     .map((p, i) => ({
       id: 'demo-' + i,
       address: p.addr,
@@ -371,6 +374,9 @@ function searchParams(params) {
     match: params.match,
     emin: params.emin,
     emax: params.emax,
+    open: params.open,
+    avmin: params.avmin,
+    avmax: params.avmax,
   };
 }
 

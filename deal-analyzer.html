@@ -3481,7 +3481,9 @@ function preFillFromTransfer(transfer) {
     setTimeout(() => {
       const fieldCount = Object.keys(fields).length;
       const tabLabels = withCreativeLabels({ wholesale:'Wholesale', flip:'Fix & Flip', rental:'Long-Term Rental', str:'STR/MTR', multi:'2-4 Units (Residential)', commercial:'Commercial — 5+ Units', storage:'Self-Storage Facility', mhp:'Mobile Home Park', office:'Office & Industrial', mixeduse:'Mixed-Use', hotel:'Hotels & Hospitality' });
-      appendMsg('aris', `I transferred ${fieldCount} field${fieldCount !== 1 ? 's' : ''} ${fromComps ? 'from your comp report' : 'from our conversation'} into the **${tabLabels[tab] || tab}** analyzer. Review the numbers on the left — fill in anything that's missing — then hit **Analyze Deal** and I'll give you the full verdict.`);
+      const origin = fromComps ? 'from your comp report' : (transfer.source === 'aris-operator' ? 'from ARIS' : 'from our conversation');
+      const disclaimer = transfer.disclaimer ? ' ' + transfer.disclaimer : '';
+      appendMsg('aris', `I transferred ${fieldCount} field${fieldCount !== 1 ? 's' : ''} ${origin} into the **${tabLabels[tab] || tab}** analyzer. Review the numbers on the left — fill in anything that's missing — then hit **Analyze Deal** and I'll give you the full verdict.${disclaimer}`);
     }, 400);
   }
 }

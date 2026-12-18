@@ -15,6 +15,10 @@
 [functions.aris-quote]
   timeout = 26
 
+# Operator runs a Property Search in-process. Same window as the other ARIS calls.
+[functions.aris-operator]
+  timeout = 26
+
 # Signed uploads are small, but reading a large PDF or spreadsheet back
 # for analysis can take most of the function window.
 [functions.storage-upload]
@@ -177,6 +181,11 @@
 [[redirects]]
   from = "/api/property-search"
   to = "/.netlify/functions/property-search"
+  status = 200
+
+[[redirects]]
+  from = "/api/aris-operator"
+  to = "/.netlify/functions/aris-operator"
   status = 200
 
 [[redirects]]
