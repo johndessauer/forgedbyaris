@@ -272,11 +272,14 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       </div>
     </div>
 
+    <div id="command-center-root"></div>
+
     <div class="tabs-row">
       <button class="tab-btn active" data-tab="pipeline" onclick="switchTab('pipeline')">📋 Pipeline</button>
       <button class="tab-btn" data-tab="contacts" onclick="switchTab('contacts')">👥 Contacts</button>
       <button class="tab-btn" data-tab="inbox" onclick="switchTab('inbox')">📥 Agent Inbox<span class="tab-count" id="inbox-pending-badge" hidden></span></button>
       <button class="tab-btn" data-tab="activity" onclick="switchTab('activity')">🛰️ Activity Feed</button>
+      <button class="tab-btn" data-tab="setup" onclick="switchTab('setup')">🎯 Guided Setup</button>
     </div>
 
     <div class="content-scroll">
@@ -298,6 +301,11 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       <!-- ACTIVITY FEED TAB -->
       <div class="tab-panel" id="panel-activity">
         <div id="activity-root"></div>
+      </div>
+
+      <!-- GUIDED SETUP TAB -->
+      <div class="tab-panel" id="panel-setup">
+        <div id="setup-root"></div>
       </div>
 
       <!-- CONTACTS TAB -->
@@ -359,6 +367,8 @@ html, body { height: 100%; background: var(--black); color: var(--white); font-f
       <button class="modal-close" onclick="closeModal('deal-overlay')">&times;</button>
     </div>
     <div class="modal-body">
+      <div class="deal-bot-actions" id="deal-bot-actions"></div>
+      <div id="deal-bot-note" style="display:none;"></div>
       <div class="form-group">
         <label class="form-label">Property Address</label>
         <input class="form-input" id="deal-address" placeholder="123 Main St, City, ST">
@@ -750,6 +760,10 @@ function switchTab(tab) {
     if (tab === 'inbox') window.ForgeAgentCommand.showInbox();
     if (tab === 'activity') window.ForgeAgentCommand.showActivity();
   }
+  if (window.ForgeCommandCenter) {
+    if (tab === 'setup') window.ForgeCommandCenter.showSetup();
+    window.ForgeCommandCenter.refreshStrip();
+  }
 }
 
 // ─────────────────────────────────────────────────────────
@@ -759,6 +773,9 @@ async function loadAll() {
   await Promise.all([loadDeals(), loadContacts()]);
   if (window.ForgeAgentCommand) {
     window.ForgeAgentCommand.mount({ apiCall: apiCall, showToast: showToast });
+  }
+  if (window.ForgeCommandCenter) {
+    window.ForgeCommandCenter.mount({ apiCall: apiCall, showToast: showToast });
   }
 }
 
@@ -848,6 +865,7 @@ function openDealModal(dealId = null) {
   document.getElementById('deal-closing-date').value = deal && deal.closing_date ? deal.closing_date : '';
   document.getElementById('deal-detail-extra').style.display = deal ? 'block' : 'none';
   document.getElementById('deal-save-btn').textContent = deal ? 'Save Changes' : 'Save Deal';
+  if (window.ForgeCommandCenter) window.ForgeCommandCenter.showDeal(deal);
   if (deal) {
     loadDealNotes(dealId);
     loadDealContacts(dealId);
@@ -1774,7 +1792,9 @@ window.addEventListener('load', function() {
 <link rel="stylesheet" href="/assets/css/coming-soon-nav.css">
 <link rel="stylesheet" href="/assets/css/aris-sidekick.css">
 <link rel="stylesheet" href="/assets/css/agent-command.css">
+<link rel="stylesheet" href="/assets/css/command-center.css">
 <script src="/assets/js/agent-command.js"></script>
+<script src="/assets/js/command-center.js"></script>
 <script src="/assets/js/member-verify-email.js"></script>
 <script src="/assets/js/aris-email-self.js"></script>
 <script src="/assets/js/aris-operator.js"></script>
