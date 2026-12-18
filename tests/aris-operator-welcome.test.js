@@ -67,43 +67,104 @@ test('a fresh chat greets the member by first name and falls back when the name 
   assert.match(resolved.text, /mentor, employee, and trusted strategist/);
 });
 
-test('operator starters are one-tap prompts and marketing stays a review step', () => {
-  const starters = greetings.operatorStarters();
-  assert.deepEqual(starters.map((item) => item.label), [
-    'Search Properties',
-    'Analyze a Deal',
-    'Save to Deal CRM',
-    'Draft an LOI',
-    'Prep Marketing',
+test('example hints are natural language and a click only fills the input', () => {
+  const hints = greetings.operatorHints();
+  assert.deepEqual(hints.map((item) => item.text), [
+    'Find houses in Lafayette, IN under $300K',
+    'Draft an LOI on 1234 Main Street',
+    'Analyze 415 Oak Ave as a fix & flip at $185K',
+    'Save 415 Oak Ave to my Deal CRM',
+    'Prep a direct mail postcard for my saved leads. Stage it for my review. Do not send it and do not charge me.',
   ]);
-  const ids = starters.map((item) => item.id);
+  const ids = hints.map((item) => item.id);
   assert.equal(new Set(ids).size, ids.length);
-  starters.forEach((item) => {
-    assert.match(item.id, /^[a-z]+$/);
-    assert.ok(item.prompt.length > 40);
-    assert.equal(PHONE.test(item.prompt), false);
-    assert.equal(/kingdom\s*320/i.test(item.prompt), false);
+  hints.forEach((item) => {
+    assert.equal(PHONE.test(item.text), false);
+    assert.equal(/kingdom\s*320/i.test(item.text), false);
   });
-  assert.match(starters[0].prompt, /Property Search/);
-  assert.match(starters[1].prompt, /Deal Analyzer/);
-  assert.match(starters[1].prompt, /not an appraisal/);
-  assert.match(starters[2].prompt, /Deal CRM/);
-  assert.match(starters[3].prompt, /Do not email, text, or send it/);
-  const marketing = starters.find((item) => item.id === 'marketing');
-  assert.match(marketing.prompt, /review/i);
-  assert.match(marketing.prompt, /Do not send mail, email, or texts, and do not charge me/);
-  assert.doesNotMatch(marketing.prompt, /I (sent|emailed|charged)/);
+  const marketing = hints.find((item) => item.id === 'marketing');
+  assert.match(marketing.text, /review/i);
+  assert.match(marketing.text, /Do not send it and do not charge me/);
+  assert.doesNotMatch(marketing.text, /I (sent|emailed|charged)/);
   assert.equal(operator.buildNavigation('Marketing').href, 'marketing.html');
-  assert.equal(operator.buildNavigation('Marketing').name, 'Marketing');
+
+  const calls = [];
+  const input = {
+    value: '',
+    focus() { calls.push('focus'); },
+    setSelectionRange(start, end) { calls.push(['select', start, end]); },
+  };
+  assert.equal(greetings.applyHintToInput(input, hints[0].text), true);
+  assert.equal(input.value, 'Find houses in Lafayette, IN under $300K');
+  assert.deepEqual(calls, ['focus', ['select', input.value.length, input.value.length]]);
+  assert.equal(greetings.applyHintToInput(null, hints[0].text), false);
+  assert.equal(greetings.applyHintToInput(input, ''), false);
+
+  const fillFn = COACH.slice(COACH.indexOf('function fillOperatorHint'), COACH.indexOf('var placeholderIndex'));
+  assert.match(fillFn, /applyHintToInput/);
+  assert.doesNotMatch(fillFn, /sendMessage/);
+  assert.match(COACH, /fillOperatorHint\(hint\.text\)/);
+  assert.match(COACH, /Try asking ARIS:/);
+  assert.match(COACH, /data-operator-hint/);
+});
+
+test('the input placeholder rotates only while the box is empty and unfocused', () => {
+  assert.equal(greetings.PLACEHOLDER_INTERVAL_MS, 5000);
+  assert.equal(greetings.defaultPlaceholder(), 'Ask ARIS anything about real estate investing...');
+  const examples = greetings.placeholderHints();
+  assert.ok(examples.length >= 4);
+  assert.match(examples[0], /Ask ARIS anything — e\.g\., Find houses in Lafayette, IN under \$300K/);
+  assert.ok(examples.includes('Draft an LOI on 1234 Main Street'));
+  assert.ok(examples.includes('Analyze a deal or run FORGE Cast comps'));
+
+  assert.equal(greetings.shouldRotatePlaceholder({ value: '', focused: false, hidden: false }), true);
+  assert.equal(greetings.shouldRotatePlaceholder({ value: 'Find houses', focused: false }), false);
+  assert.equal(greetings.shouldRotatePlaceholder({ value: '', focused: true }), false);
+  assert.equal(greetings.shouldRotatePlaceholder({ value: '', focused: false, hidden: true }), false);
+
+  const first = greetings.rotatePlaceholder({ index: 0, value: '', focused: false });
+  assert.equal(first.rotate, true);
+  assert.equal(first.index, 0);
+  assert.equal(first.placeholder, examples[0]);
+  const second = greetings.rotatePlaceholder({ index: first.index, value: '', focused: false, advance: true });
+  assert.equal(second.index, 1);
+  assert.equal(second.placeholder, examples[1]);
+  const paused = greetings.rotatePlaceholder({ index: 2, value: '415 Oak', focused: false, advance: true });
+  assert.equal(paused.rotate, false);
+  assert.equal(paused.index, 2);
+  assert.equal(paused.placeholder, greetings.defaultPlaceholder());
+  const focused = greetings.rotatePlaceholder({ index: 3, value: '', focused: true, advance: true });
+  assert.equal(focused.rotate, false);
+  assert.equal(focused.index, 3);
+  assert.equal(focused.placeholder, greetings.defaultPlaceholder());
+
+  const seen = [];
+  let index = 0;
+  for (let n = 0; n < examples.length; n++) {
+    const step = greetings.rotatePlaceholder({ index, value: '', focused: false, advance: n > 0 });
+    seen.push(step.placeholder);
+    index = step.index;
+  }
+  assert.deepEqual(seen, examples);
+  const wrapped = greetings.rotatePlaceholder({ index, value: '', focused: false, advance: true });
+  assert.equal(wrapped.placeholder, examples[0]);
+
+  const stopFn = COACH.slice(COACH.indexOf('function stopPlaceholderRotation'), COACH.indexOf('function syncPlaceholderRotation'));
+  const syncFn = COACH.slice(COACH.indexOf('function syncPlaceholderRotation'), COACH.indexOf('function initPlaceholderRotation'));
+  assert.match(stopFn, /clearInterval/);
+  assert.match(syncFn, /stopPlaceholderRotation\(\)/);
+  assert.match(syncFn, /setInterval/);
+  assert.match(syncFn, /PLACEHOLDER_INTERVAL_MS/);
+  assert.match(syncFn, /rotatePlaceholder/);
+  assert.match(COACH, /pagehide', stopPlaceholderRotation/);
+  assert.match(COACH, /aria-label="Ask ARIS anything about real estate investing"/);
 });
 
 test('the coach paints the welcome in place and keeps Auto-navigate', () => {
   assert.match(COACH, /id="aris-autonav"/);
   assert.match(COACH, /Auto-navigate off/);
   assert.match(COACH, /paintOperatorWelcome\(coachGreetingMember\)/);
-  assert.match(COACH, /data-operator-starter/);
   assert.match(COACH, /data-operator-welcome/);
-  assert.match(COACH, /Operator Mode quick starts/);
   assert.match(COACH, /if \(bubble && bubble\.textContent !== text\) bubble\.textContent = text/);
   const welcomeFn = COACH.slice(COACH.indexOf('function paintOperatorWelcome'), COACH.indexOf('function messageForHistory'));
   assert.doesNotMatch(welcomeFn, /conversationHistory\.push/);
@@ -113,7 +174,6 @@ test('the coach paints the welcome in place and keeps Auto-navigate', () => {
   assert.match(intro, /paintOperatorWelcome/);
   assert.match(intro, /scrollTop = 0/);
   assert.match(COACH, /hideOperatorStarters\(\)/);
-  assert.match(COACH, /runOperatorStarter\(starter\.prompt\)/);
   assert.equal(/kingdom\s*320/i.test(COACH), false);
   assert.equal(PHONE.test(greetings.operatorWelcome({ member: john() }).text), false);
 });
