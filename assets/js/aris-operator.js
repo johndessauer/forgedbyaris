@@ -37,26 +37,57 @@
     purchase: true,
   };
 
-  var PAGES = {
-    'property-search': { file: 'property-search.html', name: 'Property Search' },
-    'deal-analyzer': { file: 'deal-analyzer.html', name: 'Deal Analyzer' },
-    'deal-crm': { file: 'crm.html', name: 'Deal CRM' },
-    crm: { file: 'crm.html', name: 'Deal CRM' },
-    'lender-directory': { file: 'lender-directory.html', name: 'Lender Directory' },
-    'capital-radar': { file: 'capital-radar.html', name: 'Capital Radar' },
-    'market-oracle': { file: 'market-oracle.html', name: 'Market Oracle' },
-    education: { file: 'education.html', name: 'Education' },
-    'level-unlocks': { file: 'level-unlocks.html', name: 'Level Unlocks' },
-    dashboard: { file: 'dashboard.html', name: 'Dashboard' },
-    'document-vault': { file: 'document-vault.html', name: 'Document Vault' },
-    'deal-network': { file: 'deal-network.html', name: 'Deal Network' },
-    marketing: { file: 'marketing.html', name: 'Marketing' },
-    'real-estate-lab': { file: 'real-estate-lab.html', name: 'Real Estate Lab' },
-    lab: { file: 'real-estate-lab.html', name: 'Real Estate Lab' },
-    profile: { file: 'profile.html', name: 'Profile' },
-    aris: { file: 'aris-coach.html', name: 'ARIS' },
-    'aris-coach': { file: 'aris-coach.html', name: 'ARIS' },
+  // Active member pages ARIS may open. Aliases share one spec so
+  // "My Entities" and "Video Library" resolve to real files and, where
+  // the page already deep-links, a hash that page already understands.
+  var MEMBER_ROUTES = [
+    { key: 'dashboard', file: 'dashboard.html', name: 'Dashboard', aliases: ['home'] },
+    { key: 'property-search', file: 'property-search.html', name: 'Property Search', aliases: ['search'] },
+    { key: 'deal-analyzer', file: 'deal-analyzer.html', name: 'Deal Analyzer', aliases: ['analyzer'] },
+    { key: 'deal-crm', file: 'crm.html', name: 'Deal CRM', aliases: ['crm'] },
+    { key: 'deal-network', file: 'deal-network.html', name: 'Deal Network', aliases: ['network'] },
+    { key: 'capital-radar', file: 'capital-radar.html', name: 'Capital Radar', aliases: ['capital'] },
+    { key: 'lender-directory', file: 'lender-directory.html', name: 'Lender Directory', aliases: ['lenders'] },
+    { key: 'market-oracle', file: 'market-oracle.html', name: 'Market Oracle', aliases: ['oracle'] },
+    { key: 'document-vault', file: 'document-vault.html', name: 'Document Vault', aliases: ['vault', 'documents'] },
+    { key: 'education', file: 'education.html', name: 'Education', aliases: ['lessons'] },
+    { key: 'video-library', file: 'education.html', name: 'Video Library', hash: 'coaching-lessons', aliases: ['videos', 'video-lesson-library'] },
+    { key: 'coaching-replays', file: 'education.html', name: 'Coaching Replays', hash: 'group-coaching', aliases: ['group-coaching', 'coaching', 'group-coaching-replays'] },
+    { key: 'live-coaching', file: 'education.html', name: 'Live Coaching', hash: 'live-coaching', aliases: ['live-coaching-clips'] },
+    { key: 'level-unlocks', file: 'level-unlocks.html', name: 'Level Unlocks', aliases: ['unlocks'] },
+    { key: 'real-estate-lab', file: 'real-estate-lab.html', name: 'Real Estate Lab', aliases: ['lab'] },
+    { key: 'marketing', file: 'marketing.html', name: 'Marketing' },
+    { key: 'profile', file: 'profile.html', name: 'My Profile', aliases: ['my-profile', 'member-profile'] },
+    { key: 'my-entities', file: 'profile.html', name: 'My Entities', hash: 'entities-section', aliases: ['entities'] },
+    { key: 'aris', file: 'aris-coach.html', name: 'ARIS', aliases: ['aris-coach'] },
+  ];
+
+  var HASH_BY_FILE = {
+    'education.html': { 'coaching-lessons': 1, 'group-coaching': 1, 'live-coaching': 1 },
+    'profile.html': { 'entities-section': 1 },
   };
+
+  var SECTIONS = {
+    videos: 'coaching-lessons',
+    'video-library': 'coaching-lessons',
+    'video-lesson-library': 'coaching-lessons',
+    coaching: 'group-coaching',
+    replays: 'group-coaching',
+    'coaching-replays': 'group-coaching',
+    'group-coaching': 'group-coaching',
+    live: 'live-coaching',
+    'live-coaching': 'live-coaching',
+    lessons: '',
+    entities: 'entities-section',
+    'my-entities': 'entities-section',
+  };
+
+  var PAGES = {};
+  MEMBER_ROUTES.forEach(function (route) {
+    var spec = { file: route.file, name: route.name, hash: route.hash || '' };
+    PAGES[route.key] = spec;
+    (route.aliases || []).forEach(function (alias) { PAGES[alias] = spec; });
+  });
 
   var QUERY_KEYS = { location: 1, plays: 1, ptypes: 1, pmode: 1, emin: 1, emax: 1, match: 1, from: 1, tab: 1 };
 
@@ -353,7 +384,13 @@ function plural(noun, count) {
   function withFromAris(link) {
     var href = String(link || '');
     if (!href || href.indexOf('from=aris') !== -1) return href;
-    return href + (href.indexOf('?') === -1 ? '?' : '&') + 'from=aris';
+    var hash = '';
+    var hashAt = href.indexOf('#');
+    if (hashAt !== -1) {
+      hash = href.slice(hashAt);
+      href = href.slice(0, hashAt);
+    }
+    return href + (href.indexOf('?') === -1 ? '?' : '&') + 'from=aris' + hash;
   }
 
   function searchTitle(parsed, count) {
@@ -606,8 +643,23 @@ function plural(noun, count) {
     return text;
   }
 
+  function normalizePageKey(page) {
+    return clip(page, 80)
+      .toLowerCase()
+      .replace(/\.html?$/i, '')
+      .replace(/&/g, ' and ')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function safeHash(file, value) {
+    var hash = clip(value, 40).toLowerCase().replace(/^#/, '').split('/')[0];
+    var allowed = HASH_BY_FILE[file] || {};
+    return allowed[hash] ? hash : '';
+  }
+
   function buildNavigation(page, params) {
-    var key = clip(page, 40).toLowerCase().replace(/[\s_]+/g, '-');
+    var key = normalizePageKey(page);
     var spec = PAGES[key];
     if (!spec) return { error: 'That is not a FORGE page I can open.' };
     var qs = [];
@@ -618,8 +670,18 @@ function plural(noun, count) {
       if (!value) return;
       qs.push(encodeURIComponent(name) + '=' + encodeURIComponent(value));
     });
+    var hash = safeHash(spec.file, spec.hash || '');
+    var sectionKey = normalizePageKey(bag.section || '');
+    if (sectionKey && Object.prototype.hasOwnProperty.call(SECTIONS, sectionKey)) {
+      var next = safeHash(spec.file, SECTIONS[sectionKey]);
+      if (SECTIONS[sectionKey] === '' || next) hash = next;
+    }
+    var requested = safeHash(spec.file, bag.hash);
+    if (requested) hash = requested;
+    var href = spec.file + (qs.length ? '?' + qs.join('&') : '');
+    if (hash) href += '#' + hash;
     return {
-      href: spec.file + (qs.length ? '?' + qs.join('&') : ''),
+      href: href,
       name: spec.name,
       page: key,
     };
@@ -834,7 +896,7 @@ function plural(noun, count) {
     },
     {
       name: 'navigate_forge',
-      description: 'Move the member to a FORGE page with filters or context in the link. Pages: Property Search, Deal Analyzer, Deal CRM, Lender Directory, Capital Radar, Market Oracle, Education, Level Unlocks, Dashboard, Document Vault, Deal Network, Marketing, Real Estate Lab. Opening Marketing only shows the page so the member can review a campaign. It does not send mail or charge them.',
+      description: 'Move the member to one of their own FORGE pages. Pages: Dashboard, Property Search, Deal Analyzer, Deal CRM, Deal Network, Capital Radar, Lender Directory, Market Oracle, Document Vault, Education, Video Library, Coaching Replays, Live Coaching, Level Unlocks, Real Estate Lab, Marketing, My Profile, and My Entities. Video Library, Coaching Replays, and Live Coaching open Education on that section. My Entities opens this member\'s Profile on their buying entities. Pass location, plays, ptypes, emin, emax, tab, or section when that page can use them. Opening Marketing only shows the page so the member can review a campaign. It does not send mail or charge a card. Never open another member\'s data.',
       input_schema: {
         type: 'object',
         properties: {
@@ -845,6 +907,7 @@ function plural(noun, count) {
           emin: { type: 'string' },
           emax: { type: 'string' },
           tab: { type: 'string' },
+          section: { type: 'string', description: 'Education section (videos, coaching, live, lessons) or entities on Profile.' },
         },
         required: ['page'],
       },
@@ -859,6 +922,7 @@ function plural(noun, count) {
     DEAL_TYPES: DEAL_TYPES,
     BLOCKED_TOOLS: BLOCKED_TOOLS,
     PAGES: PAGES,
+    MEMBER_ROUTES: MEMBER_ROUTES,
     tools: tools,
     isOperatorTool: function (name) {
       return tools.some(function (tool) { return tool.name === name; });
@@ -876,6 +940,7 @@ function plural(noun, count) {
     normalizeDeals: normalizeDeals,
     loiDraft: loiDraft,
     resolveLoiBuyer: resolveLoiBuyer,
+    normalizePageKey: normalizePageKey,
     buildNavigation: buildNavigation,
     actionCard: actionCard,
     renderActionCardHtml: renderActionCardHtml,

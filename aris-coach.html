@@ -2208,6 +2208,7 @@ When you need one of those tools, I'll tell you. I'll send you there with a reas
     if (opts && opts.navigate === false) return;
     const plan = window.ForgeArisOperator.navigationPlan(action, localStorage);
     if (!plan.go) return;
+    try { sessionStorage.setItem('forge-aris-sidekick-open', '1'); } catch (err) {}
     const banner = document.getElementById('aris-moving');
     if (banner) {
       banner.hidden = false;

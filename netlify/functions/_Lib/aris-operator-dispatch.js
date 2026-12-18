@@ -143,7 +143,7 @@ async function saveDeals(event, input, deps) {
     kind: 'crm',
     title: 'Saved ' + saved.length + ' ' + noun + ' to Deal CRM',
     detail: saved.map(function (row) { return row.property_address; }).join('; '),
-    href: 'crm.html',
+    href: operator.withFromAris('crm.html'),
     label: 'Open Deal CRM',
     navigate: true,
     pageName: 'Deal CRM',
@@ -168,7 +168,7 @@ function openAnalyzer(input) {
     title: 'Opened Deal Analyzer with numbers pre-filled',
     detail: 'Purchase price, rent, rehab, and any figures from this chat are on the form.',
     disclaimer: !!transfer.disclaimer,
-    href: 'deal-analyzer.html',
+    href: operator.withFromAris('deal-analyzer.html'),
     label: 'Open Deal Analyzer',
     navigate: true,
     pageName: 'Deal Analyzer',
@@ -233,13 +233,16 @@ async function prepLoi(input, deps, memberId) {
 }
 
 function navigate(input) {
-  const built = operator.buildNavigation(input && input.page, input || {});
+  const src = Object.assign({}, input || {});
+  delete src.from;
+  const built = operator.buildNavigation(src.page, src);
   if (built.error) return { ok: false, error: built.error };
+  const href = operator.withFromAris(built.href);
   const action = operator.actionCard({
     kind: 'navigate',
     title: 'Opening ' + built.name,
     detail: 'The page opens with the context from this request.',
-    href: built.href,
+    href: href,
     label: 'Go to ' + built.name,
     navigate: true,
     pageName: built.name,
@@ -248,7 +251,7 @@ function navigate(input) {
     ok: true,
     operator: true,
     summary: action.title,
-    link: built.href,
+    link: href,
     action: action,
   };
 }
