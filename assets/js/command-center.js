@@ -1,5 +1,5 @@
-/* FORGE CRM Command Center, Guided Setup, and Deal Detail bot verdict.
- * Rendering is XSS-safe: every bot- or member-supplied string is escaped
+/* FORGE CRM Command Center, Guided Setup, Deal Score, and ARIS deal feedback.
+ * Rendering is XSS-safe: every bot-, ARIS-, or member-supplied string is escaped
  * before it is written into HTML. The CRM page calls mount() after login. */
 (function (root, factory) {
   var api = factory();
@@ -422,7 +422,8 @@
     }
     for (i = 0; i < notes.length; i += 1) {
       var note = notes[i] || {};
-      if (note.created_by === 'aris' && note.body) {
+      var createdBy = String(note.created_by || '').toLowerCase();
+      if ((createdBy === 'bot' || createdBy === 'grok' || createdBy === 'agent') && note.body) {
         return { source: 'note', title: 'Note from your bot', body: note.body, when: note.created_at || '' };
       }
     }
@@ -565,23 +566,251 @@
     return html;
   }
 
+  function hasDealNote(note) {
+    return !!(note && (note.body || note.title));
+  }
+
   function renderDealNote(state) {
     var s = state || {};
+    if (!hasDealNote(s.note)) return '';
     var html = '<div class="bot-note-card">';
     html += '<div class="bot-note-kicker">Note from your bot</div>';
-    if (s.note && (s.note.body || s.note.title)) {
-      html += '<div class="bot-note-title">' + esc(s.note.title || 'Note from your bot') + '</div>';
-      if (s.note.body) html += '<div class="bot-note-body">' + esc(s.note.body) + '</div>';
-      if (s.note.when) html += '<div class="bot-note-when">' + esc(formatWhen(s.note.when)) + '</div>';
-    } else {
-      var missing = Array.isArray(s.missing) ? s.missing : missingDealInputs({ deal_type: s.dealType || 'wholesale' });
-      if (!missing.length) {
-        html += '<div class="bot-note-title">Numbers are in for this deal</div>';
-        html += '<div class="bot-note-body">Your bot can score this deal against your Buy Box. Use Ask your bot for the next move.</div>';
+    html += '<div class="bot-note-title">' + esc(s.note.title || 'Note from your bot') + '</div>';
+    if (s.note.body) html += '<div class="bot-note-body">' + esc(s.note.body) + '</div>';
+    if (s.note.when) html += '<div class="bot-note-when">' + esc(formatWhen(s.note.when)) + '</div>';
+    html += '</div>';
+    return html;
+  }
+
+  function formatMoney(value) {
+    var n = Number(value);
+    if (!Number.isFinite(n)) return '';
+    var sign = n < 0 ? '-' : '';
+    return sign + '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
+  }
+
+  function rankedFactors(factors) {
+    return (factors || []).slice().sort(function (a, b) {
+      return (Number(b.score) || 0) - (Number(a.score) || 0);
+    });
+  }
+
+  function dealFingerprint(deal, buyBox) {
+    var snapshot = deal && typeof deal === 'object' ? deal : {};
+    var nums = dealNumbers(snapshot);
+    var box = buyBox && typeof buyBox === 'object' ? buyBox : {};
+    return JSON.stringify({
+      id: snapshot.id || '',
+      type: snapshot.deal_type || snapshot.dealType || '',
+      address: snapshot.property_address || snapshot.address || '',
+      nums: nums,
+      box: {
+        max_offer_rule: box.max_offer_rule || '',
+        min_assignment_fee: box.min_assignment_fee || '',
+        min_dscr: box.min_dscr || '',
+        deal_score_floor: box.deal_score_floor == null ? '' : box.deal_score_floor,
+      },
+    });
+  }
+
+  function arisDealFeedback(deal, buyBox) {
+    var scored = scoreDeal(deal, buyBox);
+    if (!scored.ready) return null;
+    var box = buyBox && typeof buyBox === 'object' ? buyBox : {};
+    var nums = numericDealNumbers(deal);
+    var ranked = rankedFactors(scored.factors);
+    var strongestFactor = ranked[0] || { label: 'Deal Score', score: scored.score, detail: '' };
+    var weakestFactor = ranked[ranked.length - 1] || strongestFactor;
+    var strongest = strongestFactor.detail
+      ? strongestFactor.label + ' is the strongest factor: ' + strongestFactor.detail + '.'
+      : strongestFactor.label + ' is the strongest scored factor.';
+    var risk = weakestFactor.score >= 70
+      ? 'No scored factor is flashing a Buy Box miss. Stay disciplined on price and terms.'
+      : (weakestFactor.detail
+        ? weakestFactor.label + ' is the weak spot: ' + weakestFactor.detail + '.'
+        : weakestFactor.label + ' is the weak spot on this score.');
+    var move = 'Use the score factors and your Buy Box before you write the next offer.';
+    var strategy = scored.strategy;
+
+    if (strategy === 'wholesale' || strategy === 'flip') {
+      var arv = nums.arv;
+      var purchase = nums.purchase_price;
+      var repairs = nums.repairs || 0;
+      var pct = parsePercent(box.max_offer_rule, 0.70);
+      var mao = pct * arv - repairs;
+      var equity = arv - purchase - repairs;
+      if (purchase <= mao) {
+        strongest = 'Purchase ' + formatMoney(purchase) + ' is at or under your Buy Box max offer of ' + formatMoney(mao) + '.';
+        risk = equity < arv * 0.15
+          ? 'Equity after repairs is only ' + formatMoney(equity) + ' (' + Math.round((arv > 0 ? equity / arv : 0) * 100) + '% of ARV).'
+          : 'No scored factor is flashing a Buy Box miss. Stay disciplined on price and terms.';
       } else {
-        html += '<div class="bot-note-title">Need a few numbers to score this deal</div>';
-        html += '<div class="bot-note-body">Add ' + esc(missing.join(', ')) + ' so your bot can score this deal against your Buy Box.</div>';
+        strongest = 'ARV ' + formatMoney(arv) + ' and repairs ' + formatMoney(repairs) + ' put the Buy Box max offer at ' + formatMoney(mao) + '.';
+        risk = 'Purchase ' + formatMoney(purchase) + ' is ' + formatMoney(purchase - mao) + ' above your Buy Box max offer of ' + formatMoney(mao) + '.';
       }
+      if (strategy === 'wholesale') {
+        var minFee = parseMoneyHint(box.min_assignment_fee, 10000);
+        if (purchase <= mao && nums.assignment_fee == null) {
+          risk = 'Assignment fee is still blank, so the spread is not locked to your ' + formatMoney(minFee) + ' Buy Box minimum.';
+        } else if (purchase <= mao && nums.assignment_fee < minFee) {
+          risk = 'Assignment fee ' + formatMoney(nums.assignment_fee) + ' is under your Buy Box minimum of ' + formatMoney(minFee) + '.';
+        } else if (purchase <= mao && nums.assignment_fee >= minFee) {
+          strongest = 'Assignment fee ' + formatMoney(nums.assignment_fee) + ' clears your Buy Box minimum, and the purchase sits inside the max offer.';
+        }
+        move = purchase > mao
+          ? 'Open at ' + formatMoney(mao) + ' — ' + Math.round(pct * 100) + '% of ARV minus repairs — and do not chase this above your Buy Box.'
+          : 'Hold the offer at ' + formatMoney(purchase) + ' and protect a ' + formatMoney(Math.max(minFee, nums.assignment_fee || minFee)) + ' assignment fee.';
+      } else {
+        move = purchase > mao
+          ? 'Retrade to ' + formatMoney(mao) + ' or walk. A flip only works if the buy stays inside ' + Math.round(pct * 100) + '% of ARV minus repairs.'
+          : 'Keep the buy at ' + formatMoney(purchase) + ' and hold a repair reserve of ' + formatMoney(repairs) + ' before you write the offer.';
+      }
+    } else if (strategy === 'rental') {
+      var rent = nums.monthly_rent;
+      var expenses = nums.monthly_expenses;
+      var cash = rent - expenses;
+      var coverage = expenses > 0 ? rent / expenses : (rent > 0 ? 3 : 0);
+      var minDscr = parseAmount(box.min_dscr);
+      var noi = cash * 12;
+      var cap = nums.purchase_price > 0 ? noi / nums.purchase_price : 0;
+      strongest = cash > 0
+        ? 'Monthly cash flow is ' + formatMoney(cash) + ' after expenses.'
+        : 'Rent of ' + formatMoney(rent) + ' is the figure to protect while you fix the buy.';
+      risk = cash > 0
+        ? 'No scored factor is flashing a Buy Box miss. Stay disciplined on price and terms.'
+        : 'This rental is cash-flow negative by ' + formatMoney(Math.abs(cash)) + ' a month.';
+      if (minDscr && coverage < minDscr) {
+        risk = 'Coverage is ' + coverage.toFixed(2) + ', under your Buy Box min DSCR of ' + minDscr + '.';
+      } else if (cap < 0.06) {
+        risk = 'Cap rate is only ' + (cap * 100).toFixed(1) + '% at this purchase price.';
+      }
+      if (cash <= 0 || (minDscr && coverage < minDscr) || cap < 0.06) {
+        var negotiated = Math.max(1, Math.round(nums.purchase_price * (minDscr && coverage > 0 ? Math.min(0.97, coverage / minDscr) : 0.92)));
+        move = 'Negotiate the purchase toward ' + formatMoney(negotiated) + ' so cash flow and coverage can clear your Buy Box.';
+      } else {
+        move = 'The rent supports this price. Keep expenses near ' + formatMoney(expenses) + ' and do not give up the ' + formatMoney(cash) + ' monthly spread.';
+      }
+    } else if (strategy === 'creative') {
+      var entryPct = nums.purchase_price > 0 ? nums.entry_fee / nums.purchase_price : 1;
+      var paymentPct = nums.purchase_price > 0 ? (nums.monthly_payment * 12) / nums.purchase_price : 1;
+      strongest = entryPct <= 0.08
+        ? 'Entry fee is ' + Math.round(entryPct * 100) + '% of the purchase, which keeps cash-in light.'
+        : 'The purchase price is set, so the negotiation is about entry cash and the monthly payment.';
+      risk = entryPct <= 0.08
+        ? 'No scored factor is flashing a Buy Box miss. Stay disciplined on price and terms.'
+        : 'Entry fee is ' + Math.round(entryPct * 100) + '% of the purchase, heavier than a clean creative structure.';
+      if (nums.interest_rate != null && nums.interest_rate >= 7) {
+        risk = 'Interest rate is ' + nums.interest_rate + '%, which raises the payment load.';
+      } else if (paymentPct >= 0.12) {
+        risk = 'Annual payment load is ' + (paymentPct * 100).toFixed(1) + '% of the purchase price.';
+      }
+      move = entryPct > 0.08 || paymentPct >= 0.12
+        ? 'Ask the seller to cut the entry fee toward ' + formatMoney(nums.purchase_price * 0.05) + ' or lower the monthly payment before you lock terms.'
+        : 'Keep the entry near ' + formatMoney(nums.entry_fee) + ' and get the payment and rate in writing before you go under contract.';
+    } else {
+      var commercialNoi = nums.annual_noi != null ? nums.annual_noi : (nums.monthly_gross_income != null ? nums.monthly_gross_income * 12 : null);
+      var commercialCap = nums.purchase_price > 0 && commercialNoi != null ? commercialNoi / nums.purchase_price : 0;
+      strongest = commercialCap >= 0.08
+        ? 'Cap rate is ' + (commercialCap * 100).toFixed(1) + '% on ' + formatMoney(commercialNoi) + ' of NOI.'
+        : 'NOI of ' + formatMoney(commercialNoi) + ' is on the table, so the retrade can be priced off the cap rate.';
+      risk = commercialCap >= 0.08
+        ? 'No scored factor is flashing a Buy Box miss. Stay disciplined on price and terms.'
+        : 'Cap rate is ' + (commercialCap * 100).toFixed(1) + '% — thin for this purchase price.';
+      if (nums.units == null) risk = 'Unit count is still blank, so price-per-door is not confirmed.';
+      var targetCommercial = commercialNoi != null ? Math.round(commercialNoi / 0.08) : nums.purchase_price;
+      move = commercialCap < 0.08 && commercialNoi != null
+        ? 'Retrade toward ' + formatMoney(targetCommercial) + ' to get this closer to an 8% cap, or walk if the seller will not move.'
+        : 'Hold the offer near ' + formatMoney(nums.purchase_price) + ' and verify NOI before you increase the bid.';
+    }
+
+    if (scored.belowFloor) {
+      risk = 'Deal Score ' + scored.score + ' is below your Buy Box floor of ' + scored.floor + '. ' + risk;
+      move = 'Treat this as a Pass until the numbers clear your score floor of ' + scored.floor + '. ' + move;
+    }
+
+    var take = scored.verdict + ' at ' + scored.score + '. Strongest point: ' + strongest + ' Biggest gap: ' + risk + ' Next move: ' + move;
+    return {
+      ready: true,
+      strategy: strategy,
+      score: scored.score,
+      verdict: scored.verdict,
+      strongest: strongest,
+      risk: risk,
+      move: move,
+      take: take,
+      fingerprint: dealFingerprint(deal, box),
+    };
+  }
+
+  function arisDeepDivePayload(deal, buyBox) {
+    var snapshot = deal && typeof deal === 'object' ? deal : {};
+    var box = buyBox && typeof buyBox === 'object' ? buyBox : {};
+    var scored = scoreDeal(snapshot, box);
+    var feedback = arisDealFeedback(snapshot, box);
+    var nums = dealNumbers(snapshot);
+    var lines = [
+      'Address: ' + (snapshot.property_address || snapshot.address || 'this property'),
+      'Deal type: ' + (snapshot.deal_type || snapshot.dealType || 'unknown'),
+      'Stage: ' + (snapshot.stage || 'unknown'),
+    ];
+    NUMBER_FIELDS.forEach(function (field) {
+      if (nums[field.key]) lines.push(field.label + ': ' + nums[field.key]);
+    });
+    if (scored.ready) {
+      lines.push('Deal Score: ' + scored.score + ' (' + scored.verdict + ', grade ' + scored.grade + ')');
+      (scored.factors || []).forEach(function (item) {
+        lines.push(item.label + ': ' + item.score + (item.detail ? ' — ' + item.detail : ''));
+      });
+    }
+    lines.push('Buy Box max offer rule: ' + (box.max_offer_rule || 'not set'));
+    lines.push('Buy Box min assignment fee: ' + (box.min_assignment_fee || 'not set'));
+    lines.push('Buy Box min DSCR: ' + (box.min_dscr || 'not set'));
+    lines.push('Buy Box deal score floor: ' + (box.deal_score_floor == null || box.deal_score_floor === '' ? 'not set' : box.deal_score_floor));
+    if (feedback) {
+      lines.push('Instant ARIS take: ' + feedback.take);
+    }
+    return {
+      max_tokens: 500,
+      system: 'You are ARIS, the FORGE deal coach. Give a crisp underwriting note for this one deal. Use only the numbers, score factors, and Buy Box provided. Name the strongest point, the biggest red flag or Buy Box gap, and one concrete offer or negotiation move. 4 to 6 sentences. No markdown, no preamble.',
+      messages: [{ role: 'user', content: 'Coach this FORGE CRM deal.\n\n' + lines.join('\n') }],
+    };
+  }
+
+  function parseArisDeepDive(data) {
+    if (!data || typeof data !== 'object') return '';
+    var text = data.content && data.content[0] && data.content[0].text ? String(data.content[0].text) : '';
+    return text.trim();
+  }
+
+  async function fetchArisDeepDive(apiCall, deal, buyBox) {
+    if (typeof apiCall !== 'function') return '';
+    var data = await apiCall('aris-quote', {
+      method: 'POST',
+      body: JSON.stringify(arisDeepDivePayload(deal, buyBox)),
+    });
+    return parseArisDeepDive(data);
+  }
+
+  function renderArisDealFeedback(feedback, state) {
+    if (!feedback || !feedback.ready) return '';
+    var s = state || {};
+    var html = '<div class="aris-deal-card" id="aris-deal-feedback">';
+    html += '<div class="aris-deal-kicker">ARIS DEAL FEEDBACK</div>';
+    html += '<div class="aris-deal-take">' + esc(feedback.take) + '</div>';
+    html += '<div class="aris-deal-points">';
+    html += '<div class="aris-deal-point"><span>Strongest</span>' + esc(feedback.strongest) + '</div>';
+    html += '<div class="aris-deal-point"><span>Watch</span>' + esc(feedback.risk) + '</div>';
+    html += '<div class="aris-deal-point"><span>Move</span>' + esc(feedback.move) + '</div>';
+    html += '</div>';
+    html += '<button type="button" class="btn-secondary aris-deal-deep" data-aris-deep="1"' + (s.loading ? ' disabled' : '') + '>';
+    html += s.loading ? 'ARIS is reading this deal…' : 'Ask ARIS for deeper coaching';
+    html += '</button>';
+    if (s.loading) {
+      html += '<div class="aris-deal-status" role="status">Pulling a tailored ARIS coaching note for this deal.</div>';
+    } else if (s.error) {
+      html += '<div class="aris-deal-status aris-deal-fallback" role="status">' + esc(s.error) + '</div>';
+    } else if (s.deepDive) {
+      html += '<div class="aris-deal-deep-note">' + esc(s.deepDive) + '</div>';
     }
     html += '</div>';
     return html;
@@ -691,21 +920,65 @@
     if (!mounted.activeDeal) {
       root.innerHTML = '';
       root.style.display = 'none';
+      paintArisFeedback();
       return;
     }
     root.style.display = 'block';
     root.innerHTML = renderDealScoreCard(scoreDeal(liveDealSnapshot(mounted.activeDeal), mounted.buyBox));
+    paintArisFeedback();
+  }
+
+  function paintArisFeedback() {
+    if (!mounted || typeof document === 'undefined') return;
+    var root = document.getElementById('deal-aris-feedback-root');
+    if (!root) return;
+    if (!mounted.activeDeal) {
+      root.innerHTML = '';
+      root.style.display = 'none';
+      return;
+    }
+    var snapshot = liveDealSnapshot(mounted.activeDeal);
+    var feedback = arisDealFeedback(snapshot, mounted.buyBox);
+    if (!feedback) {
+      mounted.arisDeepDive = '';
+      mounted.arisDeepError = '';
+      mounted.arisDeepLoading = false;
+      root.innerHTML = '';
+      root.style.display = 'none';
+      return;
+    }
+    if (mounted.arisFingerprint && mounted.arisFingerprint !== feedback.fingerprint) {
+      mounted.arisDeepDive = '';
+      mounted.arisDeepError = '';
+      mounted.arisDeepLoading = false;
+      mounted.arisRequestSeq = (mounted.arisRequestSeq || 0) + 1;
+    }
+    mounted.arisFingerprint = feedback.fingerprint;
+    root.style.display = 'block';
+    root.innerHTML = renderArisDealFeedback(feedback, {
+      loading: mounted.arisDeepLoading === true,
+      error: mounted.arisDeepError || '',
+      deepDive: mounted.arisDeepDive || '',
+    });
+  }
+
+  function paintDealBotNote() {
+    if (!mounted || typeof document === 'undefined') return;
+    var noteRoot = document.getElementById('deal-bot-note');
+    if (!noteRoot) return;
+    if (!mounted.activeDeal || !hasDealNote(mounted.dealNote)) {
+      noteRoot.innerHTML = '';
+      noteRoot.style.display = 'none';
+      return;
+    }
+    noteRoot.style.display = 'block';
+    noteRoot.innerHTML = renderDealNote({ note: mounted.dealNote });
   }
 
   function refreshDealNoteCallout() {
     if (!mounted || typeof document === 'undefined') return;
     paintDealScore();
-    var noteRoot = document.getElementById('deal-bot-note');
-    if (!noteRoot || noteRoot.style.display === 'none') return;
-    if (mounted.dealNote && (mounted.dealNote.body || mounted.dealNote.title)) return;
-    var snapshot = liveDealSnapshot(mounted.activeDeal);
-    var missing = missingDealInputs(snapshot);
-    noteRoot.innerHTML = renderDealNote({ missing: missing, dealType: snapshot.deal_type });
+    paintDealBotNote();
   }
 
   function getBuyBox() {
@@ -858,6 +1131,43 @@
     if (action === 'ask') copyText(prompts.ask, 'Deal prompt copied for your bot');
   }
 
+  async function requestArisDeepDive() {
+    if (!mounted || !mounted.activeDeal || typeof mounted.apiCall !== 'function') return;
+    var snapshot = liveDealSnapshot(mounted.activeDeal);
+    var feedback = arisDealFeedback(snapshot, mounted.buyBox);
+    if (!feedback) return;
+    var seq = (mounted.arisRequestSeq || 0) + 1;
+    mounted.arisRequestSeq = seq;
+    mounted.arisFingerprint = feedback.fingerprint;
+    mounted.arisDeepLoading = true;
+    mounted.arisDeepError = '';
+    paintArisFeedback();
+    try {
+      var text = await fetchArisDeepDive(mounted.apiCall, snapshot, mounted.buyBox);
+      if (!mounted || mounted.arisRequestSeq !== seq) return;
+      mounted.arisDeepLoading = false;
+      if (text) {
+        mounted.arisDeepDive = text;
+        mounted.arisDeepError = '';
+      } else {
+        mounted.arisDeepDive = '';
+        mounted.arisDeepError = 'ARIS deep dive is unavailable right now. The coaching take above still uses this deal\'s numbers and your Buy Box.';
+      }
+    } catch (err) {
+      if (!mounted || mounted.arisRequestSeq !== seq) return;
+      mounted.arisDeepLoading = false;
+      mounted.arisDeepDive = '';
+      mounted.arisDeepError = 'ARIS deep dive is unavailable right now. The coaching take above still uses this deal\'s numbers and your Buy Box.';
+    }
+    paintArisFeedback();
+  }
+
+  function onArisFeedbackClick(event) {
+    var btn = event.target.closest('[data-aris-deep]');
+    if (!btn || !mounted) return;
+    requestArisDeepDive();
+  }
+
   function onDealTypeChange() {
     if (!mounted) return;
     mounted.dealNumberDraft = collectDealNumbers();
@@ -883,12 +1193,22 @@
       numbersRoot.setAttribute('data-bound', '1');
       numbersRoot.addEventListener('input', onDealNumberInput);
     }
+    var arisRoot = document.getElementById('deal-aris-feedback-root');
+    if (arisRoot && !arisRoot.getAttribute('data-bound')) {
+      arisRoot.setAttribute('data-bound', '1');
+      arisRoot.addEventListener('click', onArisFeedbackClick);
+    }
   }
 
   async function showDeal(deal) {
     if (!mounted) return;
     mounted.activeDeal = deal || null;
     mounted.dealNote = null;
+    mounted.arisDeepDive = '';
+    mounted.arisDeepError = '';
+    mounted.arisDeepLoading = false;
+    mounted.arisFingerprint = '';
+    mounted.arisRequestSeq = (mounted.arisRequestSeq || 0) + 1;
     mounted.dealNumberDraft = deal ? Object.assign({}, nestedNumbers(deal), deal.deal_numbers || {}) : {};
     bindDealModal();
     var actions = document.getElementById('deal-bot-actions');
@@ -903,17 +1223,13 @@
       paintDealNumbers(currentDealType() || (deal && deal.deal_type) || 'wholesale', mounted.dealNumberDraft);
     }
     paintDealScore();
+    paintDealBotNote();
     if (!noteRoot) return;
     if (!deal) {
-      noteRoot.innerHTML = '';
-      noteRoot.style.display = 'none';
       paintDealScore();
+      paintDealBotNote();
       return;
     }
-    noteRoot.style.display = 'block';
-    var snapshot = liveDealSnapshot(deal);
-    paintDealScore();
-    noteRoot.innerHTML = renderDealNote({ missing: missingDealInputs(snapshot), dealType: snapshot.deal_type });
     var inboxItems = [];
     var activityItems = mounted.activityItems || [];
     var notes = [];
@@ -929,11 +1245,10 @@
       var noteData = await mounted.apiCall('crm-notes?deal_id=' + encodeURIComponent(deal.id));
       notes = noteData.notes || [];
     } catch (err) { notes = []; }
-    var note = latestDealNote({ deal: deal, inboxItems: inboxItems, activityItems: activityItems, notes: notes });
-    mounted.dealNote = note;
-    snapshot = liveDealSnapshot(deal);
+    if (mounted.activeDeal !== deal && (!mounted.activeDeal || mounted.activeDeal.id !== deal.id)) return;
+    mounted.dealNote = latestDealNote({ deal: deal, inboxItems: inboxItems, activityItems: activityItems, notes: notes });
     paintDealScore();
-    noteRoot.innerHTML = renderDealNote({ note: note, missing: missingDealInputs(snapshot), dealType: snapshot.deal_type });
+    paintDealBotNote();
   }
 
   function mount(options) {
@@ -948,6 +1263,11 @@
       activeDeal: null,
       dealNote: null,
       dealNumberDraft: {},
+      arisDeepDive: '',
+      arisDeepError: '',
+      arisDeepLoading: false,
+      arisFingerprint: '',
+      arisRequestSeq: 0,
     };
     bindDealModal();
     var strip = document.getElementById('command-center-root');
@@ -990,14 +1310,20 @@
     getBuyBox: getBuyBox,
     latestDealNote: latestDealNote,
     dealPrompts: dealPrompts,
+    arisDealFeedback: arisDealFeedback,
+    arisDeepDivePayload: arisDeepDivePayload,
+    parseArisDeepDive: parseArisDeepDive,
+    fetchArisDeepDive: fetchArisDeepDive,
     renderStrip: renderStrip,
     renderGuidedSetup: renderGuidedSetup,
     renderDealNote: renderDealNote,
     renderDealScoreCard: renderDealScoreCard,
     renderDealScorePill: renderDealScorePill,
+    renderArisDealFeedback: renderArisDealFeedback,
     renderDealActions: renderDealActions,
     renderDealNumbers: renderDealNumbers,
     collectDealNumbers: collectDealNumbers,
+    requestArisDeepDive: requestArisDeepDive,
     stepPayload: stepPayload,
     mount: mount,
     showSetup: showSetup,

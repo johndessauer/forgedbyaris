@@ -239,8 +239,8 @@ test('scoreDeal is strategy-aware, Buy Box aware, and locked until required numb
   assert.match(ui.renderDealScoreCard(locked), /Purchase Price, Repairs/);
   assert.match(ui.renderDealScoreCard(locked), /deal-score-card locked/);
   const readyNote = ui.renderDealNote({ missing: [] });
-  assert.match(readyNote, /Numbers are in for this deal/);
-  assert.equal(readyNote.includes('Add ARV'), false);
+  assert.equal(readyNote, '');
+  assert.equal(ui.renderDealNote({ missing: ['ARV', 'Purchase Price', 'Repairs'] }), '');
 
   const wholesaleStrong = ui.scoreDeal({
     deal_type: 'wholesale',
