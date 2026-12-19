@@ -88,7 +88,15 @@ test('homepage uses the locked operating-system positioning', () => {
   assert.match(index, /ARIS · The Brain/);
   assert.match(index, /Your AI/);
   assert.match(index, /Grok · Claude · ChatGPT · Gemini/);
-  assert.match(index, /Offers &amp; Needs You Inbox/);
+  assert.match(index, /Offers, LOIs and Follow-ups/);
+  assert.match(index, /Needs You inbox · your approval/);
+  assert.doesNotMatch(index, /Offers &amp; Needs You Inbox/);
+  assert.match(index, /class="home-works"/);
+  assert.match(index, /Works with/);
+  assert.match(index, /\+ any AI bot/);
+  assert.match(index, /I found the leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps/);
+  assert.doesNotMatch(index, /Found 4 Example pre-foreclosures/);
+  assert.match(index, /Overnight loop/);
   assert.match(index, /Portfolio &amp; What’s Next/);
   assert.match(index, /home-brain__mobile/);
   assert.match(index, /Active Market, Foreclosures, Divorce, Probate, Commercial/);
@@ -126,6 +134,14 @@ test('homepage strategy script swaps Example cards for every pill', () => {
   assert.match(js, /found by ChatGPT/);
   assert.match(js, /found by Gemini/);
   assert.match(js, /Saved to FORGE Command Center & Deal CRM/);
+  assert.match(js, /I found the leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps/);
+  assert.match(js, /I found the rental leads, and I'm sending them to ARIS/);
+  assert.match(js, /I found the fix-and-flip leads, and I'm sending them to ARIS/);
+  assert.match(js, /I found the wholesale leads, and I'm sending them to ARIS/);
+  assert.match(js, /I found the creative finance leads, and I'm sending them to ARIS/);
+  assert.match(js, /I found the commercial leads, and I'm sending them to ARIS/);
+  assert.doesNotMatch(js, /Found 4 Example pre-foreclosures/);
+  assert.doesNotMatch(js, /Example Deal Score/);
 });
 
 test('founding-member URLs 302 to Foundry registration', () => {
