@@ -57,9 +57,52 @@ test('homepage uses the locked operating-system positioning', () => {
   assert.match(index, /Pro-level real estate investing tools at a fraction of the cost/);
   assert.match(index, /Marcus T\./);
   assert.match(index, /Sarah K\./);
+  assert.match(index, /Leads That Move Forward While You Sleep/);
+  assert.match(index, /Your AI is the Worker Bee\. ARIS is the Brain\./);
+  assert.match(index, /Your AI · Worker Bee/);
+  assert.match(index, /Hunts leads · gathers docs · drafts offers/);
+  assert.match(index, /Grade · Coach/);
+  assert.match(index, /Active Market Listings/);
+  assert.match(index, /Pre-Foreclosures &amp; Foreclosures/);
+  assert.match(index, /Probate &amp; Inherited Properties/);
+  assert.match(index, /Absentee Owners &amp; Tired Landlords/);
+  assert.match(index, /Tax Delinquent \/ Vacant \/ Off-Market Commercial/);
+  assert.match(index, /Source &amp; Filter Leads/);
+  assert.match(index, /Analyze &amp; Grade \(0–100 Deal Score\)/);
+  assert.match(index, /Draft Offers &amp; Follow-Ups/);
+  assert.match(index, /Move Forward While You Sleep/);
+  assert.match(index, /You stay in control of final approvals before anything sends/);
+  assert.match(index, /Offer Drafted/);
+  assert.match(index, /ARIS Graded/);
+  assert.match(index, /Queued in Needs You/);
+  assert.match(index, /id="leads"/);
+  assert.match(index, /id="roadmap"/);
+  assert.match(index, /Built to Run the Entire Lifecycle/);
+  assert.match(index, /Real Estate Accounting/);
+  assert.match(index, /Property Management/);
+  assert.match(index, /Portfolio &amp; Entity Operations/);
+  assert.match(index, /Automated Closing &amp; Rehab Coordination/);
+  assert.match(index, /Coming Soon/);
+  assert.match(index, /On the Roadmap/);
+  assert.match(index, /id="aris-brain"/);
+  assert.match(index, /ARIS · The Brain/);
+  assert.match(index, /Your AI/);
+  assert.match(index, /Grok · Claude · ChatGPT · Gemini/);
+  assert.match(index, /Offers &amp; Needs You Inbox/);
+  assert.match(index, /Portfolio &amp; What’s Next/);
+  assert.match(index, /home-brain__mobile/);
+  assert.match(index, /Active Market, Foreclosures, Divorce, Probate, Commercial/);
   assert.doesNotMatch(index, /\$30,000 coaching/);
   assert.doesNotMatch(index, /foundry\.html|href="\/foundry"/);
   assert.doesNotMatch(index, /make money while you sleep/i);
+});
+
+test('homepage brain graphic respects reduced motion', () => {
+  const css = read('assets/home.css');
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(css, /home-brain-flow/);
+  assert.match(css, /home-brain-spin/);
+  assert.match(css, /\.home-brain__stage[\s\S]*aspect-ratio:\s*860 \/ 560/);
 });
 
 test('why-forge no longer shows the unfinished referral placeholder or membership prices', () => {
