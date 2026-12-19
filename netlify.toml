@@ -433,7 +433,8 @@
   timeout = 26
 
 # Attachment downloads mint a short-lived signed URL. Uploads arrive
-# through MCP as base64 and stay under the 4 MB file cap.
+# through MCP as base64 and stay under the 4 MB file cap. ARIS file
+# review extracts the attachment and waits on the same model window.
 [functions.agent-attachments]
   timeout = 26
 
