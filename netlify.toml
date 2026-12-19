@@ -314,6 +314,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/agent-attachments"
+  to = "/.netlify/functions/agent-attachments"
+  status = 200
+
+[[redirects]]
   from = "/api/agent-inbox/review"
   to = "/.netlify/functions/agent-inbox-review"
   status = 200
@@ -425,6 +430,11 @@
 
 # Property count previews can wait on PropertyRadar. Read tools only.
 [functions.mcp]
+  timeout = 26
+
+# Attachment downloads mint a short-lived signed URL. Uploads arrive
+# through MCP as base64 and stay under the 4 MB file cap.
+[functions.agent-attachments]
   timeout = 26
 
 [functions.mcp-tokens]

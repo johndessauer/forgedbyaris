@@ -355,12 +355,12 @@ test('forge_create_crm_deal is member-scoped, writes deal_numbers, and guards du
   assert.equal(events.some((row) => row.metadata && row.metadata.deal_id === allowed.payload.deal.id), true);
 });
 
-test('Bot Kit 1.3.0 documents the new Property Search and Deal CRM tools', () => {
-  assert.equal(kit.BOT_KIT_VERSION, '1.3.0');
+test('Bot Kit 1.4.0 documents the new Property Search and Deal CRM tools', () => {
+  assert.equal(kit.BOT_KIT_VERSION, '1.4.0');
   const script = kit.getInstallerScript();
   assert.match(script, /forge_count_properties/);
   assert.match(script, /forge_search_properties/);
   assert.match(script, /forge_create_crm_deal/);
-  assert.match(script, /kit_version":"1.3.0"/);
+  assert.match(script, /kit_version":"1.4.0"/);
   assert.equal(core.PAGE_SIZE, 25);
 });

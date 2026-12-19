@@ -10,13 +10,15 @@ const dataLib = require('./mcp-data');
 const skipTrace = require('./skip-trace-http');
 const inboxLib = require('./agent-inbox');
 const buyBoxLib = require('./buy-box');
+const attachLib = require('./agent-attachments');
+const attachService = require('./agent-attachments-service');
 const searchCore = require('./property-search-core');
 const { LEAD_CRITERIA } = require('./lead-criteria');
 
 const PLAY_IDS = Object.keys(LEAD_CRITERIA);
 const PROPERTY_TYPE_IDS = ['sfr', 'condo', 'townhome', 'multifamily', 'apartment', 'land', 'mobile', 'other'];
 
-const INSTRUCTIONS = 'FORGE connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, saved leads, saved deal analyses, the CRM, and the member\'s Investor Buy Box. Use forge_count_properties for a free $0 match count, then forge_search_properties to pull matching records within the member\'s daily Property Search cap. Save qualified leads into Deal CRM with forge_create_crm_deal. Owner contact returns a price quote only and does not run a lookup. Score every deal and write every LOI against the Buy Box from get_buy_box. You may save Buy Box fields during onboarding with update_buy_box. You may stage follow-up texts, emails, LOIs, offers, callback reminders, and lead notes into the member\'s Agent Inbox with stage_agent_action. Staging never sends a message. The member reviews those drafts in FORGE CRM. Use list_agent_inbox to see what was approved, edited, or rejected. You cannot email, text, mail, delete, change billing, or buy credits.';
+const INSTRUCTIONS = 'FORGE connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, saved leads, saved deal analyses, the CRM, and the member\'s Investor Buy Box. Use forge_count_properties for a free $0 match count, then forge_search_properties to pull matching records within the member\'s daily Property Search cap. Save qualified leads into Deal CRM with forge_create_crm_deal. Owner contact returns a price quote only and does not run a lookup. Score every deal and write every LOI against the Buy Box from get_buy_box. You may save Buy Box fields during onboarding with update_buy_box. You may stage follow-up texts, emails, LOIs, offers, callback reminders, and lead notes into the member\'s Agent Inbox with stage_agent_action. Staging never sends a message. You may attach PDFs, images, spreadsheets, Word docs, and text files to an Agent Inbox item or Deal CRM deal with forge_upload_attachment, or include up to 3 files on stage_agent_action. The member reviews those drafts in FORGE CRM. Use list_agent_inbox and forge_list_attachments to see what was approved, edited, rejected, or attached. You cannot email, text, mail, delete, change billing, or buy credits.';
 
 function toolDef(name, description, properties, required, readOnly) {
   return {
@@ -127,9 +129,35 @@ const TOOL_DEFS = [
     draft_subject: { type: 'string' },
     draft_body: { type: 'string', description: 'Full draft the member will review. Required.' },
     metadata: { type: 'object', description: 'Optional extra fields. Keep it small.' },
+    deal_id: { type: 'string', description: 'Optional Deal CRM deal to link this draft and any inline attachments to.' },
+    attachments: {
+      type: 'array',
+      description: 'Optional files to attach to the staged draft. Max 3 files and 4 MB total. Each item needs file_name, mime_type, and content_base64.',
+      items: {
+        type: 'object',
+        properties: {
+          file_name: { type: 'string' },
+          mime_type: { type: 'string' },
+          content_base64: { type: 'string' },
+        },
+        required: ['file_name', 'mime_type', 'content_base64'],
+      },
+    },
   }, ['action_type', 'title', 'draft_body'], false),
   toolDef('list_agent_inbox', 'Read this member\'s Agent Inbox. Use it to see which drafts are still pending and which were approved, edited, or rejected. Does not send anything.', {
     status: { type: 'string', description: 'pending, reviewed, or all. Default all.' },
+    limit: { type: 'integer', description: 'How many rows to return. 1 to 50. Default 25.' },
+  }),
+  toolDef('forge_upload_attachment', 'Upload a file and attach it to this member\'s Agent Inbox item, Deal CRM deal, or both. Allowed types: PDF, PNG, JPG, WEBP, CSV, XLSX, DOCX, TXT, MD. Max 4 MB. Does not send anything.', {
+    file_name: { type: 'string', description: 'Original file name, including extension.' },
+    mime_type: { type: 'string', description: 'MIME type that matches the extension.' },
+    content_base64: { type: 'string', description: 'Base64-encoded file bytes. Max 4 MB decoded.' },
+    inbox_item_id: { type: 'string', description: 'Agent Inbox item id. Required unless deal_id is set.' },
+    deal_id: { type: 'string', description: 'Deal CRM deal id. Required unless inbox_item_id is set.' },
+  }, ['file_name', 'mime_type', 'content_base64'], false),
+  toolDef('forge_list_attachments', 'List this member\'s Agent Inbox or Deal CRM attachments. Metadata only. Does not return file bytes.', {
+    inbox_item_id: { type: 'string', description: 'Optional Agent Inbox item id.' },
+    deal_id: { type: 'string', description: 'Optional Deal CRM deal id.' },
     limit: { type: 'integer', description: 'How many rows to return. 1 to 50. Default 25.' },
   }),
   toolDef('get_buy_box', 'Read this member\'s saved Market, Strategy, Buy Box rules, bot name, and Guided Setup completion so you can score every deal and write every LOI against their exact criteria.', {}),
@@ -471,6 +499,18 @@ function inboxUnavailable() {
   return { isError: true, data: { error: inboxLib.MISSING_TABLES_MESSAGE, code: 'unavailable' } };
 }
 
+function attachmentsUnavailable() {
+  return { isError: true, data: { error: attachLib.MISSING_TABLES_MESSAGE, code: 'unavailable' } };
+}
+
+function attachmentFailure(err) {
+  if (err && (err.missingTables || attachLib.isMissingRelation(err))) return attachmentsUnavailable();
+  if (err && err.name === 'AttachmentError') {
+    return { isError: true, data: { error: err.message, code: err.code || 'invalid' } };
+  }
+  throw err;
+}
+
 function buyBoxUnavailable() {
   return { isError: true, data: { error: buyBoxLib.MISSING_TABLE_MESSAGE, code: 'unavailable' } };
 }
@@ -529,6 +569,21 @@ async function stageAgentAction(ctx, args) {
   if (!ctx.agentStore || !ctx.agentStore.stageItem) return inboxUnavailable();
   const cleaned = inboxLib.cleanStageInput(args);
   if (cleaned.error) return { isError: true, data: { error: cleaned.error, code: 'invalid' } };
+  const dealIdRaw = args && (args.deal_id || args.dealId);
+  const dealCheck = attachLib.cleanUuid(dealIdRaw, 'deal_id');
+  if (dealCheck.error) return { isError: true, data: { error: dealCheck.error, code: 'invalid' } };
+  const stagedFiles = attachLib.validateStageAttachments(args && args.attachments);
+  if (stagedFiles.error) return { isError: true, data: { error: stagedFiles.error, code: 'invalid' } };
+  if (stagedFiles.value.length && (!ctx.attachmentStore)) return attachmentsUnavailable();
+  if (dealCheck.value) {
+    try {
+      await attachService.assertDealOwner(ctx.attachmentStore, ctx.data, ctx.memberId, dealCheck.value);
+    } catch (err) {
+      return attachmentFailure(err);
+    }
+  }
+  const metadata = Object.assign({}, cleaned.value.metadata);
+  if (dealCheck.value) metadata.deal_id = dealCheck.value;
   const item = await ctx.agentStore.stageItem({
     memberId: ctx.memberId,
     tokenId: ctx.token && ctx.token.id,
@@ -540,17 +595,33 @@ async function stageAgentAction(ctx, args) {
     propertyAddress: cleaned.value.propertyAddress,
     draftSubject: cleaned.value.draftSubject,
     draftBody: cleaned.value.draftBody,
-    metadata: cleaned.value.metadata,
+    metadata: metadata,
   });
+  let attachments = [];
+  if (stagedFiles.value.length) {
+    try {
+      attachments = await attachService.uploadMany({
+        store: ctx.attachmentStore,
+        agentStore: ctx.agentStore,
+        data: ctx.data,
+        memberId: ctx.memberId,
+        files: stagedFiles.value,
+        inboxItemId: item.id,
+        dealId: dealCheck.value,
+      });
+    } catch (err) {
+      return attachmentFailure(err);
+    }
+  }
   try {
     await ctx.agentStore.logEvent({
       memberId: ctx.memberId,
       tokenId: ctx.token && ctx.token.id,
       eventType: 'draft',
       title: inboxLib.stageActivityTitle(item),
-      detail: 'Waiting in Agent Inbox',
+      detail: attachments.length ? ('Waiting in Agent Inbox with ' + attachments.length + ' file' + (attachments.length === 1 ? '' : 's')) : 'Waiting in Agent Inbox',
       inboxItemId: item.id,
-      metadata: { action_type: item.action_type, status: 'pending' },
+      metadata: { action_type: item.action_type, status: 'pending', deal_id: dealCheck.value || null, attachment_count: attachments.length },
     });
   } catch (err) {
     console.error('agent inbox activity log failed', err && err.message);
@@ -558,7 +629,8 @@ async function stageAgentAction(ctx, args) {
   return {
     isError: false,
     data: {
-      item: item,
+      item: Object.assign({}, item, { attachments: attachments }),
+      attachments: attachments,
       sent: false,
       note: 'Draft staged in Agent Inbox. Nothing was sent. The member must approve it in FORGE CRM.',
     },
@@ -570,7 +642,11 @@ async function listAgentInbox(ctx, args) {
   const filter = inboxLib.cleanListStatus(args.status);
   if (filter.error) return { isError: true, data: { error: filter.error, code: 'invalid' } };
   const limit = dataLib.clampLimit(args.limit, 25);
-  const items = await ctx.agentStore.listInbox(ctx.memberId, filter.value, limit);
+  const items = await attachService.attachToInboxItems(
+    ctx.attachmentStore,
+    ctx.memberId,
+    await ctx.agentStore.listInbox(ctx.memberId, filter.value, limit)
+  );
   const pendingCount = await ctx.agentStore.countPending(ctx.memberId);
   return {
     isError: false,
@@ -581,6 +657,74 @@ async function listAgentInbox(ctx, args) {
       note: 'These drafts stay in FORGE until the member approves, edits, or rejects them. This tool does not send messages.',
     },
   };
+}
+
+async function uploadAttachment(ctx, args) {
+  if (!ctx.attachmentStore) return attachmentsUnavailable();
+  try {
+    const attachment = await attachService.uploadFromArgs({
+      store: ctx.attachmentStore,
+      agentStore: ctx.agentStore,
+      data: ctx.data,
+      memberId: ctx.memberId,
+      args: args,
+    });
+    await logActivity(ctx, {
+      memberId: ctx.memberId,
+      tokenId: ctx.token && ctx.token.id,
+      eventType: 'attachment',
+      title: inboxLib.clip('Attached ' + attachment.file_name, inboxLib.LIMITS.activityTitle),
+      detail: inboxLib.clip(
+        (attachment.inbox_item_id ? 'Agent Inbox' : 'Deal CRM') + ' · ' + attachLib.formatBytes(attachment.size_bytes),
+        inboxLib.LIMITS.activityDetail
+      ),
+      inboxItemId: attachment.inbox_item_id,
+      metadata: {
+        source: 'forge_upload_attachment',
+        attachment_id: attachment.id,
+        inbox_item_id: attachment.inbox_item_id,
+        deal_id: attachment.deal_id,
+        file_name: attachment.file_name,
+        size_bytes: attachment.size_bytes,
+      },
+    });
+    return {
+      isError: false,
+      data: {
+        uploaded: true,
+        attachment: {
+          id: attachment.id,
+          file_name: attachment.file_name,
+          mime_type: attachment.mime_type,
+          size_bytes: attachment.size_bytes,
+          inbox_item_id: attachment.inbox_item_id,
+          deal_id: attachment.deal_id,
+          created_at: attachment.created_at,
+        },
+      },
+    };
+  } catch (err) {
+    return attachmentFailure(err);
+  }
+}
+
+async function listAttachments(ctx, args) {
+  if (!ctx.attachmentStore) return attachmentsUnavailable();
+  const inbox = attachLib.cleanUuid(args.inbox_item_id || args.inboxItemId, 'inbox_item_id');
+  if (inbox.error) return { isError: true, data: { error: inbox.error, code: 'invalid' } };
+  const deal = attachLib.cleanUuid(args.deal_id || args.dealId, 'deal_id');
+  if (deal.error) return { isError: true, data: { error: deal.error, code: 'invalid' } };
+  try {
+    if (inbox.value) await attachService.assertInboxOwner(ctx.agentStore, ctx.memberId, inbox.value);
+    if (deal.value) await attachService.assertDealOwner(ctx.attachmentStore, ctx.data, ctx.memberId, deal.value);
+    const items = await ctx.attachmentStore.list(ctx.memberId, {
+      inboxItemId: inbox.value,
+      dealId: deal.value,
+    }, attachLib.clampLimit(args.limit));
+    return { isError: false, data: { items: items } };
+  } catch (err) {
+    return attachmentFailure(err);
+  }
 }
 
 async function callTool(name, args, ctx) {
@@ -647,13 +791,20 @@ async function callTool(name, args, ctx) {
     if (name === 'forge_quote_owner_contact') return quoteOwner(ctx, args);
     if (name === 'stage_agent_action') return await stageAgentAction(ctx, clean);
     if (name === 'list_agent_inbox') return await listAgentInbox(ctx, clean);
+    if (name === 'forge_upload_attachment') return await uploadAttachment(ctx, clean);
+    if (name === 'forge_list_attachments') return await listAttachments(ctx, clean);
     if (name === 'get_buy_box') return await getBuyBox(ctx);
     if (name === 'update_buy_box') return await updateBuyBox(ctx, clean);
   } catch (err) {
-    if (err && (err.missingTables || inboxLib.isMissingRelation(err) || buyBoxLib.isMissingRelation(err))) {
-      const message = buyBoxLib.isMissingRelation(err) && !(err && err.message === inboxLib.MISSING_TABLES_MESSAGE)
-        ? buyBoxLib.MISSING_TABLE_MESSAGE
-        : inboxLib.MISSING_TABLES_MESSAGE;
+    if (err && err.name === 'AttachmentError') {
+      return { isError: true, data: { error: err.message, code: err.code || 'invalid' } };
+    }
+    if (err && (err.missingTables || inboxLib.isMissingRelation(err) || buyBoxLib.isMissingRelation(err) || attachLib.isMissingRelation(err))) {
+      const message = attachLib.isMissingRelation(err) && err.message === attachLib.MISSING_TABLES_MESSAGE
+        ? attachLib.MISSING_TABLES_MESSAGE
+        : (buyBoxLib.isMissingRelation(err) && !(err && err.message === inboxLib.MISSING_TABLES_MESSAGE)
+          ? buyBoxLib.MISSING_TABLE_MESSAGE
+          : inboxLib.MISSING_TABLES_MESSAGE);
       return { isError: true, data: { error: err.missingTables && err.message ? err.message : message, code: 'unavailable' } };
     }
     console.error('mcp tool failed', name, err && err.message);

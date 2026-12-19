@@ -470,7 +470,7 @@ test('CRM render escapes draft HTML and the page wires the new tabs', () => {
   assert.match(toml, /from = "\/api\/agent-inbox\/review"/);
   assert.match(toml, /from = "\/api\/agent-activity"/);
 
-  assert.equal(kit.BOT_KIT_VERSION, '1.3.0');
+  assert.equal(kit.BOT_KIT_VERSION, '1.4.0');
   assert.match(kit.getInstallerScript(), /stage_agent_action/);
   assert.equal(ui.badgeText(0), '');
   assert.equal(ui.badgeText(3), '3');

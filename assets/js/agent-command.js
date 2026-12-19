@@ -65,6 +65,41 @@
     return ICONS[eventType] || ICONS.lookup;
   }
 
+  function formatBytes(size) {
+    var n = Number(size) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function fileBadge(file) {
+    var name = String((file && (file.file_name || file.fileName)) || '');
+    var mime = String((file && (file.mime_type || file.mimeType)) || '');
+    var ext = name.split('.').pop().toLowerCase();
+    if (ext === 'pdf' || mime === 'application/pdf') return 'PDF';
+    if (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' || mime.indexOf('image/') === 0) return 'IMG';
+    if (ext === 'csv' || ext === 'xlsx') return 'SHEET';
+    if (ext === 'docx') return 'DOC';
+    if (ext === 'md') return 'MD';
+    return 'TXT';
+  }
+
+  function renderAttachments(files) {
+    var list = Array.isArray(files) ? files : [];
+    if (!list.length) return '';
+    var html = '<div class="inbox-attachments">';
+    list.forEach(function (file) {
+      html += '<button type="button" class="attach-chip" data-inbox="download" data-attachment-id="' + esc(file.id) + '">';
+      html += '<span class="attach-badge">' + esc(fileBadge(file)) + '</span>';
+      html += '<span class="attach-name">' + esc(file.file_name || file.fileName || 'file') + '</span>';
+      html += '<span class="attach-size">' + esc(formatBytes(file.size_bytes || file.sizeBytes)) + '</span>';
+      html += '<span class="attach-dl">Download</span>';
+      html += '</button>';
+    });
+    html += '</div>';
+    return html;
+  }
+
   function renderInbox(state) {
     var s = state || {};
     var items = s.items || [];
@@ -113,6 +148,7 @@
       if (header) html += '<div class="inbox-meta">' + esc(header) + '</div>';
       if (item.draft_subject) html += '<div class="inbox-subject">Subject: ' + esc(item.draft_subject) + '</div>';
       html += '<div class="inbox-body">' + esc(item.draft_body || '') + '</div>';
+      html += renderAttachments(item.attachments);
       if (pending) {
         html += '<div class="inbox-edit">';
         html += '<label class="form-label" for="inbox-subject-' + esc(item.id) + '">Subject</label>';
@@ -274,6 +310,24 @@
     return data;
   }
 
+  async function downloadAttachment(id) {
+    if (!mounted || !id) return;
+    try {
+      var data = await mounted.apiCall('agent-attachments?action=download&id=' + encodeURIComponent(id));
+      if (!data || !data.url) throw new Error('Download link missing');
+      var link = document.createElement('a');
+      link.href = data.url;
+      link.download = data.file_name || 'attachment';
+      link.rel = 'noopener';
+      link.target = '_blank';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      if (mounted.showToast) mounted.showToast(err.message || 'Could not download that file', true);
+    }
+  }
+
   function copyDraft(card) {
     var body = card.querySelector('.inbox-body');
     var subject = card.querySelector('.inbox-subject');
@@ -302,6 +356,10 @@
     var id = card.getAttribute('data-id');
     if (action === 'copy') {
       copyDraft(card);
+      return;
+    }
+    if (action === 'download') {
+      downloadAttachment(btn.getAttribute('data-attachment-id'));
       return;
     }
     if (action === 'edit') {
@@ -366,6 +424,7 @@
     POLL_MS: POLL_MS,
     esc: esc,
     renderInbox: renderInbox,
+    renderAttachments: renderAttachments,
     renderActivity: renderActivity,
     badgeText: badgeText,
     formatWhen: formatWhen,
