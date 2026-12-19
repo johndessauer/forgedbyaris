@@ -81,6 +81,22 @@
     return null;
   }
 
+  function verifyApi() {
+    var g = typeof globalThis !== 'undefined' ? globalThis : {};
+    if (g.ForgeMemberVerify) return g.ForgeMemberVerify;
+    if (typeof require === 'function') {
+      try { return require('./member-verify-email.js'); }
+      catch (err) { return null; }
+    }
+    return null;
+  }
+
+  function noteEmailResult(button, payload) {
+    var verify = verifyApi();
+    if (!verify || typeof verify.attachUnverifiedHelp !== 'function') return;
+    verify.attachUnverifiedHelp(button, payload);
+  }
+
   function esc(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -319,15 +335,18 @@
       var mail = emailApi();
       if (!mail) return;
       mail.paintEmailButton(button, { state: 'sending' });
+      noteEmailResult(button, null);
       try {
         var token = await authToken();
         if (!token) {
           mail.paintEmailButton(button, { state: 'error', error: 'Log in again, then try Email me.' });
+          noteEmailResult(button, null);
           return;
         }
         var payload = mail.payloadFromText(text, docType);
         if (payload.error) {
           mail.paintEmailButton(button, { state: 'error', error: payload.error });
+          noteEmailResult(button, null);
           return;
         }
         var res = await fetch('/api/aris-email-self', {
@@ -342,11 +361,14 @@
         try { data = await res.json(); } catch (err) { data = {}; }
         if (!res.ok || !data.ok) {
           mail.paintEmailButton(button, { state: 'error', error: data.error || 'Could not send' });
+          noteEmailResult(button, data);
           return;
         }
         mail.paintEmailButton(button, { state: 'sent', email: data.to });
+        noteEmailResult(button, null);
       } catch (err) {
         mail.paintEmailButton(button, { state: 'error', error: 'Could not send' });
+        noteEmailResult(button, null);
       }
     }
 
