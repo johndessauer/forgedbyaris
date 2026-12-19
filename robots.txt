@@ -15,6 +15,7 @@ Disallow: /webinar/
 Disallow: /foundry
 Disallow: /foundry.html
 Disallow: /founding-member.html
+Disallow: /founding-member
 Disallow: /profile.html
 Disallow: /connect-bot.html
 Disallow: /connect-bot

@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FORGE — Where Empires Are Forged</title>
+<title>FORGE — Your AI. One Coach. One Operating System.</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<meta name="description" content="The AI platform that delivers everything a $30,000 real estate coaching program sells — available 24/7, for a fraction of the cost.">
+<meta name="description" content="Your AI. One Coach. One Operating System. Connect Grok Bot (or any bot) to FORGE, with ARIS as your AI coach and live Group Coaching included.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/home.css">
 <link rel="stylesheet" href="assets/sales-chat.css">
 <script src="/assets/js/meta-pixel.js"></script>
 <!-- GHL chat widget — homepage ONLY. Do not add to any other page or add
@@ -18,13 +19,13 @@
 <script src="https://widgets.leadconnectorhq.com/loader.js" data-resources-url="https://widgets.leadconnectorhq.com/chat-widget/loader.js" data-widget-id="6a99cd6339356933b8f9c526" data-source="WEB_USER"></script>
 <script src="/assets/js/ref-capture.js"></script>
 </head>
-<body>
+<body class="home-page">
 
 <div id="announcement-bar" class="announcement-bar" role="region" aria-label="Current promotions">
   <div class="announcement-bar__row" data-announcement-id="group-coaching-weekly">
     <div class="announcement-bar__inner">
       <p class="announcement-bar__text" id="coachingAnnouncementText">LIVE Group Coaching every week.</p>
-      <a class="announcement-bar__cta" id="coachingAnnouncementCta" href="/education.html#group-coaching">Watch Replays &rarr;</a>
+      <a class="announcement-bar__cta" id="coachingAnnouncementCta" href="/webinar/register">Join the Next Foundry Training &rarr;</a>
     </div>
     <button type="button" class="announcement-bar__close" aria-label="Dismiss group coaching announcement">&times;</button>
   </div>
@@ -61,217 +62,295 @@
         <button type="button" role="menuitem" id="navSupportChat">Support</button>
       </div>
     </div>
-    <a href="login.html" class="site-nav__login">Member Log-In &rarr;</a>
+    <a href="login.html" class="site-nav__login">Member Login</a>
+    <a href="/webinar/register" class="site-nav__reserve" data-cta="webinar">Reserve Your Spot</a>
   </div>
 </nav>
 
-<!-- ================= HERO ================= -->
-<div class="wrap hero">
-  <div class="hero__copy">
-    <div class="eyebrow">AI-Driven Real Estate Execution</div>
-    <h1 class="display">WHERE <span style="color:var(--gold)">EMPIRES</span><br>ARE FORGED</h1>
-    <div class="hero__lede">The AI platform that delivers everything a $30,000 real estate coaching program sells &mdash; available 24/7, in your pocket, for a fraction of the cost.</div>
-    <div class="hero__quote">&ldquo;Every competitor sells hope. We sell execution in a pocket.&rdquo;</div>
-    <div class="btn-row">
-      <a href="/webinar/register?src=site" class="btn btn-primary" data-cta="webinar">THE FOUNDRY &mdash; RESERVE YOUR SPOT</a>
-      <a href="#" class="btn btn-secondary" data-cta="demo">BOOK A 1:1 DEMO</a>
+<section class="home-section home-section--dark home-hero">
+  <div class="home-wrap">
+    <div class="home-hero__intro">
+      <div class="home-kicker">The Real Estate Investing Operating System for Your AI</div>
+      <h1>
+        <span>Your AI.</span>
+        <span>One Coach.</span>
+        <span>One Operating System.</span>
+      </h1>
+      <p class="home-hero__sub">Connect your Grok Bot (or Claude, ChatGPT, or any AI bot) straight into FORGE. ARIS is your AI coach and real estate deal analyst inside the hub, your bot is your 24/7 operator bringing residential and commercial real estate deals back to your Command Center, and live Group Coaching keeps real people in your corner.</p>
+      <div class="home-cta-row">
+        <a href="/webinar/register" class="home-btn home-btn--primary" data-cta="webinar">Reserve Your Foundry Spot</a>
+        <a href="/book" class="home-btn home-btn--ghost" data-cta="demo">Book a Walkthrough</a>
+        <span class="home-badge">+ Live Group Coaching Included</span>
+      </div>
     </div>
-    <div class="hero__note">Live product. Real tools. No sales pitch.</div>
-       <div class="hero__tagline">FORGE is the AI operating system for real estate investors &mdash; coaching, underwriting, negotiation, and capital, all built to execute.</div>
-  </div>
 
-  <div class="hero__panel">
-        <div class="aris-panel" id="arisDemo">
-      <div class="aris-panel__head">
-        <div class="aris-panel__dot"></div><div class="aris-panel__dot"></div><div class="aris-panel__dot"></div>
-        <div class="aris-panel__label">ARIS AI COACH</div>
-      </div>
-           <div class="aris-bubble" id="arisQuestion"><span class="aris-type-text">Is this triplex a good BRRRR candidate at $214K?</span><span class="aris-cursor"></span></div>
-      <div class="aris-bubble aris-bubble--reply" id="arisReply">
-        <span class="aris-typing-dots"><span></span><span></span><span></span></span><span class="aris-type-text">Ran the numbers &mdash; 78% ARV, rents support a 1.31 DSCR post-refi. Comps and rehab estimate below.</span><span class="aris-cursor"></span>
-      </div>
-      <div class="aris-stats" id="arisStats">
-        <div class="aris-stat"><div class="aris-stat__num" data-value="78" data-suffix="%">78%</div><div class="aris-stat__label">ARV RATIO</div></div>
-        <div class="aris-stat"><div class="aris-stat__num" data-value="1.31" data-decimals="2">1.31</div><div class="aris-stat__label">DSCR</div></div>
-        <div class="aris-stat"><div class="aris-stat__num" data-value="41" data-prefix="$" data-suffix="K">$41K</div><div class="aris-stat__label">REHAB EST.</div></div>
-      </div>
-      <div class="aris-disclaimer">Illustrative example for demonstration only — not an actual deal, and not a guarantee of results. Individual outcomes vary.</div>
+    <div class="home-strategy" role="tablist" aria-label="Example investing strategies">
+      <button type="button" class="home-strategy__pill" role="tab" id="tab-rentals" aria-controls="hero-showcase" aria-selected="false" data-strategy="rentals">Rentals</button>
+      <button type="button" class="home-strategy__pill" role="tab" id="tab-flip" aria-controls="hero-showcase" aria-selected="false" data-strategy="flip">Fix &amp; Flip</button>
+      <button type="button" class="home-strategy__pill" role="tab" id="tab-wholesale" aria-controls="hero-showcase" aria-selected="false" data-strategy="wholesale">Wholesaling</button>
+      <button type="button" class="home-strategy__pill is-active" role="tab" id="tab-prefore" aria-controls="hero-showcase" aria-selected="true" data-strategy="prefore">Pre-Foreclosures</button>
+      <button type="button" class="home-strategy__pill" role="tab" id="tab-creative" aria-controls="hero-showcase" aria-selected="false" data-strategy="creative">Creative Finance</button>
+      <button type="button" class="home-strategy__pill" role="tab" id="tab-commercial" aria-controls="hero-showcase" aria-selected="false" data-strategy="commercial">Commercial</button>
     </div>
-  </div>
-</div>
 
-<!-- ================= TOOLS GRID ================= -->
-<div id="tools" class="section bg-light">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">The Platform</div>
-      <h2 class="display">ELEVEN TOOLS. ONE AI PARTNER.</h2>
-      <p>And this is just some of what FORGE can do.</p>
-    </div>
-    <div class="tools-layout">
-    <div class="tools-screenshot">
-      <div class="screenshot-stack">
-        <div class="browser-frame browser-frame--back">
-          <div class="browser-frame__bar"><span></span><span></span><span></span></div>
-          <img src="assets/dashboard-screenshot.png" alt="FORGE member dashboard">
+    <div class="home-showcase" id="hero-showcase" role="tabpanel" aria-labelledby="tab-prefore">
+      <article class="home-cc" aria-label="Example FORGE Command Center preview">
+        <div class="home-cc__bar">
+          <div class="home-cc__dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="home-cc__title">FORGE Command Center</div>
+          <span class="home-example">Example</span>
         </div>
-        <div class="browser-frame browser-frame--front">
-          <div class="browser-frame__bar"><span></span><span></span><span></span></div>
-          <img src="assets/deal-analyzer-screenshot.png" alt="FORGE Deal Analyzer">
+        <div class="home-cc__body">
+          <div class="home-cc__kicker">Needs You Inbox</div>
+          <div class="home-deal">
+            <div class="home-score" aria-hidden="true">
+              <svg viewBox="0 0 92 92">
+                <circle cx="46" cy="46" r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
+                <circle id="heroScoreRing" cx="46" cy="46" r="38" fill="none" stroke="#f5c84c" stroke-width="8" stroke-linecap="round" stroke-dasharray="205 239"/>
+              </svg>
+              <div class="home-score__label"><strong id="heroScore">86</strong><span id="heroGrade">A / 100</span></div>
+            </div>
+            <div>
+              <h3 id="heroDealTitle">1842 Maple Ave · Pre-foreclosure</h3>
+              <p class="home-deal__meta" id="heroDealMeta">Example real estate deal · 3 bed / 2 bath · Ask $289,000 · found by Grok Bot</p>
+              <div class="home-numbers" id="heroNumbers">
+                <div><span>Equity</span><strong>42%</strong></div>
+                <div><span>Ask</span><strong>$289,000</strong></div>
+                <div><span>Play</span><strong>Pre-foreclosure</strong></div>
+              </div>
+              <div class="home-chip-row">
+                <span class="home-chip" id="heroScoreChip">Deal Score 86 / A</span>
+                <span class="home-chip" id="heroDocChip">PDF · inspection-notes.pdf</span>
+                <span class="home-chip" id="heroFoundChip">found by Grok Bot</span>
+              </div>
+              <div class="home-deal__actions">
+                <button type="button" class="home-mini-btn home-mini-btn--ghost">Ask ARIS</button>
+                <button type="button" class="home-mini-btn home-mini-btn--gold">Approve</button>
+              </div>
+              <p class="home-saved" id="heroSaved">Saved to FORGE Deal CRM</p>
+            </div>
+          </div>
+          <p class="home-cc__note">Illustrative Example only — not a live listing, not a FORGE Cast appraisal, and not a guarantee of results. A FORGE ARV is an estimate from recorded sales, not an appraisal.</p>
+        </div>
+      </article>
+
+      <article class="home-chat" aria-label="Example AI conversation">
+        <div class="home-chat__bar">
+          <div>
+            <div class="home-chat__who" id="heroBotName">Grok Bot</div>
+            <div class="home-chat__role">Connected operator · Example</div>
+          </div>
+          <span class="home-example">Example</span>
+        </div>
+        <div class="home-chat__thread">
+          <div class="home-chat__bubble home-chat__bubble--you">
+            <small>You</small>
+            <p id="heroPrompt">Find 4 pre-foreclosures under $400k in my market</p>
+          </div>
+          <div class="home-chat__bubble home-chat__bubble--bot">
+            <small id="heroBotLabel">Grok Bot · Just now</small>
+            <p id="heroReply">Found 4 Example pre-foreclosures under $400k. Top match: 1842 Maple Ave, Deal Score 86 / A. I attached the inspection PDF for Ask ARIS.</p>
+          </div>
+        </div>
+        <div class="home-chat__status" id="heroStatus">Saved to FORGE Command Center &amp; Deal CRM</div>
+      </article>
+    </div>
+
+    <div class="home-bridge" aria-label="FORGE works with connected AI bots">
+      <div class="home-bridge__grid">
+        <div>
+          <div class="home-bridge__label">Inside FORGE</div>
+          <div class="home-pills">
+            <span class="home-pill">Property Search (20 Plays)</span>
+            <span class="home-pill">Guided Buy Box</span>
+            <span class="home-pill">Deal CRM &amp; 0–100 Score</span>
+            <span class="home-pill">ARIS Coach</span>
+            <span class="home-pill">Group Coaching</span>
+          </div>
+        </div>
+        <div class="home-bridge__center">FORGE · Live Bot Tools →</div>
+        <div>
+          <div class="home-bridge__label">Works with</div>
+          <div class="home-pills">
+            <span class="home-pill">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1.7 3.4 3.4 5.1 6.8 6.8-3.4 1.7-5.1 3.4-6.8 6.8-1.7-3.4-3.4-5.1-6.8-6.8C8.6 7.3 10.3 5.6 12 2.2zm0 8.4c.9 1.8 1.8 2.7 3.6 3.6-1.8.9-2.7 1.8-3.6 3.6-.9-1.8-1.8-2.7-3.6-3.6 1.8-.9 2.7-1.8 3.6-3.6z"/></svg>
+              Grok
+            </span>
+            <span class="home-pill">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 13.7 8l5.8.2-4.6 3.5 1.6 5.6L12 14.6 7.5 17.3l1.6-5.6L4.5 8.2 10.3 8 12 2.5zm0 6.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z"/></svg>
+              Claude
+            </span>
+            <span class="home-pill">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c1.3 0 2.4.5 3.3 1.3l2.4-1.4 1.2 2.1-2.3 1.3c.3.7.4 1.4.4 2.2v.6l2.3 1.3-1.2 2.1-2.4-1.4A4.7 4.7 0 0 1 12 16.6c-1.3 0-2.4-.5-3.3-1.3l-2.4 1.4-1.2-2.1 2.3-1.3A4.8 4.8 0 0 1 7 10.5v-.6L4.7 8.6l1.2-2.1 2.4 1.4A4.7 4.7 0 0 1 12 2.4zm0 3.2A2.5 2.5 0 0 0 9.5 8v.6A2.5 2.5 0 0 0 12 11.1 2.5 2.5 0 0 0 14.5 8.6V8A2.5 2.5 0 0 0 12 5.6zM8.8 17.2 12 19l3.2-1.8 1.2 2.1L12 21.6 7.6 19.3l1.2-2.1z"/></svg>
+              ChatGPT
+            </span>
+            <span class="home-pill">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 13.8 9l6.8 1.8-6.8 1.8L12 19.4 10.2 12.6 3.4 10.8 10.2 9 12 2.2zm0 6.3L11.2 11 8.7 11.7 11.2 12.4 12 15.1l.8-2.7 2.5-.7-2.5-.7L12 8.5z"/></svg>
+              Gemini
+            </span>
+          </div>
         </div>
       </div>
-      <div class="tools-screenshot__caption">Your FORGE Dashboard &amp; Deal Analyzer</div>
+    </div>
+  </div>
+</section>
 
-      <div class="screenshot-stack screenshot-stack--second">
-        <div class="browser-frame browser-frame--back">
-          <div class="browser-frame__bar"><span></span><span></span><span></span></div>
-          <img src="assets/property-search-screenshot.png" alt="FORGE Property Search">
+<section class="home-section home-section--light">
+  <div class="home-wrap">
+    <div class="home-section__head home-section__head--center">
+      <div class="home-kicker">The relationship</div>
+      <h2>Three Roles. One System.</h2>
+      <p class="home-section__lede">FORGE is the hub. ARIS is the coach inside it. Your Grok Bot (or any bot) is the operator that works residential and commercial real estate deals while you sleep. Unlike a pure data hub with no built-in coach, FORGE gives you the operating system for your AI, plus ARIS built right inside FORGE, plus live Group Coaching.</p>
+    </div>
+    <div class="home-cards-3">
+      <article class="home-card">
+        <div class="home-card__icon">01</div>
+        <h3>FORGE — The Operating System (The Hub)</h3>
+        <p>Live Property Search across 20 motivated-seller plays, Saved Searches, Guided Investor Buy Box, Deal CRM, and Lender Directory — for residential and commercial real estate deals.</p>
+      </article>
+      <article class="home-card">
+        <div class="home-card__icon">02</div>
+        <h3>ARIS — One Coach (The Brain Inside FORGE)</h3>
+        <p>Your 24/7 AI real estate coach and real estate deal analyst — strategy-aware numbers for residential and commercial real estate deals, 0–100 Deal Score, ARIS Deal Feedback, and one-click Ask ARIS review on any uploaded PDF, spreadsheet, or property photo.</p>
+      </article>
+      <article class="home-card">
+        <div class="home-card__icon">03</div>
+        <h3>Your Grok Bot (or Any Bot) — Your 24/7 Operator</h3>
+        <p>Connects in 3 steps (/connect-bot + Bot Kit) to search properties, grade residential and commercial real estate deals against your Buy Box, save opportunities to Deal CRM, upload documents and photos, and queue actions in Command Center while you sleep.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="home-section home-section--dark">
+  <div class="home-wrap">
+    <div class="home-section__head">
+      <div class="home-kicker">The overnight loop</div>
+      <h2>How a Real Estate Deal Moves While You Sleep</h2>
+      <p class="home-section__lede">Set the rules once. Your bot and ARIS do the heavy lifting. You approve every next step in Command Center.</p>
+    </div>
+    <div class="home-pipeline">
+      <article class="home-step">
+        <div class="home-step__num">Step 1</div>
+        <h3>Set Your Guided Buy Box Once</h3>
+        <p class="home-section__lede">Strategy, target market, and profit targets shared automatically by ARIS and your connected bot.</p>
+      </article>
+      <article class="home-step">
+        <div class="home-step__num">Step 2</div>
+        <h3>Your Bot + ARIS Do the Heavy Lifting</h3>
+        <p class="home-section__lede">Scans 20 motivated-seller plays, scores 0–100, attaches files and photos, and runs ARIS Deal Feedback.</p>
+      </article>
+      <article class="home-step">
+        <div class="home-step__num">Step 3</div>
+        <h3>You Approve in One Click</h3>
+        <p class="home-section__lede">Everything lands in Command Center → Needs You with a full Bot Activity Feed. Nothing happens without your sign-off.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="home-section home-section--light" id="tools">
+  <div class="home-wrap">
+    <div class="home-section__head">
+      <div class="home-kicker">Live today</div>
+      <h2>Inside FORGE: What’s Live Today</h2>
+      <p class="home-section__lede">Fresh product previews of the tools members use now. Sample real estate deal data is labeled Example.</p>
+    </div>
+    <div class="home-live-grid">
+      <article class="home-card">
+        <h3>Live Property Search &amp; Saved Searches</h3>
+        <p>Search 20 motivated-seller plays, see instant counts, and keep Saved Searches ready for the next pass.</p>
+        <div class="home-preview" aria-hidden="true">
+          <div class="home-preview__row"><strong>Property Search</strong><span class="home-example">Example</span></div>
+          <div class="home-preview__row"><span>Pre-foreclosure · your market</span><em>128 results</em></div>
+          <div class="home-preview__row"><span>High equity · absentee</span><em>Saved Search</em></div>
         </div>
-        <div class="browser-frame browser-frame--front">
-          <div class="browser-frame__bar"><span></span><span></span><span></span></div>
-          <img src="assets/market-oracle-screenshot.png" alt="FORGE Market Oracle">
+      </article>
+      <article class="home-card">
+        <h3>Guided Investor Buy Box</h3>
+        <p>One shared profile for ARIS and your bot: strategy, market, and the numbers that make a residential or commercial real estate deal worth a look.</p>
+        <div class="home-preview" aria-hidden="true">
+          <div class="home-preview__row"><strong>Guided Buy Box</strong><span class="home-example">Example</span></div>
+          <div class="home-preview__row"><span>Strategy</span><em>Wholesale</em></div>
+          <div class="home-preview__row"><span>Market · profit target</span><em>Locked in</em></div>
         </div>
-      </div>
-      <div class="tools-screenshot__caption">Property Search &amp; Market Oracle</div>
-
-      <div class="tools-screenshot__cta">
-        <div class="tools-screenshot__cta-quote">Eleven tools. One login. Every one built natively into FORGE &mdash; not bolted on from a dozen different subscriptions.</div>
-        <div class="tools-screenshot__cta-label">See It Running Live</div>
-        <a href="#" class="btn btn-secondary" data-cta="demo">BOOK A 1:1 DEMO</a>
-      </div>
+      </article>
+      <article class="home-card">
+        <h3>0–100 Deal Score &amp; One-Click Ask ARIS</h3>
+        <p>Strategy-aware Deal Numbers for residential and commercial real estate deals, plus instant AI review of PDFs, CSV/XLSX, DOCX, and property photos.</p>
+        <div class="home-preview" aria-hidden="true">
+          <div class="home-preview__row"><strong>Deal Score</strong><span class="home-example">Example</span></div>
+          <div class="home-preview__row"><span>1842 Maple Ave</span><em>86 / A</em></div>
+          <div class="home-preview__row"><span>inspection-notes.pdf</span><em>Ask ARIS</em></div>
+        </div>
+      </article>
+      <article class="home-card">
+        <h3>Command Center, Deal CRM &amp; Needs You Inbox</h3>
+        <p>Pipeline, Bot Activity Feed, and an approval queue so every bot-staged real estate deal waits for your sign-off.</p>
+        <div class="home-preview" aria-hidden="true">
+          <div class="home-preview__row"><strong>Needs You</strong><span class="home-example">Example</span></div>
+          <div class="home-preview__row"><span>Bot Activity Feed</span><em>3 updates</em></div>
+          <div class="home-preview__row"><span>Approve or send back</span><em>One click</em></div>
+        </div>
+      </article>
+      <article class="home-card">
+        <h3>Connect Your AI in 3 Steps</h3>
+        <p>Included for all active paid FORGE members — connect Grok Bot or any MCP-compatible AI in minutes.</p>
+        <div class="home-preview" aria-hidden="true">
+          <div class="home-preview__row"><strong>Connect Your Bot</strong><span>3 steps</span></div>
+          <div class="home-preview__row"><span>1. Create a key</span><em>Bot Kit</em></div>
+          <div class="home-preview__row"><span>2–3. Connect and check in</span><em>/connect-bot</em></div>
+        </div>
+      </article>
     </div>
-    <div class="grid-5">
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M9 10l1.5 1.5L15 8"/></svg>
-        <div class="tool-card__name">ARIS AI Coach</div>
-        <div class="tool-card__desc">A 24/7 conversational advisor across every strategy — wholesaling, flipping, rentals, STR/MTR, multifamily, commercial, and tax. ARIS keeps each member’s past chats, markets, deals, goals, and buy box. Open Past chats, start a New chat, or delete one. Download PDF, Save to Deal, or Share a response.</div>
+    <div class="home-paste">
+      <div class="home-paste__label">Paste this into your AI</div>
+      <div class="home-paste__row">
+        <code id="homePastePrompt">Connect to my FORGE Command Center at forgedbyaris.com/connect-bot and pull my Buy Box so we can start hunting real estate deals.</code>
+        <button type="button" class="home-paste__copy" id="homePasteCopy">Copy</button>
       </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/><path d="M8 11l1.8 1.8L13.5 9"/></svg>
-        <div class="tool-card__name">Deal Analyzer</div>
-        <div class="tool-card__desc">Wholesale, flip, rental, and STR, plus lease option, subject-to, and loan assumption. Comps-based analysis for 2–4 unit residential, and income-cap math (NOI, cap rate, DSCR) for 5+ unit commercial. A FORGE ARV is an estimate from recorded sales, not an appraisal. Upload a document and ARIS pulls the numbers, then exports a lender-ready PDF.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 3 3 7-8"/><path d="M14 7h4v4"/></svg>
-        <div class="tool-card__name">Market Oracle</div>
-        <div class="tool-card__desc">Type in any market and get a scored verdict — Buy, Watch, or Avoid — based on income, home values, rents, vacancy, and mortgage rates.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
-        <div class="tool-card__name">Capital Radar</div>
-        <div class="tool-card__desc">Build a capital stack for the deal in front of you, then match it to private lenders already deploying capital in that market — not a generic list.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 3.5h6v2H9z"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/></svg>
-        <div class="tool-card__name">Deal CRM</div>
-        <div class="tool-card__desc">Built natively into FORGE, not a bolt-on — ARIS can see your pipeline directly, flags deals gone stale after 30 days, and links every contact to the deal it belongs to.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 7.5L11 16M16 7.5L13 16M8.5 6h7"/></svg>
-        <div class="tool-card__name">Deal Network</div>
-        <div class="tool-card__desc">A built-in marketplace where members post deals, raise capital, and connect directly with other investors in the FORGE community.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5a2 2 0 0 1 2-2h7l4 4v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M13 3.5V8h4"/><circle cx="12" cy="14" r="2"/><path d="M12 16v2.5"/></svg>
-        <div class="tool-card__name">Document Vault</div>
-        <div class="tool-card__desc">Every contract, script, SOP, and credibility packet you’d otherwise have to source or draft yourself — ready to use, professionally built.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5L12 3l9 3.5-9 3.5z"/><path d="M6.5 8.7v6c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3v-6"/><path d="M21 6.5v6"/></svg>
-        <div class="tool-card__name">Education</div>
-        <div class="tool-card__desc">22 topics from wholesaling to raising capital, each with three mastery tiers and a graded quiz to prove you’ve learned it. A structured curriculum plus a live Video Lesson Library, including the 18-lesson Fix &amp; Flip path.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8v6H4z"/><path d="M12 13h8v6h-8z"/><path d="M8 11v3M16 8v5"/></svg>
-        <div class="tool-card__name">Real Estate Lab</div>
-        <div class="tool-card__desc">Negotiate live against ARIS in character — a motivated seller, a hard money lender, a JV partner, a contractor, and more — then get a scored debrief.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.3-7-11.5A7 7 0 0 1 19 9.5C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-        <div class="tool-card__name">Property Search</div>
-        <div class="tool-card__desc">Pre-foreclosures, absentee owners, high-equity, vacant, and tax-delinquent leads, plus the rest of the lead list. Loan and lien records include estimated loan maturity dates. Get Owner Contact Info (skip tracing, Empire) and Comp a Property — look up any address for FORGE Cast comps and property details (Empire). A FORGE ARV is an estimate from recorded sales, not an appraisal.</div>
-      </div>
-      <div class="card tool-card">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C89B3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 10h18z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/><path d="M3 21h18"/></svg>
-        <div class="tool-card__name">Lender Directory</div>
-        <div class="tool-card__desc">Search real, active residential and commercial lenders across the U.S. by state, financing type, and lender type. FDIC banks, NCUA credit unions, SBA 7(a)/504, Agency multifamily, and vetted national private investor lenders for Fix &amp; Flip, DSCR rentals, 1–4 unit construction, and commercial deals — with active lending breakdowns and local branch locations.</div>
-      </div>
+      <p class="home-paste__note">Members grab their personal setup link inside <a href="/connect-bot">/connect-bot</a>. Takes under 2 minutes, no code required.</p>
     </div>
+    <div class="home-toolkit" aria-label="Full FORGE toolkit">
+      <span>ARIS AI Coach</span>
+      <span>Deal Analyzer</span>
+      <span>Market Oracle</span>
+      <span>Capital Radar</span>
+      <span>Deal CRM</span>
+      <span>Document Vault</span>
+      <span>Education</span>
+      <span>Real Estate Lab</span>
+      <span>Property Search</span>
+      <span>Saved Searches</span>
+      <span>Lender Directory</span>
     </div>
+    <p class="home-disclaimer">A FORGE ARV is an estimate from recorded sales, not an appraisal. FORGE Cast comps are an estimate, not an appraisal. Coverage varies by market.</p>
   </div>
-</div>
+</section>
 
-<!-- ================= DIFFERENTIATOR ================= -->
-<div class="section center">
-  <div class="wrap">
-    <div class="statement display" style="font-size:clamp(24px,4.4vw,34px); margin:0 auto;">
-      EVERY COMPETITOR SELLS YOU KNOWLEDGE AT A MOMENT IN TIME.<br>
-      <span style="color:var(--gold)">FORGE GIVES YOU AN AI EXECUTION PARTNER</span> THAT WORKS 24/7, COSTS 97% LESS, AND GETS BETTER EVERY SINGLE MONTH.
-    </div>
-  </div>
-</div>
-
-<!-- ================= WHY NOT CHATGPT ================= -->
-<div class="section bg-light">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">The Objection</div>
-      <h2 class="display">"WHY NOT JUST USE CHATGPT?"</h2>
-      <p>Fair question. Here's the actual difference.</p>
-    </div>
-    <div class="compare-2">
-      <div class="card">
-        <div class="compare-label compare-label--muted">A General Chatbot</div>
-        <div style="font-size:14px; color:var(--light-grey); line-height:1.8;">Knows real estate the way it knows everything else &mdash; broadly, generically, and with no memory of your deals from one conversation to the next. It has never seen your pipeline, your market, or the deal you closed last month.</div>
-      </div>
-      <div class="card">
-        <div class="compare-label compare-label--accent">ARIS Inside FORGE</div>
-        <div style="font-size:14px; color:var(--light-grey); line-height:1.8;">Reasons through your specific numbers, keeps your past chats, markets, deals, goals, and buy box, and sees your pipeline through the CRM. Built for real estate decisions.</div>
+<section class="home-section home-section--dark">
+  <div class="home-wrap">
+    <div class="home-section__head">
+      <div class="home-kicker">People in your corner</div>
+      <h2>Not Just Software: Live Group Coaching + The Foundry</h2>
+      <p class="home-section__lede">Live weekly Group Coaching and The Foundry live real estate deal training keep investors from figuring out a real estate deal alone. Pro-level real estate investing tools at a fraction of the cost.</p>
+      <p class="home-quote">“Pro-level real estate investing tools at a fraction of the cost.”</p>
+      <div class="home-cta-row" style="margin-top:28px;">
+        <a href="/webinar/register" class="home-btn home-btn--primary" data-cta="webinar">Join the Next Foundry Training</a>
+        <a href="/book" class="home-btn home-btn--ghost" data-cta="demo">Book a Walkthrough</a>
+        <a href="login.html" class="home-btn home-btn--ghost">Member Login</a>
       </div>
     </div>
   </div>
-</div>
+</section>
 
-<!-- ================= WHO THIS IS FOR ================= -->
-<div class="section">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">Before You Book a Call</div>
-      <h2 class="display">WHO FORGE IS FOR</h2>
-      <p>We'd rather you self-select now than sit through a demo that isn't the right fit.</p>
-    </div>
-    <div class="qualify-grid">
-      <div class="card">
-        <div class="compare-label compare-label--accent">FORGE is a fit if you&hellip;</div>
-        <ul class="qualify-list qualify-list--fit">
-          <li>Are actively working real estate deals, or ready to start this month</li>
-          <li>Want a coach and tools available on your schedule, not a fixed class time</li>
-          <li>Would rather run the numbers yourself than pay someone else to</li>
-          <li>Are comparing FORGE against a $10K&ndash;$30K coaching program</li>
-        </ul>
-      </div>
-      <div class="card">
-        <div class="compare-label compare-label--muted">FORGE isn't a fit if you&hellip;</div>
-        <ul class="qualify-list qualify-list--nofit">
-          <li>Want someone else to find and close deals for you</li>
-          <li>Are looking for a guaranteed-return investment product</li>
-          <li>Haven't decided if real estate investing is something you want to pursue</li>
-          <li>Need in-person, hands-on mentorship rather than an AI-driven platform</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ================= TESTIMONIALS ================= -->
-<div class="section bg-light">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">Founding Members</div>
-      <h2 class="display" style="font-size:36px;">WHAT MEMBERS ARE SAYING</h2>
+<section class="home-section home-section--light">
+  <div class="home-wrap">
+    <div class="home-section__head home-section__head--center">
+      <div class="home-kicker">Founding Members</div>
+      <h2>What Members Are Saying</h2>
     </div>
     <div class="grid-3">
-
       <div class="card testimonial">
         <div class="testimonial__head">
           <div class="testimonial__avatar">MT</div>
@@ -280,7 +359,6 @@
         <div class="testimonial__quote">&ldquo;When John asked for a testimonial I sat there for a minute because I like too much of it to pick one thing. The short version: I spent two years in a high-ticket coaching program and still waited days for a deal review. I dropped a wholesale contract into the Deal Analyzer on a Sunday night and had numbers, risk flags, and a walk-away price in under two minutes. ARIS updated the CRM without me typing a thing.&rdquo;</div>
         <div class="testimonial__tag">Deal Analyzer &middot; Deal CRM</div>
       </div>
-
       <div class="card testimonial">
         <div class="testimonial__head">
           <div class="testimonial__avatar">SK</div>
@@ -289,7 +367,6 @@
         <div class="testimonial__quote">&ldquo;The hardest part of this whole thing was picking a picture. I had never flipped a house. The modules made me finish the quiz before I could move on, so I didn&rsquo;t skip the parts I usually skip. I ran the seller conversation in the Real Estate Lab three times before I made a real offer. I still pull the assignment contract from the Document Vault.&rdquo;</div>
         <div class="testimonial__tag">Education &middot; Real Estate Lab</div>
       </div>
-
       <div class="card testimonial">
         <div class="testimonial__head">
           <div class="testimonial__avatar">DR</div>
@@ -298,7 +375,6 @@
         <div class="testimonial__quote">&ldquo;I find myself talking to ARIS every day and have to remind myself he is not a real person, lol. Raising private money used to be a week of spreadsheets and follow-up. Capital Radar showed two lenders already deploying in my zip code. I sent the packet from the Document Vault that afternoon. One funded. Market Oracle also told me to watch a submarket instead of buying &mdash; kept me off a bad 8-unit.&rdquo;</div>
         <div class="testimonial__tag">Capital Radar &middot; Market Oracle</div>
       </div>
-
       <div class="card testimonial">
         <div class="testimonial__head">
           <div class="testimonial__avatar">JL</div>
@@ -307,7 +383,6 @@
         <div class="testimonial__quote">&ldquo;I almost didn&rsquo;t send this because I didn&rsquo;t want it to sound like an ad. I run a small rental portfolio and don&rsquo;t have time for another mastermind. I type the address, ARIS pulls rent, vacancy, and taxes, and gives me Buy, Watch, or Avoid. The CRM holds every contractor and tenant thread. The monthly fee is less than one coaching call I used to book.&rdquo;</div>
         <div class="testimonial__tag">ARIS AI Coach &middot; Deal CRM</div>
       </div>
-
       <div class="card testimonial">
         <div class="testimonial__head">
           <div class="testimonial__avatar">JP</div>
@@ -316,7 +391,6 @@
         <div class="testimonial__quote">&ldquo;John asked me to write something and I kept starting over because every feature I use leads to another one. I&rsquo;ve been to the big events. FORGE is the first thing that sits in my pocket and answers &lsquo;Should I take this subject-to deal?&rsquo; at 10 p.m. The AI Coach doesn&rsquo;t soften the numbers. That&rsquo;s why I stayed.&rdquo;</div>
         <div class="testimonial__tag">ARIS AI Coach</div>
       </div>
-
       <div class="card testimonial">
         <div class="testimonial__head">
           <div class="testimonial__avatar">EM</div>
@@ -325,21 +399,43 @@
         <div class="testimonial__quote">&ldquo;My kids walked in last week and asked who I was arguing with. It was ARIS. I work a full-time job and only underwrite at night. I used to lose deals because my spreadsheet was a day behind the listing. I ran a 12-unit through the Deal Analyzer, checked the market on Market Oracle, and had a clean packet in the Document Vault before I went to bed. I made the offer on my lunch break.&rdquo;</div>
         <div class="testimonial__tag">Deal Analyzer &middot; Market Oracle</div>
       </div>
-
     </div>
   </div>
-</div>
+</section>
 
-<!-- ================= FINAL CTA ================= -->
-<div class="section center">
-  <div class="wrap">
-    <div class="display" style="font-size:clamp(28px,5vw,40px); letter-spacing:1.5px; margin-bottom:32px;">READY TO SEE WHAT EXECUTION FEELS LIKE?</div>
-    <div class="btn-row">
-      <a href="/webinar/register?src=site" class="btn btn-primary" data-cta="webinar">THE FOUNDRY &mdash; RESERVE YOUR SPOT</a>
-      <a href="#" class="btn btn-secondary" data-cta="demo">BOOK A 1:1 DEMO</a>
+<section class="home-section home-section--light" style="padding-top:0;">
+  <div class="home-wrap">
+    <div class="home-section__head home-section__head--center">
+      <div class="home-kicker">FAQ</div>
+      <h2>Simple Answers Before You Reserve a Spot</h2>
+    </div>
+    <div class="home-faq">
+      <details open>
+        <summary>How do ARIS and my Grok Bot (or other AI) work together?</summary>
+        <p>ARIS is your AI coach and real estate deal analyst inside FORGE. Your Grok Bot (or Claude, ChatGPT, Gemini, or any connected bot) is the 24/7 operator that searches properties, grades residential and commercial real estate deals against your Buy Box, and brings work back to Command Center for your approval. Unlike a pure data hub with no built-in coach, FORGE gives you the operating system for your AI, plus ARIS built right inside FORGE, plus live Group Coaching.</p>
+      </details>
+      <details>
+        <summary>Do I need to be technical to connect my bot?</summary>
+        <p>No. Active paid FORGE members connect Grok Bot or any MCP-compatible AI in 3 steps on /connect-bot with the Bot Kit. If you want a person to walk you through it, book a walkthrough.</p>
+      </details>
+      <details>
+        <summary>Do I still get real human coaching?</summary>
+        <p>Yes. Live weekly Group Coaching and The Foundry live real estate deal training are part of FORGE, so you are never figuring out a real estate deal alone.</p>
+      </details>
+      <details>
+        <summary>How do I see FORGE live?</summary>
+        <p>Reserve Your Foundry Spot for the next live training, or Book a Walkthrough if you want a 1:1 look at the operating system.</p>
+      </details>
+    </div>
+    <div class="home-final" style="margin-top:48px;">
+      <h2>See the Operating System Live</h2>
+      <div class="home-cta-row">
+        <a href="/webinar/register" class="home-btn home-btn--primary" data-cta="webinar">Reserve Your Foundry Spot</a>
+        <a href="/book" class="home-btn home-btn--ghost" data-cta="demo">Book a Walkthrough</a>
+      </div>
     </div>
   </div>
-</div>
+</section>
 
 <footer class="site-footer">
   <div class="site-footer__mark">
@@ -349,19 +445,29 @@
       <span class="site-nav__tagline">Powered by ARIS</span>
     </span>
   </div>
+  <div class="site-footer__nav">
+    <a href="why-forge.html">Why FORGE</a>
+    <a href="about-aris.html">About ARIS</a>
+    <a href="blog.html">Blog</a>
+    <a href="about.html">Company</a>
+    <a href="login.html">Member Login</a>
+    <a href="/webinar/register">Reserve Your Spot</a>
+    <a href="/book">Book a Walkthrough</a>
+  </div>
   <div class="site-footer__legal">
     &copy; 2026 FORGE &mdash; Powered by ARIS. All rights reserved. &nbsp;|&nbsp;
     ForgedByAris.com &nbsp;|&nbsp;
     <a href="mailto:support@forgedbyaris.com">support@forgedbyaris.com</a>
   </div>
-  <div class="site-footer__links">
-    <a href="terms.html">Terms of Service</a> &nbsp;|&nbsp;
-    <a href="privacy-policy.html">Privacy Policy</a> &nbsp;|&nbsp;
+  <div class="site-footer__legal-links">
+    <a href="terms.html">Terms of Service</a>
+    <a href="privacy-policy.html">Privacy Policy</a>
     <a href="earnings-disclaimer.html">Earnings Disclaimer</a>
   </div>
+  <p class="site-footer__cast">A FORGE ARV is an estimate from recorded sales, not an appraisal. FORGE Cast comps are an estimate, not an appraisal.</p>
+  <p class="site-footer__note">Grok, Claude, ChatGPT, and Gemini are trademarks of their respective owners. FORGE is an independent platform and is not affiliated with or endorsed by them.</p>
 </footer>
 
-<!-- Sales chat panel. Opened from Connect → Ask ARIS. No corner launcher. -->
 <div id="salesChat" class="sales-chat">
   <div id="salesChatPanel" class="sales-chat__panel" hidden>
     <div class="sales-chat__header">
@@ -383,6 +489,7 @@
 </div>
 
 <script src="assets/js/webinar-schedule.js"></script>
+<script src="assets/js/home.js"></script>
 <script src="assets/site.js"></script>
 </body>
 </html>
