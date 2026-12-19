@@ -17,7 +17,7 @@
       found: 'found by Claude',
       bot: 'Claude',
       prompt: 'Find a rental that still cash-flows after vacancy in my Buy Box.',
-      reply: 'Matched an Example rental at 918 Oak Street. Deal Score 81 / A. Rent still covers the payment after vacancy. I saved it for your review.',
+      reply: "I found the rental leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps (offers, lending, questions, etc.).",
       status: 'Saved to FORGE Command Center & Deal CRM'
     },
     flip: {
@@ -35,7 +35,7 @@
       found: 'found by ChatGPT',
       bot: 'ChatGPT',
       prompt: 'Score this flip against my rehab budget and ARV.',
-      reply: 'Example Deal Score 78 / A. If rehab stays inside your Buy Box, the spread still works. A FORGE ARV is an estimate, not an appraisal. I attached the contractor bid for Ask ARIS.',
+      reply: "I found the fix-and-flip leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps (offers, lending, questions, etc.).",
       status: 'Saved to FORGE Command Center & Deal CRM'
     },
     wholesale: {
@@ -53,7 +53,7 @@
       found: 'found by Gemini',
       bot: 'Gemini',
       prompt: 'Find a wholesale real estate deal I can assign this week.',
-      reply: 'Matched an Example wholesale real estate deal at 220 Lakeview Dr. Deal Score 84 / A. The assignment spread fits your Buy Box. Ready for your approval.',
+      reply: "I found the wholesale leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps (offers, lending, questions, etc.).",
       status: 'Saved to FORGE Command Center & Deal CRM'
     },
     prefore: {
@@ -71,7 +71,7 @@
       found: 'found by Grok Bot',
       bot: 'Grok Bot',
       prompt: 'Find 4 pre-foreclosures under $400k in my market',
-      reply: 'Found 4 Example pre-foreclosures under $400k. Top match: 1842 Maple Ave, Deal Score 86 / A. I attached the inspection PDF for Ask ARIS.',
+      reply: "I found the leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps (offers, lending, questions, etc.).",
       status: 'Saved to FORGE Command Center & Deal CRM'
     },
     creative: {
@@ -89,7 +89,7 @@
       found: 'found by Claude',
       bot: 'Claude',
       prompt: 'Does this subject-to real estate deal still work if the seller wants terms?',
-      reply: 'Example Deal Score 73 / B+. The existing loan can work if cash-to-seller stays inside your Buy Box. ARIS flagged two items to review before you approve.',
+      reply: "I found the creative finance leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps (offers, lending, questions, etc.).",
       status: 'Saved to FORGE Command Center & Deal CRM'
     },
     commercial: {
@@ -107,7 +107,7 @@
       found: 'found by ChatGPT',
       bot: 'ChatGPT',
       prompt: 'Pull off-market commercial real estate deals in my target market and attach the rent roll and offering memo for ARIS to review.',
-      reply: 'Top Example commercial real estate deal: 120 Market Street, Deal Score 82 / A. NOI, cap rate, and DSCR are on the card. I attached Offering-Memo.pdf for Ask ARIS and saved the top opportunity for your approval.',
+      reply: "I found the commercial leads, and I'm sending them to ARIS to analyze, grade, and coordinate next steps (offers, lending, questions, etc.).",
       status: 'Saved to FORGE Command Center & Deal CRM'
     }
   };
