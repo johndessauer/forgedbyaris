@@ -81,6 +81,64 @@
   color: var(--home-muted);
 }
 
+.home-positioning {
+  margin: 0 0 12px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(22px, 3.4vw, 32px);
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  color: var(--home-gold-2);
+}
+
+.home-section--light .home-positioning { color: #8a6d1b; }
+
+.home-rolesplit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 36px;
+}
+
+.home-rolesplit__card {
+  background: #fff;
+  border: 1px solid rgba(11, 18, 32, 0.08);
+  border-radius: 18px;
+  padding: 20px 22px;
+  box-shadow: 0 12px 30px rgba(11, 18, 32, 0.05);
+}
+
+.home-rolesplit__card--brain {
+  background: #0b1220;
+  border-color: rgba(212, 175, 55, 0.35);
+  color: #fff;
+}
+
+.home-rolesplit__label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8a6d1b;
+  margin-bottom: 8px;
+}
+
+.home-rolesplit__card--brain .home-rolesplit__label { color: var(--home-gold-2); }
+
+.home-rolesplit__card h3 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.home-rolesplit__card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.home-rolesplit__card--brain p { color: #cbd5e1; }
+
 .home-section--light .home-section__lede,
 .home-section--light .home-card p,
 .home-section--light .home-faq p {
@@ -1147,6 +1205,32 @@
   letter-spacing: 0.08em;
 }
 
+.home-brain__banner {
+  margin: 8px 12px 14px;
+  text-align: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: 0.05em;
+  color: var(--home-gold-2);
+}
+
+.home-brain__core-role {
+  fill: #f5c84c;
+  font-family: Inter, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.home-brain__mobile-core em {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f5c84c;
+}
+
 .home-brain figcaption {
   margin: 4px 12px 12px;
   text-align: center;
@@ -1186,8 +1270,8 @@
 }
 
 .home-brain__mobile-core {
-  width: 132px;
-  height: 132px;
+  width: 148px;
+  height: 148px;
   margin: 0 auto;
   border-radius: 50%;
   display: grid;
@@ -1305,6 +1389,7 @@
     grid-column: 1 / -1;
     justify-self: start;
   }
+  .home-rolesplit { grid-template-columns: 1fr; }
   .home-brain { padding: 14px 12px 8px; }
   .home-brain__stage { display: none; }
   .home-brain__mobile { display: block; }

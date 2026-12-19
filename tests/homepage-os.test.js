@@ -58,6 +58,10 @@ test('homepage uses the locked operating-system positioning', () => {
   assert.match(index, /Marcus T\./);
   assert.match(index, /Sarah K\./);
   assert.match(index, /Leads That Move Forward While You Sleep/);
+  assert.match(index, /Your AI is the Worker Bee\. ARIS is the Brain\./);
+  assert.match(index, /Your AI · Worker Bee/);
+  assert.match(index, /Hunts leads · gathers docs · drafts offers/);
+  assert.match(index, /Grade · Coach/);
   assert.match(index, /Active Market Listings/);
   assert.match(index, /Pre-Foreclosures &amp; Foreclosures/);
   assert.match(index, /Probate &amp; Inherited Properties/);
@@ -81,7 +85,7 @@ test('homepage uses the locked operating-system positioning', () => {
   assert.match(index, /Coming Soon/);
   assert.match(index, /On the Roadmap/);
   assert.match(index, /id="aris-brain"/);
-  assert.match(index, /ARIS as the Brain/);
+  assert.match(index, /ARIS · The Brain/);
   assert.match(index, /Your AI/);
   assert.match(index, /Grok · Claude · ChatGPT · Gemini/);
   assert.match(index, /Offers &amp; Needs You Inbox/);
