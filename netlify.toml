@@ -763,3 +763,22 @@
   to = "/webinar-replay?src=nancy&utm_source=nancy&utm_medium=referral&utm_campaign=foundry-replay"
   status = 302
   force = true
+
+# Old My Watches bookmarks and alert emails land on Property Search Saved Searches.
+[[redirects]]
+  from = "/watches"
+  to = "/property-search.html#saved-searches"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/watches/"
+  to = "/property-search.html#saved-searches"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/watches.html"
+  to = "/property-search.html#saved-searches"
+  status = 302
+  force = true

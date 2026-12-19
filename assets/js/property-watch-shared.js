@@ -175,17 +175,18 @@
       emailsEnabled: emails,
       extraSlotsEnabled: extras,
       popoverIntro: emails
-        ? 'ARIS will email you when new properties match this market.'
-        : 'New matches show in My Watches. Email alerts are coming soon.',
+        ? 'ARIS will email you when new properties match this market. A connected Grok Bot can monitor this same saved search.'
+        : 'New matches show in Saved Searches. Email alerts are coming soon. A connected Grok Bot can monitor this same saved search.',
       emailCheckbox: emails
         ? 'Email me when new matches come in'
         : 'Email me new matches once email alerts launch',
       extraLine: extras
-        ? 'Extra watches $9.97/mo each'
-        : 'Extra watches are coming soon',
+        ? 'Extra saved searches $9.97/mo each'
+        : 'Extra saved searches are coming soon',
       extraNote: extras
-        ? 'Extra watches are $9.97 a month each.'
-        : 'Extra watches are coming soon.',
+        ? 'Extra saved searches are $9.97 a month each.'
+        : 'Extra saved searches are coming soon.',
+      panelIntro: 'FORGE checks these markets for new matches, so members without a bot still get built-in property alerts. If you connected a Grok Bot, it can monitor these same saved searches.',
     };
   }
 
@@ -202,7 +203,7 @@
     var used = Math.max(0, Math.floor(Number(count) || 0));
     var atLimit = used >= cap;
     var plan = empire ? 'empire' : 'foundation';
-    var included = empire ? 'Empire includes 5 watches.' : 'Foundation includes 2 watches.';
+    var included = empire ? 'Empire includes 5 saved searches.' : 'Foundation includes 2 saved searches.';
     var offer = offerCopy(flags);
     return {
       cap: cap,
@@ -398,7 +399,7 @@
     if (tone === 'direct') {
       open = n + ' new ' + (n === 1 ? 'match' : 'matches') + ' in ' + market + '.';
     } else if (tone === 'analytical') {
-      open = n + ' new ' + (n === 1 ? 'property meets' : 'properties meet') + ' this watch in ' + market + '.';
+      open = n + ' new ' + (n === 1 ? 'property meets' : 'properties meet') + ' this saved search in ' + market + '.';
     } else {
       open = 'I found ' + n + ' new ' + (n === 1 ? 'match' : 'matches') + ' in ' + market + '.';
     }
@@ -497,7 +498,7 @@
     var ask = 'Run the numbers on ' + (card.address || 'this property');
     if (card.city) ask += ' in ' + card.city;
     var tag = card.strategies && card.strategies[0] && (card.strategies[0].label || card.strategies[0]);
-    if (tag) ask += '. It came up as ' + tag + ' on my property watch.';
+    if (tag) ask += '. It came up as ' + tag + ' on my saved search.';
     return base + '/aris-coach.html?ask=' + encodeURIComponent(ask);
   }
 
@@ -526,8 +527,8 @@
         + '</td></tr></table></td></tr>';
     }).join('');
     var unsub = source.unsubscribeUrl
-      ? '<p style="color:#9CA3AF;font-size:12px;line-height:1.5;">You are receiving this because you turned on email alerts for your ' + esc(market) + ' watch (' + esc(source.frequency || '') + ', ' + esc(source.tone || '') + ').<br><a href="' + esc(source.unsubscribeUrl) + '" style="color:#C89B3C;">Pause this watch</a></p>'
-      : '<p style="color:#9CA3AF;font-size:12px;line-height:1.5;">You are receiving this because you turned on email alerts for your ' + esc(market) + ' watch.</p>';
+      ? '<p style="color:#9CA3AF;font-size:12px;line-height:1.5;">You are receiving this because you turned on email alerts for your ' + esc(market) + ' saved search (' + esc(source.frequency || '') + ', ' + esc(source.tone || '') + ').<br><a href="' + esc(source.unsubscribeUrl) + '" style="color:#C89B3C;">Pause this saved search</a></p>'
+      : '<p style="color:#9CA3AF;font-size:12px;line-height:1.5;">You are receiving this because you turned on email alerts for your ' + esc(market) + ' saved search.</p>';
     return ''
       + '<div style="background:#0D1B2A;padding:24px;font-family:Inter,Arial,sans-serif;">'
       + '<div style="max-width:640px;margin:0 auto;background:#101e30;border:1px solid rgba(200,155,60,0.25);border-radius:16px;padding:28px;">'
@@ -537,7 +538,7 @@
       + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + rows + '</table>'
       + '<p style="color:#C89B3C;font-weight:700;">— ARIS</p>'
       + unsub
-      + '<p style="color:#6B7280;font-size:11px;">Delivered through FORGE. Pause any time from the link above or from My Watches.</p>'
+      + '<p style="color:#6B7280;font-size:11px;">Delivered through FORGE. Pause any time from the link above or from Saved Searches in Property Search.</p>'
       + '</div></div>';
   }
 
@@ -556,7 +557,7 @@
     var tone = TONES.indexOf(source.tone) === -1 ? '' : source.tone;
     var market = String(source.market || source.location || '').trim();
     var filters = source.filters || {};
-    if (!market) return { error: 'Enter a city, state, or ZIP to watch.' };
+    if (!market) return { error: 'Enter a city, state, or ZIP to save this search.' };
     if (!strategies.length) return { error: 'Pick at least one strategy.' };
     var unknown = strategies.filter(function (id) { return !knownStrategy(id); });
     if (unknown.length) return { error: 'Unknown strategy.' };

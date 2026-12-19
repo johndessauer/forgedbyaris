@@ -213,7 +213,9 @@ test('the note names the goal and each match, and the email lists the same prope
     assert.match(html, new RegExp(card.address.replace(/[.]/g, '\\.')));
     assert.match(html, new RegExp(shared.money(card.price).replace(/\$/g, '\\$')));
   });
-  assert.match(html, /Pause this watch/);
+  assert.match(html, /Pause this saved search/);
+  assert.match(html, /Saved Searches in Property Search/);
+  assert.equal(html.includes('My Watches'), false);
   assert.match(html, /Analyze in ARIS/);
   assert.match(html, /I found 3 new matches in Milwaukee/);
 });
@@ -248,7 +250,8 @@ test('the public demo payload and the preview page stay on the example matches',
     queryStringParameters: { action: 'demo' },
   });
   const liveBody = JSON.parse(live.body);
-  assert.equal(liveBody.offer.popoverIntro, 'ARIS will email you when new properties match this market.');
+  assert.match(liveBody.offer.popoverIntro, /ARIS will email you when new properties match this market/);
+  assert.match(liveBody.offer.popoverIntro, /Grok Bot/);
   assert.equal(liveBody.offer.emailCheckbox, 'Email me when new matches come in');
   assert.equal(liveBody.upgrade.price, 9.97);
   assert.match(liveBody.offer.extraLine, /\$9\.97\/mo/);
@@ -260,9 +263,14 @@ test('the public demo payload and the preview page stay on the example matches',
   assert.equal(page.includes('will email you'), false);
   assert.match(page, /property-watch-shared\.js/);
   assert.match(page, /noindex/);
+  assert.match(page, /Saved Searches/);
+  assert.match(page, /Save Search/);
+  assert.equal(page.includes('My Watches'), false);
   const search = fs.readFileSync(path.join(__dirname, '../property-search.html'), 'utf8');
   assert.match(search, /id="ps-watch-btn"/);
-  assert.match(search, /My Watches/);
+  assert.match(search, /Save Search/);
+  assert.match(search, /Saved Searches/);
+  assert.equal(search.includes('My Watches'), false);
   assert.match(search, /property-watches-ui\.js/);
 });
 
@@ -385,8 +393,11 @@ test('email and add-on copy follow the flags, and stay quiet when they are off',
   const off = shared.offerCopy(shared.flagsFromEnv({}));
   assert.equal(off.emailsEnabled, false);
   assert.equal(off.extraSlotsEnabled, false);
-  assert.match(off.popoverIntro, /New matches show in My Watches/);
+  assert.match(off.popoverIntro, /New matches show in Saved Searches/);
   assert.match(off.popoverIntro, /coming soon/);
+  assert.match(off.popoverIntro, /Grok Bot/);
+  assert.match(off.panelIntro, /built-in property alerts/);
+  assert.match(off.panelIntro, /Grok Bot/);
   assert.equal(off.popoverIntro.includes('will email you'), false);
   assert.match(off.emailCheckbox, /once email alerts launch/);
   assert.match(off.extraLine, /coming soon/);
@@ -399,7 +410,8 @@ test('email and add-on copy follow the flags, and stay quiet when they are off',
   }));
   assert.equal(on.emailsEnabled, true);
   assert.equal(on.extraSlotsEnabled, true);
-  assert.equal(on.popoverIntro, 'ARIS will email you when new properties match this market.');
+  assert.match(on.popoverIntro, /ARIS will email you when new properties match this market/);
+  assert.match(on.popoverIntro, /Grok Bot/);
   assert.equal(on.emailCheckbox, 'Email me when new matches come in');
   assert.match(on.extraLine, /\$9\.97\/mo/);
 
@@ -601,4 +613,68 @@ test('a purchased record keeps the public fields and drops nothing the card need
   assert.equal(card.price, 89500);
   assert.equal(card.equity, 41);
   assert.equal(JSON.stringify(card).toLowerCase().includes('propertyradar'), false);
+});
+
+test('My Watches is gone from top-level nav and CRM tabs, and Saved Searches lives in Property Search', () => {
+  const root = path.join(__dirname, '..');
+  const pages = fs.readdirSync(root).filter(function (name) { return name.endsWith('.html'); });
+  pages.forEach(function (name) {
+    const html = fs.readFileSync(path.join(root, name), 'utf8');
+    assert.equal(html.includes('My Watches'), false, name);
+    const nav = html.match(/class="nav-item"[\s\S]{0,180}/g) || [];
+    nav.forEach(function (item) {
+      assert.equal(/Watches|Saved Searches/.test(item), false, name + ' nav');
+    });
+  });
+
+  const crm = fs.readFileSync(path.join(root, 'crm.html'), 'utf8');
+  const tabs = crm.slice(crm.indexOf('class="tabs-row"'), crm.indexOf('class="tabs-row"') + 1200);
+  assert.equal(tabs.includes('My Watches'), false);
+  assert.equal(tabs.includes('Saved Searches'), false);
+  assert.equal(tabs.includes('Watches'), false);
+  assert.match(crm, /data-tab="pipeline"/);
+  assert.match(crm, /data-tab="setup"/);
+
+  const search = fs.readFileSync(path.join(root, 'property-search.html'), 'utf8');
+  assert.match(search, /id="ps-tab-watches">Saved Searches/);
+  assert.match(search, /id="ps-watch-btn"[^>]*>Save Search</);
+  assert.match(search, /id="ps-watches-panel"/);
+  const ui = fs.readFileSync(path.join(root, 'assets/js/property-watches-ui.js'), 'utf8');
+  assert.match(ui, /SAVED SEARCHES/);
+  assert.match(ui, /saved-searches/);
+  assert.match(ui, /name === 'watches'/);
+  assert.equal(ui.includes('My Watches'), false);
+  assert.equal(ui.includes('MY WATCHES'), false);
+  const css = fs.readFileSync(path.join(root, 'assets/css/property-watches.css'), 'utf8');
+  assert.match(css, /\.ps-content\[hidden\]/);
+  assert.match(css, /#ps-watches-panel\[hidden\]/);
+});
+
+test('old /watches links redirect to Property Search Saved Searches', () => {
+  const toml = fs.readFileSync(path.join(__dirname, '../netlify.toml'), 'utf8');
+  ['/watches', '/watches/', '/watches.html'].forEach(function (from) {
+    const block = toml.split('[[redirects]]').find(function (chunk) {
+      return chunk.includes('from = "' + from + '"');
+    });
+    assert.ok(block, from);
+    assert.match(block, /to = "\/property-search\.html#saved-searches"/);
+    assert.match(block, /status = 302/);
+  });
+  assert.match(toml, /from = "\/api\/property-watches"/);
+});
+
+test('a pause link tells the member to resume from Saved Searches', async () => {
+  const handler = api.createHandler({
+    env: { PROPERTY_WATCH_TOKEN_SECRET: 'watch-secret' },
+    supabase: { from: function () { throw new Error('pause should not write on a bad token'); } },
+  });
+  const res = await handler({
+    httpMethod: 'GET',
+    headers: { host: 'preview.example', 'x-forwarded-proto': 'https' },
+    queryStringParameters: { action: 'pause', token: 'bad' },
+  });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body, /Saved Searches/);
+  assert.equal(res.body.includes('My Watches'), false);
+  assert.match(res.body, /property-search\.html#saved-searches/);
 });
