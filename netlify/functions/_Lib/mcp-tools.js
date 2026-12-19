@@ -1,20 +1,22 @@
-// PR 1 tool handlers. Every handler reads ctx.memberId from the token.
+// MCP tool handlers. Every handler reads ctx.memberId from the token.
 // Arguments named memberId, email, or confirm are discarded.
 //
-// Paid tools are absent: no property record purchase, no Tracerfy call,
-// no comps refresh, no send, no delete, no billing change.
-//
-// PR 2 paid tools must call store.acquireConcurrency(memberId, 2) before
-// the vendor request and releaseConcurrency in a finally block. These
-// read tools do not take a concurrency slot.
+// Paid property search must call store.acquireConcurrency(memberId, 2)
+// before the vendor request and releaseConcurrency in a finally block.
+// Count previews and CRM writes do not take a concurrency slot.
 
 const config = require('./mcp-config');
 const dataLib = require('./mcp-data');
 const skipTrace = require('./skip-trace-http');
 const inboxLib = require('./agent-inbox');
 const buyBoxLib = require('./buy-box');
+const searchCore = require('./property-search-core');
+const { LEAD_CRITERIA } = require('./lead-criteria');
 
-const INSTRUCTIONS = 'FORGE connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, property match counts, saved leads, saved deal analyses, the CRM, and the member\'s Investor Buy Box. Property counts do not return or bill records. Owner contact returns a price quote only and does not run a lookup. Score every deal and write every LOI against the Buy Box from get_buy_box. You may save Buy Box fields during onboarding with update_buy_box. You may stage follow-up texts, emails, LOIs, offers, callback reminders, and lead notes into the member\'s Agent Inbox with stage_agent_action. Staging never sends a message. The member reviews those drafts in FORGE CRM. Use list_agent_inbox to see what was approved, edited, or rejected. You cannot email, text, mail, delete, change billing, or buy credits.';
+const PLAY_IDS = Object.keys(LEAD_CRITERIA);
+const PROPERTY_TYPE_IDS = ['sfr', 'condo', 'townhome', 'multifamily', 'apartment', 'land', 'mobile', 'other'];
+
+const INSTRUCTIONS = 'FORGE connection. The member is the token owner. Do not send a member id. You can read the account, credits, usage, a top-up link, saved leads, saved deal analyses, the CRM, and the member\'s Investor Buy Box. Use forge_count_properties for a free $0 match count, then forge_search_properties to pull matching records within the member\'s daily Property Search cap. Save qualified leads into Deal CRM with forge_create_crm_deal. Owner contact returns a price quote only and does not run a lookup. Score every deal and write every LOI against the Buy Box from get_buy_box. You may save Buy Box fields during onboarding with update_buy_box. You may stage follow-up texts, emails, LOIs, offers, callback reminders, and lead notes into the member\'s Agent Inbox with stage_agent_action. Staging never sends a message. The member reviews those drafts in FORGE CRM. Use list_agent_inbox to see what was approved, edited, or rejected. You cannot email, text, mail, delete, change billing, or buy credits.';
 
 function toolDef(name, description, properties, required, readOnly) {
   return {
@@ -29,7 +31,7 @@ function toolDef(name, description, properties, required, readOnly) {
     annotations: {
       readOnlyHint: readOnly !== false,
       destructiveHint: false,
-      openWorldHint: name === 'forge_property_search_count',
+      openWorldHint: name === 'forge_property_search_count' || name === 'forge_count_properties' || name === 'forge_search_properties',
     },
     _required: required || [],
   };
@@ -52,6 +54,28 @@ const TOOL_DEFS = [
     emax: { type: 'string', description: 'Maximum equity percent.' },
     open: { type: 'string', description: '1 to allow a count with no lead type when another filter is set.' },
   }),
+  toolDef('forge_count_properties', 'Free FORGE Property Search match count. Purchase=0, $0 cost, and no daily or monthly cap charge. Does not return records. Valid plays: ' + PLAY_IDS.join(', ') + '. Valid property_types: ' + PROPERTY_TYPE_IDS.join(', ') + '. property_mode is include or exclude. match is all or any; any is rejected when more than one play is selected.', {
+    location: { type: 'string', description: 'Required. ZIP code, city and state, or another FORGE Property Search location.' },
+    plays: { type: 'array', items: { type: 'string' }, description: 'FORGE play IDs: ' + PLAY_IDS.join(', ') + '.' },
+    property_types: { type: 'array', items: { type: 'string' }, description: 'Property type ids: ' + PROPERTY_TYPE_IDS.join(', ') + '.' },
+    property_mode: { type: 'string', description: 'include or exclude. Default include.' },
+    match: { type: 'string', description: 'all or any. Default all. any is rejected when more than one play is selected.' },
+    equity_min: { type: 'number', description: 'Minimum equity percent.' },
+    equity_max: { type: 'number', description: 'Maximum equity percent.' },
+  }, ['location']),
+  toolDef('forge_search_properties', 'Live FORGE Property Search. Purchases matching records and enforces the member daily cap and the site monthly cap. Request only the records you need. limit defaults to 10 and cannot exceed 25. Valid plays: ' + PLAY_IDS.join(', ') + '.', {
+    location: { type: 'string', description: 'Required. ZIP code, city and state, or another FORGE Property Search location.' },
+    plays: { type: 'array', items: { type: 'string' }, description: 'FORGE play IDs: ' + PLAY_IDS.join(', ') + '.' },
+    property_types: { type: 'array', items: { type: 'string' }, description: 'Property type ids: ' + PROPERTY_TYPE_IDS.join(', ') + '.' },
+    property_mode: { type: 'string', description: 'include or exclude. Default include.' },
+    match: { type: 'string', description: 'all or any. Default all. any is rejected when more than one play is selected.' },
+    equity_min: { type: 'number', description: 'Minimum equity percent.' },
+    equity_max: { type: 'number', description: 'Maximum equity percent.' },
+    limit: { type: 'integer', description: 'How many properties to return. 1 to 25. Default 10.' },
+    start: { type: 'integer', description: 'Pagination offset. Default 0.' },
+    min_avm: { type: 'number', description: 'Keep properties whose AVM is at least this amount. Null AVM rows are dropped when this is set.' },
+    max_avm: { type: 'number', description: 'Keep properties whose AVM is at most this amount. Null AVM rows are dropped when this is set.' },
+  }, ['location'], false),
   toolDef('forge_list_saved_leads', 'Saved Property Search leads for this member. Summary fields only.', {
     limit: { type: 'integer' },
   }),
@@ -63,6 +87,26 @@ const TOOL_DEFS = [
     limit: { type: 'integer' },
   }),
   toolDef('forge_crm_summary', 'Count of this member\'s CRM deals by stage.', {}),
+  toolDef('forge_create_crm_deal', 'Save a property into this member\'s Deal CRM. The member id always comes from the connection token. Duplicate active addresses are refused unless allow_duplicate is true. strategy is a CRM deal type such as wholesale, fix_flip, lt_rental, str_mtr, units_2_4, or commercial_5plus.', {
+    address: { type: 'string', description: 'Required street address, or a full one-line property address.' },
+    city: { type: 'string' },
+    state: { type: 'string' },
+    zip: { type: 'string' },
+    strategy: { type: 'string', description: 'CRM deal type. Default wholesale.' },
+    stage: { type: 'string', description: 'CRM stage. Default New Lead.' },
+    seller_name: { type: 'string' },
+    seller_phone: { type: 'string' },
+    seller_email: { type: 'string' },
+    asking_price: { type: 'number' },
+    arv: { type: 'number' },
+    rehab_estimate: { type: 'number' },
+    deal_numbers: { type: 'object', description: 'Strategy deal numbers stored on deals.deal_numbers.' },
+    notes: { type: 'string' },
+    zillow_url: { type: 'string' },
+    property_radar_id: { type: 'string' },
+    source: { type: 'string' },
+    allow_duplicate: { type: 'boolean', description: 'True to create another deal at the same address. Default false.' },
+  }, ['address'], false),
   toolDef('forge_quote_owner_contact', 'Price quote for an owner-contact lookup. Does not call the lookup vendor and does not charge.', {
     street: { type: 'string' },
     address: { type: 'string', description: 'Street address. A full one-line address is accepted when city and state are included.' },
@@ -255,6 +299,174 @@ async function propertyCount(ctx, args) {
   };
 }
 
+async function logActivity(ctx, entry) {
+  if (!ctx.agentStore || !ctx.agentStore.logEvent) return;
+  try {
+    await ctx.agentStore.logEvent(entry);
+  } catch (err) {
+    console.error('mcp activity log failed', err && err.message);
+  }
+}
+
+async function countProperties(ctx, args) {
+  const run = ctx.countProperties || ((params) => searchCore.runMemberCount(params, { env: ctx.env }));
+  const preview = await run(stripIdentity(args));
+  if (!preview || preview.ok === false) {
+    return { isError: true, data: { error: (preview && preview.error) || 'That count could not be run.', code: preview && preview.status === 400 ? 'invalid' : 'unavailable' } };
+  }
+  await logActivity(ctx, {
+    memberId: ctx.memberId,
+    tokenId: ctx.token && ctx.token.id,
+    eventType: 'search',
+    title: inboxLib.clip('Counted FORGE Property Search matches', inboxLib.LIMITS.activityTitle),
+    detail: inboxLib.clip((preview.count == null ? 'Count unavailable' : preview.count + ' matches') + (args.location ? ' in ' + args.location : '') + '. No records were purchased.', inboxLib.LIMITS.activityDetail),
+    metadata: { source: 'forge_count_properties', billed: false, count: preview.count },
+  });
+  return {
+    isError: false,
+    data: {
+      count: preview.count,
+      demo: !!preview.demo,
+      lead_types: preview.lead_types,
+      filters_applied: preview.filters_applied,
+      forge_search_url: preview.forge_search_url,
+      liveError: preview.liveError || null,
+      billed: false,
+      note: 'Match count only. No records were purchased and no spend cap was charged.',
+    },
+  };
+}
+
+async function searchProperties(ctx, args) {
+  const clean = stripIdentity(args);
+  let acquired = false;
+  if (ctx.store && ctx.store.acquireConcurrency) {
+    const slot = await ctx.store.acquireConcurrency(ctx.memberId, config.PAID_CONCURRENCY_CAP);
+    if (!slot || slot.ok === false) {
+      return { isError: true, data: { error: 'This connection already has two Property Search requests running. Try again in a moment.', code: 'concurrency' } };
+    }
+    acquired = true;
+  }
+  try {
+    const run = ctx.searchProperties || ((memberId, params) => searchCore.runMemberSearch(memberId, params, { env: ctx.env }));
+    const searched = await run(ctx.memberId, clean);
+    if (!searched || searched.ok === false) {
+      const code = searched && searched.code ? searched.code : (searched && searched.status === 400 ? 'invalid' : (searched && searched.status === 429 ? 'spend_cap' : 'unavailable'));
+      return {
+        isError: true,
+        data: {
+          error: (searched && searched.error) || 'That search could not be run.',
+          code,
+          quota: searched && searched.quota ? searched.quota : null,
+        },
+      };
+    }
+    await logActivity(ctx, {
+      memberId: ctx.memberId,
+      tokenId: ctx.token && ctx.token.id,
+      eventType: 'search',
+      title: inboxLib.clip('Searched FORGE Property Search', inboxLib.LIMITS.activityTitle),
+      detail: inboxLib.clip('Returned ' + searched.returned_count + ' properties' + (clean.location ? ' in ' + clean.location : '') + '.', inboxLib.LIMITS.activityDetail),
+      metadata: {
+        source: 'forge_search_properties',
+        returned_count: searched.returned_count,
+        fetched_count: searched.fetched_count,
+        demo: !!searched.demo,
+      },
+    });
+    return {
+      isError: false,
+      data: {
+        properties: searched.properties,
+        total: searched.total,
+        fetched_count: searched.fetched_count,
+        matched_count: searched.matched_count,
+        returned_count: searched.returned_count,
+        demo: !!searched.demo,
+        billed: !!searched.billed,
+        filters_applied: searched.filters_applied,
+        forge_search_url: searched.forge_search_url,
+        quota: searched.quota || null,
+      },
+    };
+  } finally {
+    if (acquired && ctx.store && ctx.store.releaseConcurrency) {
+      try { await ctx.store.releaseConcurrency(ctx.memberId); }
+      catch (err) { console.error('mcp concurrency release failed', err && err.message); }
+    }
+  }
+}
+
+function extraDealNote(args) {
+  const parts = [];
+  if (args.notes) parts.push(String(args.notes).trim());
+  if (args.source) parts.push('Source: ' + String(args.source).trim());
+  if (args.property_radar_id) parts.push('Property Search id: ' + String(args.property_radar_id).trim());
+  if (args.zillow_url) parts.push('Zillow: ' + String(args.zillow_url).trim());
+  return parts.filter(Boolean).join('\n') || null;
+}
+
+async function createCrmDeal(ctx, args) {
+  if (!ctx.data || !ctx.data.createCrmDeal) {
+    return { isError: true, data: { error: 'Deal CRM is unavailable.', code: 'unavailable' } };
+  }
+  const clean = stripIdentity(args);
+  const address = dataLib.composePropertyAddress(clean);
+  if (!address) return { isError: true, data: { error: 'address is required.', code: 'invalid' } };
+  const dealType = dataLib.resolveDealType(clean.strategy);
+  if (dealType.error) return { isError: true, data: { error: dealType.error, code: 'invalid' } };
+  const stage = dataLib.resolveStage(clean.stage);
+  if (stage.error) return { isError: true, data: { error: stage.error, code: 'invalid' } };
+  const numbers = dataLib.dealNumbersFromInput(clean);
+  if (numbers.error) return { isError: true, data: { error: numbers.error, code: 'invalid' } };
+
+  const allowDuplicate = clean.allow_duplicate === true || clean.allow_duplicate === 'true';
+  if (!allowDuplicate && ctx.data.findActiveCrmDealByAddress) {
+    const existing = await ctx.data.findActiveCrmDealByAddress(ctx.memberId, address);
+    if (existing) {
+      return {
+        isError: false,
+        data: {
+          created: false,
+          already_exists: true,
+          deal: existing,
+          crm_url: config.publicOrigin(ctx.env) + '/crm.html',
+        },
+      };
+    }
+  }
+
+  const sellerName = dataLib.clipText(clean.seller_name, 200);
+  const deal = await ctx.data.createCrmDeal(ctx.memberId, {
+    propertyAddress: address,
+    dealType: dealType.value,
+    stage: stage.value,
+    dealNumbers: numbers.value,
+    sellerName: sellerName,
+    sellerPhone: dataLib.clipText(clean.seller_phone, 40),
+    sellerEmail: dataLib.clipText(clean.seller_email, 200),
+    notes: extraDealNote(clean),
+  });
+
+  await logActivity(ctx, {
+    memberId: ctx.memberId,
+    tokenId: ctx.token && ctx.token.id,
+    eventType: 'crm',
+    title: inboxLib.clip('Added ' + address + ' to Deal CRM', inboxLib.LIMITS.activityTitle),
+    detail: inboxLib.clip(clean.notes || ('Saved ' + address + ' to Deal CRM.'), inboxLib.LIMITS.activityDetail),
+    metadata: { source: 'forge_create_crm_deal', deal_id: deal.id, address: address },
+  });
+
+  return {
+    isError: false,
+    data: {
+      created: true,
+      deal: deal,
+      crm_url: config.publicOrigin(ctx.env) + '/crm.html',
+    },
+  };
+}
+
 function inboxUnavailable() {
   return { isError: true, data: { error: inboxLib.MISSING_TABLES_MESSAGE, code: 'unavailable' } };
 }
@@ -410,6 +622,9 @@ async function callTool(name, args, ctx) {
       };
     }
     if (name === 'forge_property_search_count') return propertyCount(ctx, clean);
+    if (name === 'forge_count_properties') return countProperties(ctx, clean);
+    if (name === 'forge_search_properties') return searchProperties(ctx, clean);
+    if (name === 'forge_create_crm_deal') return createCrmDeal(ctx, clean);
     if (name === 'forge_list_saved_leads') {
       const leads = await ctx.data.listSavedLeads(ctx.memberId, dataLib.clampLimit(clean.limit, 25));
       return { isError: false, data: { leads } };

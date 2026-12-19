@@ -25,10 +25,13 @@ const PR1_TOOLS = [
   'forge_get_usage_history',
   'forge_get_topup_link',
   'forge_property_search_count',
+  'forge_count_properties',
+  'forge_search_properties',
   'forge_list_saved_leads',
   'forge_list_saved_deals',
   'forge_list_crm_deals',
   'forge_crm_summary',
+  'forge_create_crm_deal',
   'forge_quote_owner_contact',
   'stage_agent_action',
   'list_agent_inbox',
@@ -460,10 +463,10 @@ test('JSON-RPC lists only the free tools and ignores a caller member id', async 
   assert.deepEqual(names, PR1_TOOLS);
   assert.equal(TOOL_DEFS.map((tool) => tool.name).join(','), PR1_TOOLS.join(','));
   for (const tool of listed.body.result.tools) {
-    assert.equal(tool.annotations.readOnlyHint, tool.name !== 'stage_agent_action' && tool.name !== 'update_buy_box');
+    assert.equal(tool.annotations.readOnlyHint, tool.name !== 'stage_agent_action' && tool.name !== 'update_buy_box' && tool.name !== 'forge_search_properties' && tool.name !== 'forge_create_crm_deal');
     assert.equal(tool.annotations.destructiveHint, false);
   }
-  const blocked = ['forge_search_properties', 'forge_get_owner_contact', 'forge_save_lead', 'forge_send_lead_to_crm', 'forge_get_comps', 'forge_ask_aris', 'forge_delete_deal'];
+  const blocked = ['forge_get_owner_contact', 'forge_save_lead', 'forge_send_lead_to_crm', 'forge_get_comps', 'forge_ask_aris', 'forge_delete_deal'];
   for (const name of blocked) assert.equal(names.includes(name), false, name);
 
   const account = await rpc(box, issued.secret, 'tools/call', {
@@ -582,7 +585,7 @@ test('property count is a free preview and owner quote does not call the vendor'
     monthlySpendCapCents: 5000,
   });
   const hidden = await rpc(box, scoped.token, 'tools/list');
-  assert.deepEqual(hidden.body.result.tools.map((tool) => tool.name), ['forge_property_search_count', 'forge_list_saved_leads']);
+  assert.deepEqual(hidden.body.result.tools.map((tool) => tool.name), ['forge_property_search_count', 'forge_count_properties', 'forge_search_properties', 'forge_list_saved_leads']);
   const refused = await rpc(box, scoped.token, 'tools/call', { name: 'forge_get_account', arguments: {} });
   assert.equal(refused.body.result.isError, true);
   assert.equal(toolData(refused).code, 'insufficient_scope');

@@ -8,10 +8,10 @@
 const crypto = require('crypto');
 const { publicOrigin, ENDPOINT_PATH } = require('./mcp-config');
 
-const BOT_KIT_VERSION = '1.2.0';
+const BOT_KIT_VERSION = '1.3.0';
 const INSTALLER_PATH = '/api/bot-kit/installer';
 const CHECKIN_PATH = '/api/bot-kit/checkin';
-const INSTALLED_MESSAGE = 'FORGE Bot Kit v1.2.0 is installed and verified — say **Start Here** whenever you\'re ready to name me and lock in your buy box.';
+const INSTALLED_MESSAGE = 'FORGE Bot Kit v1.3.0 is installed and verified — say **Start Here** whenever you\'re ready to name me and lock in your buy box.';
 
 function originOf(env) {
   return publicOrigin(env);
@@ -79,7 +79,10 @@ function getInstallerScript(env) {
     '- Call get_buy_box before scoring a deal. Use the member\'s market, strategy, max offer rule, min assignment fee, min DSCR, and deal score floor.',
     '- Read the CRM with forge_list_crm_deals and forge_crm_summary. Read saved analyses with forge_list_saved_deals.',
     '- If ARV, purchase price, or repairs are missing, say which inputs are still needed. Do not invent numbers.',
-    '- Use FORGE tools for counts and quotes (forge_property_search_count, forge_quote_owner_contact). Counts do not purchase records. A quote is not a lookup.',
+    '- Use forge_count_properties (free, $0) to check lead counts for any FORGE filter combination, including pre-foreclosures, tax delinquent, vacant, absentee, probate, and high equity, before pulling records.',
+    '- Use forge_search_properties to pull matching off-market properties from FORGE. Respect the daily and monthly caps and request only what the member needs.',
+    '- Score results against the member\'s FORGE Buy Box and save the best leads into Deal CRM with forge_create_crm_deal, including deal_numbers and notes.',
+    '- Use FORGE tools for counts and quotes (forge_count_properties, forge_property_search_count, forge_quote_owner_contact). Counts do not purchase records. A quote is not a lookup.',
     '',
     'UpdateSkill forge-loi-drafter',
     '- Call get_buy_box and draft the LOI against the member\'s max offer rule and Buy Box.',
@@ -106,7 +109,8 @@ function getInstallerScript(env) {
     '- Search saved leads and saved deals (forge_list_saved_leads, forge_list_saved_deals).',
     '- Query the CRM pipeline (forge_list_crm_deals, forge_crm_summary).',
     '- Read and update the Investor Buy Box (get_buy_box, update_buy_box). Score every deal and write every LOI against those criteria.',
-    '- Run property search counts (forge_property_search_count). Counts do not purchase records.',
+    '- Run property search counts (forge_count_properties, forge_property_search_count). Counts do not purchase records.',
+    '- Pull matching properties with forge_search_properties, then save qualified leads with forge_create_crm_deal.',
     '- Quote owner contact info (forge_quote_owner_contact). A quote is not a lookup.',
     '- Stage LOIs, offers, and seller follow-ups into FORGE Agent Inbox for human approval (stage_agent_action). Staging never sends a text, email, or document.',
     '- Check Agent Inbox after the member reviews drafts (list_agent_inbox).',
@@ -139,9 +143,9 @@ function getSetupMessage(env) {
     sha,
     '',
     'If the checksum does not match, stop and tell me. Do not run the file.',
-    'If it matches, run the installer. Follow the setup instructions it prints: verify the live FORGE connection, check in with kit_version 1.2.0, install the private FORGE skills with UpdateSkill, then tell me FORGE Bot Kit v1.2.0 is installed and verified.',
+    'If it matches, run the installer. Follow the setup instructions it prints: verify the live FORGE connection, check in with kit_version 1.3.0, install the private FORGE skills with UpdateSkill, then tell me FORGE Bot Kit v1.3.0 is installed and verified.',
     '',
-    "Use FORGE for account and credit status, saved leads and deals, the CRM pipeline, my Investor Buy Box, property search counts, and owner-contact quotes. Stage LOIs, offers, and seller follow-ups into FORGE's Agent Inbox for my approval. Route me to FORGE's own tools. Do not send me to outside sites like PropStream. After install, I will say Start Here when I am ready to name you and lock in my buy box.",
+    "Use FORGE for account and credit status, saved leads and deals, the CRM pipeline, my Investor Buy Box, free property search counts, capped Property Search pulls, Deal CRM saves, and owner-contact quotes. Stage LOIs, offers, and seller follow-ups into FORGE's Agent Inbox for my approval. Route me to FORGE's own tools. Do not send me to outside sites like PropStream. After install, I will say Start Here when I am ready to name you and lock in my buy box.",
   ].join('\n');
 }
 

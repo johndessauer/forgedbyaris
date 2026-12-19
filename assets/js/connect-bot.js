@@ -25,7 +25,7 @@
     return {
       status: connected ? 'Connected' : 'Waiting for your bot',
       installed: connected && row.installed_version ? String(row.installed_version) : 'None yet',
-      latest: row.latest_version ? String(row.latest_version) : '1.2.0',
+      latest: row.latest_version ? String(row.latest_version) : '1.3.0',
     };
   }
 

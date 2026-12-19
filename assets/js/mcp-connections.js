@@ -9,8 +9,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   var SCOPES = [
     { id: 'account', label: 'Account', detail: 'Plan, credits, usage, and the top-up link' },
-    { id: 'property', label: 'Property Search', detail: 'Free match counts and saved leads. No records are purchased' },
-    { id: 'deals', label: 'Deals', detail: 'Saved analyses, the CRM pipeline, and Agent Inbox drafts' },
+    { id: 'property', label: 'Property Search', detail: 'Free match counts, capped live searches, and saved leads' },
+    { id: 'deals', label: 'Deals', detail: 'Saved analyses, the CRM pipeline, Deal CRM writes, and Agent Inbox drafts' },
     { id: 'owner', label: 'Owner contact', detail: 'A price quote only. No lookup is run' },
   ];
 
@@ -58,7 +58,7 @@
     var tokens = s.tokens || [];
     var html = '';
     html += '<a class="pw-submit mcp-guided" href="/connect-bot">Guided 3-Step Bot Setup</a>';
-    html += '<p class="pw-intro">Connect Claude, Cursor, or another assistant to your FORGE account with a personal token. The assistant can read your plan, credits, saved leads, and CRM. It cannot email, text, or buy anything.</p>';
+    html += '<p class="pw-intro">Connect Claude, Cursor, or another assistant to your FORGE account with a personal token. The assistant can read your plan, credits, saved leads, and CRM, run FORGE Property Search within your existing daily cap, and save deals to your Deal CRM. It cannot email, text, or buy skip-trace credits.</p>';
     if (s.enabled === false) {
       html += '<div class="pw-msg error" role="status">Connections are paused by FORGE right now. Tokens you already created will not work until they are turned back on. You can still revoke them here.</div>';
     }

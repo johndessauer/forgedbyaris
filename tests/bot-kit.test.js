@@ -105,14 +105,14 @@ test('installer script and checksum are deterministic and contain no key', () =>
   assert.equal(sha, crypto.createHash('sha256').update(first, 'utf8').digest('hex'));
   assert.equal(sha, kit.getInstallerSha256());
   assert.equal(sha.length, 64);
-  assert.equal(kit.BOT_KIT_VERSION, '1.2.0');
+  assert.equal(kit.BOT_KIT_VERSION, '1.3.0');
 
   const secret = tokenLib.generateToken().token;
   assert.equal(first.includes(secret), false);
   assert.equal(/forge_mcp_[A-Za-z0-9_-]{8,}/.test(first), false);
   assert.match(first, /POST "https:\/\/forgedbyaris\.com\/api\/bot-kit\/checkin"/);
   assert.match(first, /Authorization: Bearer \$FORGE_AGENT_KEY/);
-  assert.match(first, /\{"kit_version":"1\.2\.0"\}/);
+  assert.match(first, /\{"kit_version":"1\.3\.0"\}/);
   assert.match(first, /https:\/\/forgedbyaris\.com\/api\/mcp/);
   assert.match(first, /account and credit status/);
   assert.match(first, /saved leads and saved deals/);
@@ -129,7 +129,10 @@ test('installer script and checksum are deterministic and contain no key', () =>
   assert.match(first, /UpdateSkill forge-crm-followup/);
   assert.match(first, /UpdateSkill forge-operating-rules/);
   assert.match(first, /Start Here/);
-  assert.match(first, /FORGE Bot Kit v1\.2\.0 is installed and verified/);
+  assert.match(first, /FORGE Bot Kit v1\.3\.0 is installed and verified/);
+  assert.match(first, /forge_count_properties/);
+  assert.match(first, /forge_search_properties/);
+  assert.match(first, /forge_create_crm_deal/);
   assert.match(first, /Agent Inbox/);
   assert.match(first, /PropStream/);
   assert.match(first, /FORGE's own tools/);
@@ -143,7 +146,7 @@ test('installer script and checksum are deterministic and contain no key', () =>
   assert.match(message, /GET https:\/\/forgedbyaris\.com\/api\/bot-kit\/installer/);
   assert.match(message, /sha256sum/);
   assert.match(message, /Agent Inbox/);
-  assert.match(message, /kit_version 1\.2\.0/);
+  assert.match(message, /kit_version 1\.3\.0/);
   assert.match(message, /Start Here/);
   assert.match(message, new RegExp(sha));
   assert.equal(message.includes(first), false);
@@ -249,10 +252,10 @@ test('check-in records the kit version and ignores a caller member id', async ()
   assert.equal(untouched.kitInstalledAt, null);
   assert.equal(JSON.stringify(box.store._debugSnapshot()).includes(live.secret), false);
 
-  const again = await call(box.checkin, 'POST', live.secret, { kit_version: '1.2.0' });
+  const again = await call(box.checkin, 'POST', live.secret, { kit_version: '1.3.0' });
   assert.equal(again.status, 200);
-  assert.equal(again.json.kit_version, '1.2.0');
-  assert.equal((await box.store.findByHash(tokenLib.hashToken(live.secret))).kitVersion, '1.2.0');
+  assert.equal(again.json.kit_version, '1.3.0');
+  assert.equal((await box.store.findByHash(tokenLib.hashToken(live.secret))).kitVersion, '1.3.0');
 });
 
 test('status reports waiting, then connected, without a key', async () => {
@@ -281,7 +284,7 @@ test('status reports waiting, then connected, without a key', async () => {
   assert.equal(waiting.status, 200);
   assert.equal(waiting.json.enabled, true);
   assert.equal(waiting.json.eligible, true);
-  assert.equal(waiting.json.latest_version, '1.2.0');
+  assert.equal(waiting.json.latest_version, '1.3.0');
   assert.equal(waiting.json.connected, false);
   assert.equal(waiting.json.installed_version, null);
   assert.equal(waiting.json.last_seen_at, null);
@@ -298,7 +301,7 @@ test('status reports waiting, then connected, without a key', async () => {
   assert.equal(connected.json.installed_version, '1.0.0');
   assert.equal(connected.json.last_seen_at, '2026-12-18T20:15:00.000Z');
   assert.equal(connected.json.token_name, 'My FORGE Real Estate Bot');
-  assert.equal(connected.json.latest_version, '1.2.0');
+  assert.equal(connected.json.latest_version, '1.3.0');
 
   const older = await issue(store, 'mem_1', 'Older bot');
   await store.recordKitCheckin(older.saved.id, '0.9.0', '2026-12-18T19:00:00.000Z');
