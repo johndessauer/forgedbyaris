@@ -126,10 +126,12 @@ test('homepage banners use evergreen coaching copy and the registration page, no
   const index = read('index.html');
   const site = read('assets/site.js');
   assert.match(index, /LIVE Group Coaching every week\./);
-  assert.match(index, /href="\/education\.html#group-coaching"/);
-  assert.match(index, /Watch Replays/);
+  assert.match(index, /href="\/webinar\/register"/);
+  assert.match(index, /Join the Next Foundry Training/);
+  assert.doesNotMatch(index, /href="\/education\.html#group-coaching"/);
+  assert.doesNotMatch(index, /Watch Replays/);
   assert.match(index, /The Foundry — Live with John Dessauer, Tuesdays at 8:00 PM CT\./);
-  assert.match(index, /THE FOUNDRY &mdash; RESERVE YOUR SPOT/);
+  assert.match(index, /Reserve Your Foundry Spot/);
   assert.match(index, /href="\/webinar\/register\?src=banner"/);
   assert.match(index, /Reserve Your Spot/);
   const bar = index.slice(index.indexOf('id="announcement-bar"'), index.indexOf('<nav'));

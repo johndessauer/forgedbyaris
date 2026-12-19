@@ -775,6 +775,26 @@
   status = 302
   force = true
 
+# Retired Founding Member launch page. Old $997 + $97/mo pricing must not
+# leak from /founding-member. Send visitors to Foundry registration.
+[[redirects]]
+  from = "/founding-member"
+  to = "/webinar/register"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/founding-member/"
+  to = "/webinar/register"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/founding-member.html"
+  to = "/webinar/register"
+  status = 302
+  force = true
+
 # Old My Watches bookmarks and alert emails land on Property Search Saved Searches.
 [[redirects]]
   from = "/watches"

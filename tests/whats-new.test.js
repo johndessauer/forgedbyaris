@@ -19,7 +19,7 @@ function memoryStorage(seed) {
   };
 }
 
-const VENDORS = /PropertyRadar|Tracerfy|RentCast|ElevenLabs|Anthropic|Claude|Supabase/i;
+const VENDORS = /PropertyRadar|Tracerfy|RentCast|ElevenLabs|Anthropic|Supabase/i;
 
 test('feed is dated, linked, and free of vendor names', () => {
   const items = JSON.parse(read('assets/whats-new.json'));
@@ -214,27 +214,20 @@ test('public pages describe live capabilities and keep the comp disclaimer', () 
   for (const text of [index, about, founding, read('assets/whats-new.json')]) {
     assert.equal(VENDORS.test(text), false);
   }
-  assert.match(index, /past chats, markets, deals, goals, and buy box/i);
-  assert.match(index, /Past chats/);
-  assert.match(index, /Download PDF, Save to Deal, or Share a response/);
+  assert.match(index, /Your AI\./);
+  assert.match(index, /One Coach\./);
+  assert.match(index, /One Operating System\./);
+  assert.match(index, /Grok Bot \(or Claude, ChatGPT, or any AI bot\)/);
   assert.equal(/Talk Mode|Marketing/.test(index), false);
-  assert.match(index, /lease option, subject-to, and loan assumption/i);
-  assert.match(index, /capital stack/i);
-  assert.match(index, /Loan and lien records/i);
-  assert.match(index, /estimated loan maturity dates/);
-  assert.match(index, /Get Owner Contact Info \(skip tracing, Empire\)/);
-  assert.match(index, /Comp a Property/);
-  assert.match(index, /property details \(Empire\)/);
   assert.match(index, /FORGE Cast/);
   assert.match(index, /estimate from recorded sales, not an appraisal/);
-  assert.match(index, /ELEVEN TOOLS\. ONE AI PARTNER\./);
-  assert.match(index, /Eleven tools\. One login\./);
-  assert.equal(/TEN TOOLS|Ten tools|\b10 tools\b/.test(index), false);
-  assert.equal((index.match(/class="card tool-card"/g) || []).length, 11);
   assert.match(index, /Lender Directory/);
-  assert.match(index, /Video Lesson Library/);
-  assert.match(index, /18-lesson Fix &amp; Flip path/);
-  assert.equal(/A curriculum, not a video library/.test(index), false);
+  assert.match(index, /Saved Searches/);
+  assert.match(index, /Property Search/);
+  assert.match(index, /Deal Analyzer/);
+  assert.equal(/COMING SOON/.test(index), false);
+  assert.equal(/property-search-screenshot|dashboard-screenshot|deal-analyzer-screenshot|market-oracle-screenshot/.test(index), false);
+  assert.equal(/\$97|\$997|\$1,797|\$30,000/.test(index), false);
   assert.match(about, /Past chats/);
   assert.match(founding, /past chats/i);
   assert.equal(/ELEVEN TOOLS|Lender Directory/.test(founding), false);
