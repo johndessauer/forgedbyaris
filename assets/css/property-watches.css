@@ -11,6 +11,8 @@
   display: inline-block; margin-left: 6px; background: #FF6B2B; color: #fff;
   border-radius: 999px; font-size: 11px; min-width: 18px; padding: 1px 6px; text-align: center;
 }
+/* .ps-content uses display:flex, which otherwise overrides the hidden attribute. */
+.ps-content[hidden], #ps-watches-panel[hidden] { display: none !important; }
 
 .ps-search-box button.ps-watch-btn {
   width: 100%; margin-top: 10px; background: transparent; color: #C89B3C;

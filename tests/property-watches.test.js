@@ -645,6 +645,9 @@ test('My Watches is gone from top-level nav and CRM tabs, and Saved Searches liv
   assert.match(ui, /name === 'watches'/);
   assert.equal(ui.includes('My Watches'), false);
   assert.equal(ui.includes('MY WATCHES'), false);
+  const css = fs.readFileSync(path.join(root, 'assets/css/property-watches.css'), 'utf8');
+  assert.match(css, /\.ps-content\[hidden\]/);
+  assert.match(css, /#ps-watches-panel\[hidden\]/);
 });
 
 test('old /watches links redirect to Property Search Saved Searches', () => {
