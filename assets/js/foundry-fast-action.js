@@ -1,14 +1,14 @@
 /* Foundry 24-hour fast-action bonus.
- * Deadline is Wednesday, December 16, 2026 at 8:00 PM Central Time.
+ * Deadline is Wednesday, December 23, 2026 at 8:00 PM Central Time.
  * December is Central Standard Time (UTC-6), so that instant is
- * 2026-12-17T02:00:00Z. The countdown uses this absolute instant and
+ * 2026-12-24T02:00:00Z. The countdown uses this absolute instant and
  * never renders a negative unit. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof root !== 'undefined' && root) root.ForgeFoundryFastAction = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var DEADLINE_ISO = '2026-12-17T02:00:00Z';
+  var DEADLINE_ISO = '2026-12-24T02:00:00Z';
   var DEADLINE_MS = Date.parse(DEADLINE_ISO);
   var UNITS = ['days', 'hours', 'minutes', 'seconds'];
 

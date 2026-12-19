@@ -158,7 +158,7 @@ test('the fast-action bonus names the Wednesday deadline, the launch call, and t
   const fast = require('../assets/js/foundry-fast-action');
   assert.match(html, /24-hour fast-action bonus/);
   assert.match(html, /Foundation and Empire/);
-  assert.match(html, /Wednesday, December 16, 2026 at 8:00 PM CT/);
+  assert.match(html, /Wednesday, December 23, 2026 at 8:00 PM CT/);
   assert.match(html, /Private 1-on-1 First-Deal Launch Call \(20[\u2013-]30 min\)/);
   assert.match(html, /You walk away with:/);
   assert.match(html, /Set up your target market in Property Search/);
@@ -177,7 +177,7 @@ test('the fast-action bonus names the Wednesday deadline, the launch call, and t
 
 test('the fast-action countdown hits Wednesday 8:00 PM CT and never goes negative', () => {
   const fast = require('../assets/js/foundry-fast-action');
-  assert.equal(fast.DEADLINE_ISO, '2026-12-17T02:00:00Z');
+  assert.equal(fast.DEADLINE_ISO, '2026-12-24T02:00:00Z');
   const deadline = Date.parse(fast.DEADLINE_ISO);
   assert.equal(fast.DEADLINE_MS, deadline);
   const wall = new Intl.DateTimeFormat('en-US', {
@@ -193,7 +193,7 @@ test('the fast-action countdown hits Wednesday 8:00 PM CT and never goes negativ
   }).format(new Date(deadline));
   assert.match(wall, /Wednesday/);
   assert.match(wall, /December/);
-  assert.match(wall, /\b16\b/);
+  assert.match(wall, /\b23\b/);
   assert.match(wall, /2026/);
   assert.match(wall, /8:00/);
   assert.match(wall, /PM/);
