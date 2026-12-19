@@ -142,6 +142,8 @@ function createHandler(deps) {
       agentStore: bound.agentStore,
       buyBoxStore: bound.buyBoxStore,
       previewCount: options.previewCount || defaultPreviewCount,
+      countProperties: options.countProperties || null,
+      searchProperties: options.searchProperties || null,
       fetch: options.fetch || blockVendor,
     };
 
@@ -171,7 +173,7 @@ function createHandler(deps) {
 }
 
 function defaultPreviewCount(params) {
-  return require('./property-search').previewCount(params);
+  return require('./_Lib/property-search-core').previewCount(params);
 }
 
 exports.handler = createHandler();

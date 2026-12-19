@@ -21,7 +21,7 @@ const NUMBER_KEYS = Object.freeze([
 const ALIASES = Object.freeze({
   arv: ['arv', 'after_repair_value', 'afterRepairValue'],
   purchase_price: ['purchase_price', 'purchasePrice', 'purchase', 'asking_price', 'askingPrice', 'offer_price', 'offerPrice'],
-  repairs: ['repairs', 'rehab', 'repair_cost', 'repairCost', 'rehab_cost', 'rehabCost'],
+  repairs: ['repairs', 'rehab', 'rehab_estimate', 'rehabEstimate', 'repair_cost', 'repairCost', 'rehab_cost', 'rehabCost'],
   assignment_fee: ['assignment_fee', 'assignmentFee', 'est_assignment_fee', 'estAssignmentFee'],
   monthly_rent: ['monthly_rent', 'monthlyRent', 'rent'],
   monthly_expenses: ['monthly_expenses', 'monthlyExpenses', 'expenses'],
