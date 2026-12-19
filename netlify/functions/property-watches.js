@@ -61,24 +61,24 @@ function html(status, body) {
 }
 
 function pausePage(ok) {
-  const title = ok ? 'Watch paused' : 'This link is no longer valid';
+  const title = ok ? 'Saved search paused' : 'This link is no longer valid';
   const copy = ok
-    ? 'ARIS will stop checking this market. You can resume it from My Watches in Property Search.'
-    : 'Ask ARIS from Property Search if you still want this watch paused.';
+    ? 'ARIS will stop checking this market. You can resume it from Saved Searches in Property Search.'
+    : 'Ask ARIS from Property Search if you still want this saved search paused.';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + title + '</title></head>'
     + '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0D1B2A;color:#fff;font-family:Inter,Arial,sans-serif;">'
     + '<div style="max-width:420px;padding:32px;text-align:center;">'
     + '<div style="color:#C89B3C;letter-spacing:2px;font-size:12px;">FORGE</div>'
     + '<h1 style="font-size:28px;">' + title + '</h1>'
     + '<p style="color:#C9D2DC;line-height:1.5;">' + copy + '</p>'
-    + '<p><a href="/property-search.html" style="color:#FF6B2B;">Back to Property Search</a></p>'
+    + '<p><a href="/property-search.html#saved-searches" style="color:#FF6B2B;">Back to Saved Searches</a></p>'
     + '</div></body></html>';
 }
 
 function clientError(err) {
   console.error('property-watches', err && err.message ? err.message : err);
-  if (store.isMissingTable(err)) return json(503, { error: 'Property watches are not set up yet.' });
-  return json(500, { error: 'Property watches are temporarily unavailable.' });
+  if (store.isMissingTable(err)) return json(503, { error: 'Saved searches are not set up yet.' });
+  return json(500, { error: 'Saved searches are temporarily unavailable.' });
 }
 
 function createHandler(options) {
@@ -166,7 +166,7 @@ function createHandler(options) {
         const watch = await store.updateWatch(supabase, memberId, payload.id, {
           status: name === 'pause' ? 'paused' : 'active',
         });
-        if (!watch) return json(404, { error: 'Watch not found' });
+        if (!watch) return json(404, { error: 'Saved search not found' });
         return json(200, { watch: watch });
       }
 
@@ -186,7 +186,7 @@ function createHandler(options) {
           tone: input.tone,
           email_opt_in: input.emailOptIn,
         });
-        if (!watch) return json(404, { error: 'Watch not found' });
+        if (!watch) return json(404, { error: 'Saved search not found' });
         return json(200, { watch: watch });
       }
 

@@ -1,4 +1,4 @@
-/* ARIS property watches. Sits on Property Search and the public preview. */
+/* Saved Searches. Sits on Property Search and the public preview. */
 
 .ps-tabs { display: flex; gap: 22px; margin: 4px 0 18px; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .ps-tab {
@@ -49,6 +49,7 @@
 .pw-panel-head, .pw-match-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .pw-panel h2, .pw-match-head h2 { font-family: 'Bebas Neue', sans-serif; letter-spacing: 1px; margin: 0; font-size: 22px; }
 .pw-sub { color: #9CA3AF; font-size: 13px; margin-top: 4px; }
+.pw-panel-head .pw-help { max-width: 46rem; margin: 8px 0 0; }
 .pw-add { background: transparent; color: #C89B3C; border: 1px solid rgba(200,155,60,0.7); border-radius: 10px; padding: 10px 12px; cursor: pointer; text-align: left; font-family: Inter, sans-serif; }
 .pw-add small { display: block; color: #9CA3AF; font-weight: 500; margin-top: 2px; }
 

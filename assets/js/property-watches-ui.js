@@ -1,4 +1,4 @@
-// Watch This Area and My Watches. The live page calls mount(). The public
+// Save Search and Saved Searches. The live page calls mount(). The public
 // preview calls renderPreview() with example data and does not need a login.
 
 (function (root) {
@@ -54,7 +54,7 @@
 
   function usageLine(state) {
     var plan = state.plan === 'empire' ? 'Empire' : 'Foundation';
-    return 'You\'re using ' + state.used + ' of ' + state.cap + ' watches included in ' + plan;
+    return 'You\'re using ' + state.used + ' of ' + state.cap + ' saved searches included in ' + plan;
   }
 
   function renderPanel(state) {
@@ -112,11 +112,13 @@
           + '</div><a class="pw-analyze" data-demo="' + (state.demo ? '1' : '0') + '" href="' + href + '">Analyze in ARIS</a></article>';
       });
     });
-    if (!matchHtml) matchHtml = '<div class="pw-empty">No new matches yet. ARIS will list them here when a watch finds one.</div>';
+    if (!matchHtml) matchHtml = '<div class="pw-empty">No new matches yet. ARIS will list them here when a saved search finds one.</div>';
+    var intro = offerOf(state).panelIntro || 'FORGE checks these markets for new matches. A connected Grok Bot can monitor these same saved searches.';
     return '<div class="pw-panel">'
-      + '<div class="pw-panel-head"><div><h2>MY WATCHES</h2><div class="pw-sub">' + esc(usageLine(state)) + '</div></div>'
-      + '<button type="button" class="pw-add" data-act="add">+ Add another watch<small>' + esc(offerOf(state).extraLine) + '</small></button></div>'
-      + note + (watches || '<div class="pw-empty">No watches yet. Save a market from Search.</div>')
+      + '<div class="pw-panel-head"><div><h2>SAVED SEARCHES</h2><div class="pw-sub">' + esc(usageLine(state)) + '</div>'
+      + '<p class="pw-help">' + esc(intro) + '</p></div>'
+      + '<button type="button" class="pw-add" data-act="add">+ Save another search<small>' + esc(offerOf(state).extraLine) + '</small></button></div>'
+      + note + (watches || '<div class="pw-empty">No saved searches yet. Save a market from Search.</div>')
       + matchHtml
       + (state.demo ? '<div class="pw-example">Mockup — example data</div>' : '')
       + '</div>';
@@ -142,7 +144,7 @@
     var tone = draft.tone || 'friendly';
     var email = draft.emailOptIn !== false && draft.emailOptIn !== undefined ? !!draft.emailOptIn : false;
     if (draft.emailOptIn === undefined) email = !!draft.prefillEmail;
-    var box = el('<div class="pw-popover" role="dialog" aria-label="Save this watch"></div>');
+    var box = el('<div class="pw-popover" role="dialog" aria-label="Save this search"></div>');
     function paint() {
       var ids = STRATEGIES.slice();
       Object.keys(selected).forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
@@ -150,7 +152,7 @@
       var limitNote = state.atLimit && state.upgrade && state.upgrade.message
         ? state.upgrade.message
         : offer.extraNote;
-      box.innerHTML = '<h2>SAVE THIS WATCH</h2>'
+      box.innerHTML = '<h2>SAVE THIS SEARCH</h2>'
         + '<p>' + esc(offer.popoverIntro) + '</p>'
         + '<div class="pw-label">Market</div><div>' + esc(draft.market || 'Pick a market on the search form') + '</div>'
         + '<div class="pw-label">Strategy tags</div><div class="pw-chips">' + ids.map(function (id) { return chip(id, !!selected[id]); }).join('') + '</div>'
@@ -170,7 +172,7 @@
         + '<span>' + esc(limitNote) + '</span></div>'
         + '<div class="pw-error" hidden></div>'
         + '<div class="pw-actions"><button type="button" class="pw-btn ghost" data-act="cancel">Cancel</button>'
-        + '<button type="button" class="pw-btn primary" data-act="save">Save Watch</button></div>';
+        + '<button type="button" class="pw-btn primary" data-act="save">Save Search</button></div>';
       var err = box.querySelector('.pw-error');
       box.querySelectorAll('[data-strategy]').forEach(function (button) {
         button.addEventListener('click', function () {
@@ -195,7 +197,7 @@
         var strategies = Object.keys(selected).filter(function (id) { return selected[id]; });
         if (!draft.market) { err.hidden = false; err.textContent = 'Enter a city, state, or ZIP first.'; return; }
         if (!strategies.length) { err.hidden = false; err.textContent = 'Pick at least one strategy.'; return; }
-        if (state.atLimit && !draft.id) { err.hidden = false; err.textContent = 'You\'re at the watch limit.'; return; }
+        if (state.atLimit && !draft.id) { err.hidden = false; err.textContent = 'You\'re at the saved search limit.'; return; }
         onSave({
           id: draft.id || '',
           market: draft.market,
@@ -300,7 +302,7 @@
 
   function mount(options) {
     try { mountLive(options || {}); }
-    catch (err) { console.error('property watches', err && err.message ? err.message : err); }
+    catch (err) { console.error('saved searches', err && err.message ? err.message : err); }
   }
 
   function mountLive(options) {
@@ -312,16 +314,36 @@
     if (!button || !panel || !searchTab || !watchTab) return;
     var state = stateFrom({ demo: false, cap: 2, used: 0, plan: 'foundation' });
 
-    function show(which) {
+    function savedSearchesHash(hash) {
+      var name = String(hash || '').replace(/^#/, '').toLowerCase();
+      return name === 'saved-searches' || name === 'savedsearches' || name === 'watches' || name === 'my-watches';
+    }
+
+    function writeHash(which) {
+      if (typeof history === 'undefined' || !history.replaceState || typeof window === 'undefined') return;
+      var next = which === 'watches' ? '#saved-searches' : '';
+      var current = window.location.hash || '';
+      if (which !== 'watches' && !savedSearchesHash(current)) return;
+      if (current === next) return;
+      history.replaceState(null, '', window.location.pathname + window.location.search + next);
+    }
+
+    function show(which, syncHash) {
       var watches = which === 'watches';
       searchTab.classList.toggle('active', !watches);
       watchTab.classList.toggle('active', watches);
       if (content) content.hidden = watches;
       panel.hidden = !watches;
+      if (syncHash !== false) writeHash(watches ? 'watches' : 'search');
     }
 
     searchTab.addEventListener('click', function () { show('search'); });
     watchTab.addEventListener('click', function () { show('watches'); });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('hashchange', function () {
+        show(savedSearchesHash(window.location.hash) ? 'watches' : 'search', false);
+      });
+    }
 
     function handlers() {
       return {
@@ -375,7 +397,7 @@
     async function refresh() {
       var token = options.getToken ? options.getToken() : '';
       if (!token) {
-        panel.innerHTML = '<div class="pw-empty">Sign in on the live site to save a watch. This preview can still show example watches from the public demo page.</div>';
+        panel.innerHTML = '<div class="pw-empty">Sign in on the live site to save a search. This preview can still show example saved searches from the public demo page.</div>';
         return;
       }
       try {
@@ -387,6 +409,7 @@
     }
 
     button.addEventListener('click', function () { handlers().onEdit(''); });
+    if (typeof window !== 'undefined' && savedSearchesHash(window.location.hash)) show('watches');
     refresh();
   }
 
@@ -462,8 +485,8 @@
       if (!note) return;
       var on = offerOf(state).emailsEnabled;
       note.textContent = on
-        ? 'The same three matches as My Watches. Email alerts are on for members who opt in.'
-        : 'The same three matches as My Watches. Email alerts are coming soon.';
+        ? 'The same three matches as Saved Searches. Email alerts are on for members who opt in.'
+        : 'The same three matches as Saved Searches. Email alerts are coming soon.';
     }
     applyOfferNote();
     if (typeof fetch === 'function') {
