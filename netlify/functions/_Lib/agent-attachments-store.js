@@ -93,7 +93,10 @@ function createMemoryStore(options) {
     async get(memberId, id) {
       if (opts.missing) throw missingError();
       const row = rows.find((item) => item.id === id && item.memberId === memberId);
-      return row ? Object.assign(lib.presentAttachment(row), { storage_path: row.storagePath }) : null;
+      return row ? Object.assign(lib.presentAttachment(row), {
+        storage_path: row.storagePath,
+        member_id: row.memberId,
+      }) : null;
     },
     async remove(memberId, id) {
       if (opts.missing) throw missingError();
@@ -106,6 +109,12 @@ function createMemoryStore(options) {
     async uploadBytes(path, buffer, mimeType) {
       if (opts.missing) throw missingError();
       objects.set(path, { buffer: Buffer.from(buffer), mimeType });
+    },
+    async downloadBytes(path) {
+      if (opts.missing) throw missingError();
+      const stored = objects.get(path);
+      if (!stored) return null;
+      return { buffer: Buffer.from(stored.buffer), contentType: stored.mimeType || '' };
     },
     async removeObject(path) {
       objects.delete(path);
@@ -209,7 +218,10 @@ function createSupabaseStore(supabase) {
         .maybeSingle();
       if (error) throw wrapStoreError(error);
       if (!data) return null;
-      return Object.assign(lib.presentAttachment(data), { storage_path: data.storage_path });
+      return Object.assign(lib.presentAttachment(data), {
+        storage_path: data.storage_path,
+        member_id: data.member_id,
+      });
     },
     async remove(memberId, id) {
       const existing = await this.get(memberId, id);
@@ -228,6 +240,13 @@ function createSupabaseStore(supabase) {
         upsert: false,
       });
       if (error) throw wrapStoreError(error);
+    },
+    async downloadBytes(path) {
+      const { data, error } = await supabase.storage.from(lib.BUCKET).download(path);
+      if (error) throw wrapStoreError(error);
+      if (!data) return null;
+      const buffer = Buffer.from(await data.arrayBuffer());
+      return { buffer, contentType: data.type || '' };
     },
     async removeObject(path) {
       if (!path) return;

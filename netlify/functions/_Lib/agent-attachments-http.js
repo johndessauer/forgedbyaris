@@ -6,6 +6,10 @@ const { json, preflight } = require('./http');
 const { enforceMembership } = require('./membership');
 const lib = require('./agent-attachments');
 const { createSupabaseStore } = require('./agent-attachments-store');
+const { createSupabaseStore: createBuyBoxStore } = require('./buy-box-store');
+const { createSupabaseStore: createInboxStore } = require('./agent-inbox-store');
+const { createSupabaseData } = require('./mcp-data');
+const reviewLib = require('./agent-attachments-review');
 
 function noStore(res) {
   res.headers = Object.assign({}, res.headers, { 'Cache-Control': 'no-store' });
@@ -29,9 +33,22 @@ function readBody(event) {
 }
 
 function storesFor(options) {
-  if (options.store) return { store: options.store };
+  if (options.store) {
+    return {
+      store: options.store,
+      buyBoxStore: options.buyBoxStore || null,
+      inboxStore: options.inboxStore || null,
+      loadDeal: options.loadDeal || null,
+    };
+  }
   const { supabase } = require('./supabase-client');
-  return { store: createSupabaseStore(supabase) };
+  const data = options.data || createSupabaseData(supabase);
+  return {
+    store: createSupabaseStore(supabase),
+    buyBoxStore: options.buyBoxStore || createBuyBoxStore(supabase),
+    inboxStore: options.inboxStore || createInboxStore(supabase),
+    loadDeal: options.loadDeal || ((memberId, dealId) => data.getCrmDeal(memberId, dealId)),
+  };
 }
 
 function missingTables(err) {
@@ -85,6 +102,23 @@ function createAttachmentsHandler(deps) {
           mime_type: row.mime_type,
           size_bytes: row.size_bytes,
         }));
+      }
+
+      if (event.httpMethod === 'POST' && action === 'review') {
+        const id = lib.cleanUuid(parsed.payload.id, 'id');
+        if (id.error || !id.value) return fail(400, 'id is required.');
+        const result = await reviewLib.reviewAttachment({
+          store: bound.store,
+          memberId: gated.memberId,
+          id: id.value,
+          prompt: parsed.payload.prompt,
+          buyBoxStore: bound.buyBoxStore,
+          inboxStore: bound.inboxStore,
+          loadDeal: bound.loadDeal,
+          env: options.env || process.env,
+          fetch: options.fetch || fetch,
+        });
+        return noStore(json(200, result));
       }
 
       const wantsDelete = (event.httpMethod === 'POST' && action === 'delete')

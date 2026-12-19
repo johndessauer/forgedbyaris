@@ -96,10 +96,12 @@
 
 .inbox-attachments {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
   margin-top: 10px;
 }
+
+.inbox-attach-block { width: 100%; }
 
 .attach-chip {
   display: inline-flex;
@@ -111,7 +113,6 @@
   border: 1px solid var(--border-sub);
   background: var(--navy);
   color: var(--white);
-  cursor: pointer;
   font-family: 'Inter', sans-serif;
   text-align: left;
 }
@@ -139,7 +140,83 @@
 }
 
 .attach-size { flex-shrink: 0; font-size: 11px; color: var(--grey); }
-.attach-dl { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--orange); }
+.attach-dl,
+.attach-aris {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+}
+.attach-dl { color: var(--orange); }
+.attach-aris { color: var(--gold); }
+
+.aris-attach-review {
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--navy);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.aris-attach-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.aris-attach-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.aris-attach-review-tools { display: flex; gap: 10px; }
+.aris-attach-review-tools button {
+  background: transparent;
+  border: none;
+  color: var(--grey);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  padding: 0;
+}
+.aris-attach-take {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--white);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.aris-attach-points { display: grid; gap: 8px; margin-top: 10px; }
+.aris-attach-point {
+  font-size: 12px;
+  color: var(--grey-light);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.aris-attach-point span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 2px;
+}
+.aris-attach-status,
+.aris-attach-body {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--grey-light);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.aris-attach-error { color: var(--yellow); }
 
 .inbox-edit { display: none; margin-top: 10px; }
 .inbox-card.editing .inbox-body, .inbox-card.editing .inbox-subject { display: none; }
@@ -193,6 +270,6 @@
 }
 
 @media (max-width: 768px) {
-  .attach-chip { width: 100%; }
+  .attach-chip { width: 100%; flex-wrap: wrap; }
   .attach-name { flex: 1; }
 }

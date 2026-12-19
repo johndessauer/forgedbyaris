@@ -331,6 +331,8 @@
 
 .deal-attach-row .attach-size { flex-shrink: 0; font-size: 11px; color: var(--grey); }
 
+.deal-attach-block { width: 100%; }
+
 .deal-attach-row {
   display: flex;
   align-items: center;
@@ -342,7 +344,7 @@
 }
 
 .deal-attach-row .attach-name { flex: 1; min-width: 0; }
-.deal-attach-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.deal-attach-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
 .deal-attach-actions button {
   background: transparent;
   border: none;
@@ -353,7 +355,76 @@
   font-family: 'Inter', sans-serif;
   padding: 0;
 }
+.deal-attach-actions .deal-attach-aris { color: var(--gold); }
 .deal-attach-actions .deal-attach-del { color: var(--grey); }
+
+.deal-attachments .aris-attach-review {
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--navy);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.deal-attachments .aris-attach-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.deal-attachments .aris-attach-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.deal-attachments .aris-attach-review-tools { display: flex; gap: 10px; }
+.deal-attachments .aris-attach-review-tools button {
+  background: transparent;
+  border: none;
+  color: var(--grey);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  padding: 0;
+}
+.deal-attachments .aris-attach-take {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--white);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.deal-attachments .aris-attach-points { display: grid; gap: 8px; margin-top: 10px; }
+.deal-attachments .aris-attach-point {
+  font-size: 12px;
+  color: var(--grey-light);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.deal-attachments .aris-attach-point span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 2px;
+}
+.deal-attachments .aris-attach-status,
+.deal-attachments .aris-attach-body {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--grey-light);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.deal-attachments .aris-attach-error { color: var(--yellow); }
+
+@media (max-width: 768px) {
+  .deal-attach-row { flex-wrap: wrap; }
+}
 
 .tabs-row { overflow-x: auto; }
 

@@ -84,17 +84,59 @@
     return 'TXT';
   }
 
-  function renderAttachments(files) {
+  var reviewCache = {};
+
+  function reviewState(id) {
+    return reviewCache[id] || { open: false, loading: false, error: '', review: '', sections: null };
+  }
+
+  function renderReviewPanel(id, state) {
+    var s = state || reviewState(id);
+    if (!s || !s.open) return '';
+    var html = '<div class="aris-attach-review" data-review-for="' + esc(id) + '">';
+    html += '<div class="aris-attach-review-head">';
+    html += '<div class="aris-attach-kicker">ARIS FILE REVIEW</div>';
+    html += '<div class="aris-attach-review-tools">';
+    if (s.review && !s.loading) {
+      html += '<button type="button" data-inbox="review-refresh" data-attachment-id="' + esc(id) + '">Refresh</button>';
+    }
+    html += '<button type="button" data-inbox="review-dismiss" data-attachment-id="' + esc(id) + '">Dismiss</button>';
+    html += '</div></div>';
+    if (s.loading) {
+      html += '<div class="aris-attach-status" role="status">ARIS is reviewing...</div>';
+    } else if (s.error) {
+      html += '<div class="aris-attach-status aris-attach-error" role="status">' + esc(s.error) + '</div>';
+    } else if (s.sections && (s.sections.quick_take || s.sections.strong || s.sections.risks || s.sections.next_move)) {
+      html += '<div class="aris-attach-take">' + esc(s.sections.quick_take || '') + '</div>';
+      html += '<div class="aris-attach-points">';
+      if (s.sections.strong) html += '<div class="aris-attach-point"><span>What Looks Strong</span>' + esc(s.sections.strong) + '</div>';
+      if (s.sections.risks) html += '<div class="aris-attach-point"><span>Risks / Red Flags / Missing Info</span>' + esc(s.sections.risks) + '</div>';
+      if (s.sections.next_move) html += '<div class="aris-attach-point"><span>Suggested Next Move</span>' + esc(s.sections.next_move) + '</div>';
+      html += '</div>';
+    } else if (s.review) {
+      html += '<div class="aris-attach-body">' + esc(s.review) + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderAttachments(files, cache) {
     var list = Array.isArray(files) ? files : [];
     if (!list.length) return '';
+    var reviews = cache || reviewCache;
     var html = '<div class="inbox-attachments">';
     list.forEach(function (file) {
-      html += '<button type="button" class="attach-chip" data-inbox="download" data-attachment-id="' + esc(file.id) + '">';
+      var id = file.id;
+      html += '<div class="inbox-attach-block" data-attachment-id="' + esc(id) + '">';
+      html += '<div class="attach-chip">';
       html += '<span class="attach-badge">' + esc(fileBadge(file)) + '</span>';
       html += '<span class="attach-name">' + esc(file.file_name || file.fileName || 'file') + '</span>';
       html += '<span class="attach-size">' + esc(formatBytes(file.size_bytes || file.sizeBytes)) + '</span>';
-      html += '<span class="attach-dl">Download</span>';
-      html += '</button>';
+      html += '<button type="button" class="attach-dl" data-inbox="download" data-attachment-id="' + esc(id) + '">Download</button>';
+      html += '<button type="button" class="attach-aris" data-inbox="review" data-attachment-id="' + esc(id) + '">Ask ARIS</button>';
+      html += '</div>';
+      html += renderReviewPanel(id, reviews[id]);
+      html += '</div>';
     });
     html += '</div>';
     return html;
@@ -148,7 +190,7 @@
       if (header) html += '<div class="inbox-meta">' + esc(header) + '</div>';
       if (item.draft_subject) html += '<div class="inbox-subject">Subject: ' + esc(item.draft_subject) + '</div>';
       html += '<div class="inbox-body">' + esc(item.draft_body || '') + '</div>';
-      html += renderAttachments(item.attachments);
+      html += renderAttachments(item.attachments, s.reviews);
       if (pending) {
         html += '<div class="inbox-edit">';
         html += '<label class="form-label" for="inbox-subject-' + esc(item.id) + '">Subject</label>';
@@ -241,7 +283,7 @@
       mounted.pendingCount = data.pending_count || 0;
       setBadge(mounted.pendingCount);
       var root = document.getElementById('inbox-root');
-      if (root) root.innerHTML = renderInbox({ items: data.items || [], filter: nextFilter });
+      if (root) root.innerHTML = renderInbox({ items: data.items || [], filter: nextFilter, reviews: reviewCache });
     } catch (err) {
       var message = err && err.message ? err.message : 'Could not load Agent Inbox.';
       var unavailable = /not ready yet|503/i.test(message) ? message : '';
@@ -328,6 +370,50 @@
     }
   }
 
+  function paintInboxReview(id) {
+    if (typeof document === 'undefined') return;
+    var block = document.querySelector('.inbox-attach-block[data-attachment-id="' + id + '"]');
+    if (!block) return;
+    var existing = block.querySelector('.aris-attach-review');
+    var html = renderReviewPanel(id, reviewCache[id]);
+    if (existing) existing.remove();
+    if (html) block.insertAdjacentHTML('beforeend', html);
+  }
+
+  async function reviewAttachment(id, refresh) {
+    if (!mounted || !id) return;
+    var cached = reviewCache[id];
+    if (!refresh && cached && cached.review && !cached.loading) {
+      reviewCache[id] = Object.assign({}, cached, { open: true, error: '' });
+      paintInboxReview(id);
+      return;
+    }
+    reviewCache[id] = { open: true, loading: true, error: '', review: '', sections: null };
+    paintInboxReview(id);
+    try {
+      var data = await mounted.apiCall('agent-attachments', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'review', id: id }),
+      });
+      reviewCache[id] = {
+        open: true,
+        loading: false,
+        error: '',
+        review: data.review || '',
+        sections: data.sections || null,
+      };
+    } catch (err) {
+      reviewCache[id] = {
+        open: true,
+        loading: false,
+        error: (err && err.message) || 'ARIS could not review that file right now.',
+        review: '',
+        sections: null,
+      };
+    }
+    paintInboxReview(id);
+  }
+
   function copyDraft(card) {
     var body = card.querySelector('.inbox-body');
     var subject = card.querySelector('.inbox-subject');
@@ -360,6 +446,20 @@
     }
     if (action === 'download') {
       downloadAttachment(btn.getAttribute('data-attachment-id'));
+      return;
+    }
+    if (action === 'review') {
+      reviewAttachment(btn.getAttribute('data-attachment-id'), false);
+      return;
+    }
+    if (action === 'review-refresh') {
+      reviewAttachment(btn.getAttribute('data-attachment-id'), true);
+      return;
+    }
+    if (action === 'review-dismiss') {
+      var dismissId = btn.getAttribute('data-attachment-id');
+      if (reviewCache[dismissId]) reviewCache[dismissId].open = false;
+      paintInboxReview(dismissId);
       return;
     }
     if (action === 'edit') {
@@ -425,6 +525,7 @@
     esc: esc,
     renderInbox: renderInbox,
     renderAttachments: renderAttachments,
+    renderReviewPanel: renderReviewPanel,
     renderActivity: renderActivity,
     badgeText: badgeText,
     formatWhen: formatWhen,

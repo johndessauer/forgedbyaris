@@ -1,5 +1,6 @@
 // GET/POST/DELETE /api/agent-attachments
-// Memberstack session required. See _Lib/agent-attachments-http.js.
+// Memberstack session required. POST action=review asks ARIS to read the file.
+// See _Lib/agent-attachments-http.js.
 
 const { createAttachmentsHandler } = require('./_Lib/agent-attachments-http');
 

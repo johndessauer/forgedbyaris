@@ -502,6 +502,7 @@ test('CRM render escapes attachment names and Bot Kit 1.4.0 documents the tools'
     }],
   });
   assert.match(inbox, /Download/);
+  assert.match(inbox, /Ask ARIS/);
   assert.match(inbox, /PDF/);
   assert.equal(inbox.includes(xss), false);
   assert.match(inbox, /loi&lt;img src=x onerror=alert\(1\)&gt;\.pdf/);
@@ -513,6 +514,7 @@ test('CRM render escapes attachment names and Bot Kit 1.4.0 documents the tools'
     size_bytes: 512,
   }]);
   assert.match(dealHtml, /SHEET/);
+  assert.match(dealHtml, /Ask ARIS/);
   assert.equal(dealHtml.includes(xss), false);
   assert.equal(dealUi.renderDealAttachments([]), '');
 

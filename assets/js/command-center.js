@@ -868,19 +868,61 @@
     return 'TXT';
   }
 
-  function renderDealAttachments(files) {
+  var dealReviewCache = {};
+  var dealAttachmentFiles = [];
+
+  function dealReviewState(id) {
+    return dealReviewCache[id] || { open: false, loading: false, error: '', review: '', sections: null };
+  }
+
+  function renderDealReviewPanel(id, state) {
+    var s = state || dealReviewState(id);
+    if (!s || !s.open) return '';
+    var html = '<div class="aris-attach-review" data-review-for="' + esc(id) + '">';
+    html += '<div class="aris-attach-review-head">';
+    html += '<div class="aris-attach-kicker">ARIS FILE REVIEW</div>';
+    html += '<div class="aris-attach-review-tools">';
+    if (s.review && !s.loading) {
+      html += '<button type="button" data-deal-attach="review-refresh">Refresh</button>';
+    }
+    html += '<button type="button" data-deal-attach="review-dismiss">Dismiss</button>';
+    html += '</div></div>';
+    if (s.loading) {
+      html += '<div class="aris-attach-status" role="status">ARIS is reviewing...</div>';
+    } else if (s.error) {
+      html += '<div class="aris-attach-status aris-attach-error" role="status">' + esc(s.error) + '</div>';
+    } else if (s.sections && (s.sections.quick_take || s.sections.strong || s.sections.risks || s.sections.next_move)) {
+      html += '<div class="aris-attach-take">' + esc(s.sections.quick_take || '') + '</div>';
+      html += '<div class="aris-attach-points">';
+      if (s.sections.strong) html += '<div class="aris-attach-point"><span>What Looks Strong</span>' + esc(s.sections.strong) + '</div>';
+      if (s.sections.risks) html += '<div class="aris-attach-point"><span>Risks / Red Flags / Missing Info</span>' + esc(s.sections.risks) + '</div>';
+      if (s.sections.next_move) html += '<div class="aris-attach-point"><span>Suggested Next Move</span>' + esc(s.sections.next_move) + '</div>';
+      html += '</div>';
+    } else if (s.review) {
+      html += '<div class="aris-attach-body">' + esc(s.review) + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderDealAttachments(files, cache) {
     var list = Array.isArray(files) ? files : [];
     if (!list.length) return '';
+    var reviews = cache || dealReviewCache;
     var html = '';
     list.forEach(function (file) {
-      html += '<div class="deal-attach-row" data-attachment-id="' + esc(file.id) + '">';
+      html += '<div class="deal-attach-block" data-attachment-id="' + esc(file.id) + '">';
+      html += '<div class="deal-attach-row">';
       html += '<span class="attach-badge">' + esc(fileBadge(file)) + '</span>';
       html += '<span class="attach-name">' + esc(file.file_name || file.fileName || 'file') + '</span>';
       html += '<span class="attach-size">' + esc(formatBytes(file.size_bytes || file.sizeBytes)) + '</span>';
       html += '<div class="deal-attach-actions">';
       html += '<button type="button" data-deal-attach="download">Download</button>';
+      html += '<button type="button" class="deal-attach-aris" data-deal-attach="review">Ask ARIS</button>';
       html += '<button type="button" class="deal-attach-del" data-deal-attach="delete">Remove</button>';
       html += '</div></div>';
+      html += renderDealReviewPanel(file.id, reviews[file.id]);
+      html += '</div>';
     });
     return html;
   }
@@ -889,7 +931,8 @@
     var group = document.getElementById('deal-attachments-group');
     var list = document.getElementById('deal-attachments-list');
     if (!group || !list) return;
-    var html = renderDealAttachments(files);
+    dealAttachmentFiles = Array.isArray(files) ? files : [];
+    var html = renderDealAttachments(dealAttachmentFiles, dealReviewCache);
     if (!html) {
       group.style.display = 'none';
       list.innerHTML = '';
@@ -913,6 +956,40 @@
     link.remove();
   }
 
+  async function reviewDealAttachment(id, refresh) {
+    if (!mounted || !id) return;
+    var cached = dealReviewCache[id];
+    if (!refresh && cached && cached.review && !cached.loading) {
+      dealReviewCache[id] = Object.assign({}, cached, { open: true, error: '' });
+      paintDealAttachments(dealAttachmentFiles);
+      return;
+    }
+    dealReviewCache[id] = { open: true, loading: true, error: '', review: '', sections: null };
+    paintDealAttachments(dealAttachmentFiles);
+    try {
+      var data = await mounted.apiCall('agent-attachments', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'review', id: id }),
+      });
+      dealReviewCache[id] = {
+        open: true,
+        loading: false,
+        error: '',
+        review: data.review || '',
+        sections: data.sections || null,
+      };
+    } catch (err) {
+      dealReviewCache[id] = {
+        open: true,
+        loading: false,
+        error: (err && err.message) || 'ARIS could not review that file right now.',
+        review: '',
+        sections: null,
+      };
+    }
+    paintDealAttachments(dealAttachmentFiles);
+  }
+
   async function onDealAttachClick(event) {
     var btn = event.target.closest('[data-deal-attach]');
     if (!btn || !mounted) return;
@@ -924,12 +1001,26 @@
         await downloadDealAttachment(id);
         return;
       }
+      if (action === 'review') {
+        await reviewDealAttachment(id, false);
+        return;
+      }
+      if (action === 'review-refresh') {
+        await reviewDealAttachment(id, true);
+        return;
+      }
+      if (action === 'review-dismiss') {
+        if (dealReviewCache[id]) dealReviewCache[id].open = false;
+        paintDealAttachments(dealAttachmentFiles);
+        return;
+      }
       if (action === 'delete') {
         if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm('Remove this attachment from the deal?')) return;
         await mounted.apiCall('agent-attachments', {
           method: 'POST',
           body: JSON.stringify({ action: 'delete', id: id }),
         });
+        delete dealReviewCache[id];
         if (mounted.activeDeal) await loadDealAttachments(mounted.activeDeal.id);
       }
     } catch (err) {
@@ -1431,6 +1522,7 @@
     renderArisDealFeedback: renderArisDealFeedback,
     renderDealActions: renderDealActions,
     renderDealAttachments: renderDealAttachments,
+    renderDealReviewPanel: renderDealReviewPanel,
     formatBytes: formatBytes,
     renderDealNumbers: renderDealNumbers,
     collectDealNumbers: collectDealNumbers,
