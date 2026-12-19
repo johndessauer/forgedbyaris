@@ -63,6 +63,8 @@ const USAGE_COPY = Object.freeze({
   forge_crm_summary: { title: 'Checked the CRM pipeline summary', detail: 'Counted deals by stage', icon: 'lookup' },
   forge_quote_owner_contact: { title: 'Quoted an owner-contact lookup', detail: 'Returned a price quote. No lookup was run', icon: 'search' },
   list_agent_inbox: { title: 'Checked the Agent Inbox', detail: 'Looked up pending and recent drafts', icon: 'lookup' },
+  forge_upload_attachment: { title: 'Attached a file', detail: 'Saved a file to Agent Inbox or Deal CRM', icon: 'draft' },
+  forge_list_attachments: { title: 'Looked up attachments', detail: 'Read files attached to Agent Inbox or Deal CRM', icon: 'lookup' },
   stage_agent_action: { title: 'Staged a draft for your approval', detail: 'Waiting in Agent Inbox. Nothing was sent', icon: 'draft' },
   get_buy_box: { title: 'Read your Buy Box', detail: 'Loaded Market, Strategy, and Buy Box rules', icon: 'lookup' },
   update_buy_box: { title: 'Updated your Buy Box', detail: 'Saved Guided Setup fields', icon: 'lookup' },
@@ -75,6 +77,7 @@ const SKIP_USAGE_TOOLS = Object.freeze([
   'tools/call',
   'stage_agent_action',
   'update_buy_box',
+  'forge_upload_attachment',
 ]);
 
 function stripIdentity(payload) {
@@ -269,6 +272,7 @@ function presentInboxItem(row) {
     reviewed_at: row.reviewed_at || row.reviewedAt || null,
     created_at: row.created_at || row.createdAt,
     updated_at: row.updated_at || row.updatedAt,
+    attachments: Array.isArray(row.attachments) ? row.attachments : [],
   };
 }
 

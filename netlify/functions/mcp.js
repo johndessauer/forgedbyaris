@@ -15,6 +15,7 @@ const { createSupabaseStore } = require('./_Lib/mcp-store');
 const { createSupabaseData } = require('./_Lib/mcp-data');
 const { createSupabaseStore: createAgentStore } = require('./_Lib/agent-inbox-store');
 const { createSupabaseStore: createBuyBoxStore } = require('./_Lib/buy-box-store');
+const { createSupabaseStore: createAttachmentStore } = require('./_Lib/agent-attachments-store');
 
 let sharedCache = null;
 
@@ -56,6 +57,7 @@ function resources(options, env) {
       skipTraceStore: options.skipTraceStore,
       agentStore: options.agentStore || null,
       buyBoxStore: options.buyBoxStore || null,
+      attachmentStore: options.attachmentStore || null,
     };
   }
   const { supabase } = require('./_Lib/supabase-client');
@@ -65,6 +67,7 @@ function resources(options, env) {
     skipTraceStore: options.skipTraceStore || require('./_Lib/skip-trace-store').createSupabaseStore(supabase),
     agentStore: options.agentStore || createAgentStore(supabase),
     buyBoxStore: options.buyBoxStore || createBuyBoxStore(supabase),
+    attachmentStore: options.attachmentStore || createAttachmentStore(supabase),
   };
 }
 
@@ -141,6 +144,7 @@ function createHandler(deps) {
       skipTraceStore: bound.skipTraceStore,
       agentStore: bound.agentStore,
       buyBoxStore: bound.buyBoxStore,
+      attachmentStore: bound.attachmentStore,
       previewCount: options.previewCount || defaultPreviewCount,
       countProperties: options.countProperties || null,
       searchProperties: options.searchProperties || null,

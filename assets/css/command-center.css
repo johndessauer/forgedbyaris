@@ -303,6 +303,58 @@
 .bot-note-body { margin-top: 6px; font-size: 12px; color: var(--grey-light); line-height: 1.5; white-space: pre-wrap; }
 .bot-note-when { margin-top: 6px; font-size: 11px; color: var(--grey); }
 
+.deal-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deal-attach-row .attach-badge {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--gold-dim);
+  color: var(--gold);
+}
+
+.deal-attach-row .attach-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--white);
+}
+
+.deal-attach-row .attach-size { flex-shrink: 0; font-size: 11px; color: var(--grey); }
+
+.deal-attach-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-sub);
+  border-radius: 8px;
+  background: var(--navy);
+}
+
+.deal-attach-row .attach-name { flex: 1; min-width: 0; }
+.deal-attach-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.deal-attach-actions button {
+  background: transparent;
+  border: none;
+  color: var(--orange);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  padding: 0;
+}
+.deal-attach-actions .deal-attach-del { color: var(--grey); }
+
 .tabs-row { overflow-x: auto; }
 
 @media (max-width: 1100px) {
@@ -314,4 +366,5 @@
   .setup-grid { grid-template-columns: 1fr; }
   .deal-score-card { flex-direction: column; align-items: flex-start; }
   .deal-score-factors { grid-template-columns: 1fr; }
+  .deal-attach-row { flex-wrap: wrap; }
 }

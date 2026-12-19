@@ -849,6 +849,107 @@
     return '<span class="deal-score-pill ' + esc(result.fillClass) + '" title="Deal Score ' + esc(String(result.score)) + '">' + esc(String(result.score)) + ' · ' + esc(result.verdict) + '</span>';
   }
 
+  function formatBytes(size) {
+    var n = Number(size) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function fileBadge(file) {
+    var name = String((file && (file.file_name || file.fileName)) || '');
+    var mime = String((file && (file.mime_type || file.mimeType)) || '');
+    var ext = name.split('.').pop().toLowerCase();
+    if (ext === 'pdf' || mime === 'application/pdf') return 'PDF';
+    if (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' || mime.indexOf('image/') === 0) return 'IMG';
+    if (ext === 'csv' || ext === 'xlsx') return 'SHEET';
+    if (ext === 'docx') return 'DOC';
+    if (ext === 'md') return 'MD';
+    return 'TXT';
+  }
+
+  function renderDealAttachments(files) {
+    var list = Array.isArray(files) ? files : [];
+    if (!list.length) return '';
+    var html = '';
+    list.forEach(function (file) {
+      html += '<div class="deal-attach-row" data-attachment-id="' + esc(file.id) + '">';
+      html += '<span class="attach-badge">' + esc(fileBadge(file)) + '</span>';
+      html += '<span class="attach-name">' + esc(file.file_name || file.fileName || 'file') + '</span>';
+      html += '<span class="attach-size">' + esc(formatBytes(file.size_bytes || file.sizeBytes)) + '</span>';
+      html += '<div class="deal-attach-actions">';
+      html += '<button type="button" data-deal-attach="download">Download</button>';
+      html += '<button type="button" class="deal-attach-del" data-deal-attach="delete">Remove</button>';
+      html += '</div></div>';
+    });
+    return html;
+  }
+
+  function paintDealAttachments(files) {
+    var group = document.getElementById('deal-attachments-group');
+    var list = document.getElementById('deal-attachments-list');
+    if (!group || !list) return;
+    var html = renderDealAttachments(files);
+    if (!html) {
+      group.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+    group.style.display = 'block';
+    list.innerHTML = html;
+  }
+
+  async function downloadDealAttachment(id) {
+    if (!mounted || !id) return;
+    var data = await mounted.apiCall('agent-attachments?action=download&id=' + encodeURIComponent(id));
+    if (!data || !data.url) throw new Error('Download link missing');
+    var link = document.createElement('a');
+    link.href = data.url;
+    link.download = data.file_name || 'attachment';
+    link.rel = 'noopener';
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  async function onDealAttachClick(event) {
+    var btn = event.target.closest('[data-deal-attach]');
+    if (!btn || !mounted) return;
+    var row = btn.closest('[data-attachment-id]');
+    var id = row && row.getAttribute('data-attachment-id');
+    var action = btn.getAttribute('data-deal-attach');
+    try {
+      if (action === 'download') {
+        await downloadDealAttachment(id);
+        return;
+      }
+      if (action === 'delete') {
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm('Remove this attachment from the deal?')) return;
+        await mounted.apiCall('agent-attachments', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'delete', id: id }),
+        });
+        if (mounted.activeDeal) await loadDealAttachments(mounted.activeDeal.id);
+      }
+    } catch (err) {
+      mounted.showToast(err.message || 'Could not update that attachment', true);
+    }
+  }
+
+  async function loadDealAttachments(dealId) {
+    if (!mounted || !dealId) {
+      paintDealAttachments([]);
+      return;
+    }
+    try {
+      var data = await mounted.apiCall('agent-attachments?action=list&deal_id=' + encodeURIComponent(dealId));
+      paintDealAttachments(data.items || []);
+    } catch (err) {
+      paintDealAttachments([]);
+    }
+  }
+
   function renderDealActions() {
     var html = '';
     html += '<button type="button" class="btn-secondary" data-deal-bot="followup">Draft follow-up</button>';
@@ -1224,12 +1325,15 @@
     }
     paintDealScore();
     paintDealBotNote();
-    if (!noteRoot) return;
     if (!deal) {
+      paintDealAttachments([]);
+      if (!noteRoot) return;
       paintDealScore();
       paintDealBotNote();
       return;
     }
+    loadDealAttachments(deal.id);
+    if (!noteRoot) return;
     var inboxItems = [];
     var activityItems = mounted.activityItems || [];
     var notes = [];
@@ -1285,6 +1389,11 @@
       dealActions.setAttribute('data-bound', '1');
       dealActions.addEventListener('click', onDealClick);
     }
+    var dealAttachments = document.getElementById('deal-attachments-list');
+    if (dealAttachments && !dealAttachments.getAttribute('data-bound')) {
+      dealAttachments.setAttribute('data-bound', '1');
+      dealAttachments.addEventListener('click', onDealAttachClick);
+    }
     refreshStrip();
     return mounted;
   }
@@ -1321,6 +1430,8 @@
     renderDealScorePill: renderDealScorePill,
     renderArisDealFeedback: renderArisDealFeedback,
     renderDealActions: renderDealActions,
+    renderDealAttachments: renderDealAttachments,
+    formatBytes: formatBytes,
     renderDealNumbers: renderDealNumbers,
     collectDealNumbers: collectDealNumbers,
     requestArisDeepDive: requestArisDeepDive,

@@ -1,4 +1,4 @@
-// Investor Buy Box, Guided Setup API, MCP tools, Bot Kit 1.3.0, and CRM helpers.
+// Investor Buy Box, Guided Setup API, MCP tools, Bot Kit 1.4.0, and CRM helpers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -262,10 +262,10 @@ test('get_buy_box and update_buy_box stay on the token member and log activity',
   assert.equal(toolData(unavailable).code, 'unavailable');
 });
 
-test('Bot Kit 1.3.0 installer verifies the connection and installs Start Here skills', () => {
-  assert.equal(kit.BOT_KIT_VERSION, '1.3.0');
+test('Bot Kit 1.4.0 installer verifies the connection and installs Start Here skills', () => {
+  assert.equal(kit.BOT_KIT_VERSION, '1.4.0');
   const script = kit.getInstallerScript();
-  assert.match(script, /kit_version":"1.3.0"/);
+  assert.match(script, /kit_version":"1.4.0"/);
   assert.match(script, /forge_count_properties/);
   assert.match(script, /forge_search_properties/);
   assert.match(script, /forge_create_crm_deal/);

@@ -8,6 +8,8 @@ const { enforceMembership } = require('./membership');
 const lib = require('./agent-inbox');
 const { createSupabaseStore } = require('./agent-inbox-store');
 const { createSupabaseStore: createMcpStore } = require('./mcp-store');
+const { createSupabaseStore: createAttachmentStore } = require('./agent-attachments-store');
+const attachService = require('./agent-attachments-service');
 
 function noStore(res) {
   res.headers = Object.assign({}, res.headers, { 'Cache-Control': 'no-store' });
@@ -34,12 +36,14 @@ function storesFor(options) {
     return {
       store: options.store,
       mcpStore: options.mcpStore || null,
+      attachmentStore: options.attachmentStore || null,
     };
   }
   const { supabase } = require('./supabase-client');
   return {
     store: createSupabaseStore(supabase),
     mcpStore: options.mcpStore || createMcpStore(supabase),
+    attachmentStore: options.attachmentStore || createAttachmentStore(supabase),
   };
 }
 
@@ -67,7 +71,11 @@ function createInboxHandler(deps) {
     const bound = storesFor(options);
     try {
       const pendingCount = await bound.store.countPending(gated.memberId);
-      const items = await bound.store.listInbox(gated.memberId, filter.value, lib.LIMITS.inboxList);
+      const items = await attachService.attachToInboxItems(
+        bound.attachmentStore,
+        gated.memberId,
+        await bound.store.listInbox(gated.memberId, filter.value, lib.LIMITS.inboxList)
+      );
       return noStore(json(200, {
         pending_count: pendingCount,
         status: filter.value,

@@ -209,6 +209,10 @@ function createMemoryData(seed) {
         dailyRemaining: row.dailyRemaining == null ? 100 : row.dailyRemaining,
       };
     },
+    async getCrmDeal(memberId, dealId) {
+      const row = crmDeals.find((item) => item.id === dealId && item.memberstack_id === memberId);
+      return row ? presentCrmDeal(row) : null;
+    },
     async findActiveCrmDealByAddress(memberId, address) {
       const wanted = normalizeAddress(address);
       if (!wanted) return null;
@@ -372,6 +376,22 @@ function createSupabaseData(supabase, env) {
           dailyRemaining: Math.max(0, caps.daily - status.dailyUsed),
         };
       }
+    },
+    async getCrmDeal(memberId, dealId) {
+      async function readCrm(columns) {
+        return supabase
+          .from('deals')
+          .select(columns)
+          .eq('id', dealId)
+          .eq('memberstack_id', memberId)
+          .maybeSingle();
+      }
+      let found = await readCrm(CRM_COLUMNS);
+      if (found.error && isMissingDealNumbersColumn(found.error)) {
+        found = await readCrm(CRM_COLUMNS_LEGACY);
+      }
+      if (found.error) throw found.error;
+      return found.data ? presentCrmDeal(found.data) : null;
     },
     async findActiveCrmDealByAddress(memberId, address) {
       const wanted = normalizeAddress(address);
